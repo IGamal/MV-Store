@@ -1,6 +1,8 @@
 import { Head, router } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useTableSort } from '@/hooks/use-table-sort';
+import { SortableHeader } from '@/components/ui/sortable-header';
 import { Button } from '@/components/ui/button';
 import { Package, CheckCircle2, Archive, Trash2, Store } from 'lucide-react';
 
@@ -18,6 +20,16 @@ interface ProductItem {
 
 export default function AdminProducts({ products = [] }: { products: ProductItem[] }) {
     const { t, resolveBilingual } = useLocale();
+
+    const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<ProductItem>(products, {
+        defaultKey: 'name.en',
+        defaultDirection: 'asc',
+        selectors: {
+            price: (p) => Number(p.price),
+            stock_quantity: (p) => Number(p.stock_quantity),
+            'store.name': (p) => (p.store ? resolveBilingual(p.store.name) : ''),
+        },
+    });
 
     const acceptProduct = (id: number) => {
         router.patch(`/admin/products/${id}/accept`);
@@ -57,24 +69,66 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                         <table className="w-full text-xs text-left">
                             <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
                                 <tr>
-                                    <th className="py-3.5 px-4">{t('field.title_en')}</th>
-                                    <th className="py-3.5 px-4">{t('field.title_ar')}</th>
-                                    <th className="py-3.5 px-4">Vendor Store</th>
-                                    <th className="py-3.5 px-4">{t('field.price')}</th>
-                                    <th className="py-3.5 px-4">{t('field.stock')}</th>
-                                    <th className="py-3.5 px-4">{t('action.status')}</th>
+                                    <SortableHeader
+                                        sortKey="name.en"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        {t('field.title_en')}
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="name.ar"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        {t('field.title_ar')}
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="store.name"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        Vendor Store
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="price"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        {t('field.price')}
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="stock_quantity"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        {t('field.stock')}
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="status"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        {t('action.status')}
+                                    </SortableHeader>
                                     <th className="py-3.5 px-4 text-end">{t('action.actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border/60">
-                                {products.length === 0 ? (
+                                {sortedItems.length === 0 ? (
                                     <tr>
                                         <td colSpan={7} className="py-8 text-center text-muted-foreground">
                                             No products submitted yet.
                                         </td>
                                     </tr>
                                 ) : (
-                                    products.map((p) => (
+                                    sortedItems.map((p) => (
                                         <tr key={p.id} className="hover:bg-muted/30 transition-colors">
                                             <td className="py-3.5 px-4 font-semibold text-foreground">
                                                 <div>{p.name?.en}</div>

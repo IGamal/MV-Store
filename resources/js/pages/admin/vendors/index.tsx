@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useTableSort } from '@/hooks/use-table-sort';
+import { SortableHeader } from '@/components/ui/sortable-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,6 +36,16 @@ interface VendorItem {
 export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }) {
     const { t, resolveBilingual } = useLocale();
     const [modalOpen, setModalOpen] = useState(false);
+
+    const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<VendorItem>(vendors, {
+        defaultKey: 'name',
+        defaultDirection: 'asc',
+        selectors: {
+            'store.name': (v) => (v.store ? resolveBilingual(v.store.name) : ''),
+            'store.balance': (v) => (v.store ? Number(v.store.balance) : 0),
+            'store.status': (v) => v.store?.status ?? '',
+        },
+    });
 
     const form = useForm({
         name: '',
@@ -89,22 +101,57 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                         <table className="w-full text-xs text-left">
                             <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
                                 <tr>
-                                    <th className="py-3.5 px-4">Vendor Merchant</th>
-                                    <th className="py-3.5 px-4">Contact Info</th>
-                                    <th className="py-3.5 px-4">Assigned Store</th>
-                                    <th className="py-3.5 px-4">Store Balance</th>
-                                    <th className="py-3.5 px-4">Store Status</th>
+                                    <SortableHeader
+                                        sortKey="name"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        Vendor Merchant
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="email"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        Contact Info
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="store.name"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        Assigned Store
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="store.balance"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        Store Balance
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="store.status"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        Store Status
+                                    </SortableHeader>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border/60">
-                                {vendors.length === 0 ? (
+                                {sortedItems.length === 0 ? (
                                     <tr>
                                         <td colSpan={5} className="py-8 text-center text-muted-foreground">
                                             No vendor accounts created yet.
                                         </td>
                                     </tr>
                                 ) : (
-                                    vendors.map((v) => (
+                                    sortedItems.map((v) => (
                                         <tr key={v.id} className="hover:bg-muted/30 transition-colors">
                                             <td className="py-3 px-4 font-semibold text-foreground">
                                                 <div className="flex items-center gap-2.5">

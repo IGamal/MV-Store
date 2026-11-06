@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Head, useForm, router } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useTableSort } from '@/hooks/use-table-sort';
+import { SortableHeader } from '@/components/ui/sortable-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -37,6 +39,15 @@ export default function AdminCategories({ categories = [], parentCategories = []
     const { t, resolveBilingual } = useLocale();
     const [modalOpen, setModalOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
+
+    const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<CategoryItem>(categories, {
+        defaultKey: 'name.en',
+        defaultDirection: 'asc',
+        selectors: {
+            'parent.name': (cat) => cat.parent ? resolveBilingual(cat.parent.name) : '',
+            'is_active': (cat) => (cat.is_active ? 1 : 0),
+        },
+    });
 
     const form = useForm({
         name_en: '',
@@ -138,23 +149,58 @@ export default function AdminCategories({ categories = [], parentCategories = []
                         <table className="w-full text-xs text-left">
                             <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
                                 <tr>
-                                    <th className="py-3.5 px-4">{t('field.title_en')}</th>
-                                    <th className="py-3.5 px-4">{t('field.title_ar')}</th>
-                                    <th className="py-3.5 px-4">Parent Category</th>
-                                    <th className="py-3.5 px-4">Products</th>
-                                    <th className="py-3.5 px-4">{t('action.status')}</th>
+                                    <SortableHeader
+                                        sortKey="name.en"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        {t('field.title_en')}
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="name.ar"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        {t('field.title_ar')}
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="parent.name"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        Parent Category
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="products_count"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        Products
+                                    </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="is_active"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        {t('action.status')}
+                                    </SortableHeader>
                                     <th className="py-3.5 px-4 text-end">{t('action.actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border/60">
-                                {categories.length === 0 ? (
+                                {sortedItems.length === 0 ? (
                                     <tr>
                                         <td colSpan={6} className="py-8 text-center text-muted-foreground">
                                             No categories found. Click Add Category to create one.
                                         </td>
                                     </tr>
                                 ) : (
-                                    categories.map((cat) => (
+                                    sortedItems.map((cat) => (
                                         <tr key={cat.id} className="hover:bg-muted/30 transition-colors">
                                             <td className="py-3 px-4 font-semibold text-foreground">
                                                 {cat.name?.en}

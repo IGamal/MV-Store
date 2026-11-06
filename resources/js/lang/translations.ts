@@ -99,6 +99,18 @@ export const translations = {
         'action.add_brand': 'Add Brand',
         'action.add_product': 'Add Product',
 
+        // Sorting
+        'sort.sort_by': 'Sort by',
+        'sort.asc': 'Ascending',
+        'sort.desc': 'Descending',
+        'sort.order': 'Order',
+        'sort.date': 'Date',
+        'sort.total': 'Total',
+        'sort.name': 'Name',
+        'sort.status': 'Status',
+        'sort.price': 'Price',
+        'sort.stock': 'Stock',
+
         // Bilingual Fields
         'field.title_en': 'Title (English)',
         'field.title_ar': 'العنوان (بالعربية)',
@@ -211,6 +223,18 @@ export const translations = {
         'action.add_category': 'إضافة قسم جديد',
         'action.add_brand': 'إضافة علامة تجارية',
         'action.add_product': 'إضافة منتج جديد',
+
+        // Sorting
+        'sort.sort_by': 'ترتيب حسب',
+        'sort.asc': 'تصاعدي',
+        'sort.desc': 'تنازلي',
+        'sort.order': 'الطلب',
+        'sort.date': 'التاريخ',
+        'sort.total': 'الإجمالي',
+        'sort.name': 'الاسم',
+        'sort.status': 'الحالة',
+        'sort.price': 'السعر',
+        'sort.stock': 'الكمية بالمخزن',
 
         // Bilingual Fields
         'field.title_en': 'العنوان (باللغة الإنجليزية)',
