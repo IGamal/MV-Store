@@ -1,14 +1,15 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { SortableHeader } from '@/components/ui/sortable-header';
 import { Button } from '@/components/ui/button';
-import { Package, CheckCircle2, Archive, Trash2, Store } from 'lucide-react';
+import { Package, CheckCircle2, Archive, Trash2, Store, ExternalLink } from 'lucide-react';
 
 interface ProductItem {
     id: number;
     name: { en: string; ar: string };
+    slug: string;
     price: string;
     stock_quantity: number;
     sku: string;
@@ -131,7 +132,16 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                                     sortedItems.map((p) => (
                                         <tr key={p.id} className="hover:bg-muted/30 transition-colors">
                                             <td className="py-3.5 px-4 font-semibold text-foreground">
-                                                <div>{p.name?.en}</div>
+                                                <div>
+                                                    <Link
+                                                        href={`/products/${p.slug}`}
+                                                        className="inline-flex items-center gap-1.5 hover:text-primary transition-colors group"
+                                                        title="View product storefront"
+                                                    >
+                                                        <span>{p.name?.en}</span>
+                                                        <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                    </Link>
+                                                </div>
                                                 <div className="text-[10px] text-muted-foreground">SKU: {p.sku}</div>
                                             </td>
                                             <td className="py-3.5 px-4 font-arabic font-medium">

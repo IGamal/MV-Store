@@ -32,6 +32,7 @@ class Product extends Model
         'is_featured',
         'rating_cache',
         'reviews_count',
+        'variants',
     ];
 
     protected function casts(): array
@@ -40,6 +41,7 @@ class Product extends Model
             'name' => 'array',
             'description' => 'array',
             'short_description' => 'array',
+            'variants' => 'array',
             'price' => 'decimal:2',
             'compare_at_price' => 'decimal:2',
             'cost_price' => 'decimal:2',

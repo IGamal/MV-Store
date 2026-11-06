@@ -230,6 +230,43 @@ class StoreSeeder extends Seeder
                 'is_featured' => true,
                 'rating_cache' => 4.90,
                 'reviews_count' => 128,
+                'variants' => [
+                    'colors' => [
+                        [
+                            'name' => ['en' => 'Natural Titanium', 'ar' => 'تيتانيوم طبيعي'],
+                            'value' => 'natural',
+                            'hex' => '#9e9a93',
+                            'image' => 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800&auto=format&fit=crop',
+                        ],
+                        [
+                            'name' => ['en' => 'Desert Titanium', 'ar' => 'تيتانيوم صحراوي'],
+                            'value' => 'desert',
+                            'hex' => '#c8b29b',
+                            'image' => 'https://images.unsplash.com/photo-1591337676887-a217a6970a8a?w=800&auto=format&fit=crop',
+                        ],
+                        [
+                            'name' => ['en' => 'Black Titanium', 'ar' => 'تيتانيوم أسود'],
+                            'value' => 'black',
+                            'hex' => '#18181b',
+                            'image' => 'https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?w=800&auto=format&fit=crop',
+                        ],
+                        [
+                            'name' => ['en' => 'White Titanium', 'ar' => 'تيتانيوم أبيض'],
+                            'value' => 'white',
+                            'hex' => '#f4f4f5',
+                            'image' => 'https://images.unsplash.com/photo-1575695342320-d2d2d2f9b73f?w=800&auto=format&fit=crop',
+                        ],
+                    ],
+                    'sizes' => [
+                        ['name' => ['en' => 'Pro (6.3")', 'ar' => 'برو (6.3 بوصة)'], 'value' => 'pro', 'price_diff' => 0],
+                        ['name' => ['en' => 'Pro Max (6.9")', 'ar' => 'برو ماكس (6.9 بوصة)'], 'value' => 'pro_max', 'price_diff' => 100],
+                    ],
+                    'configurations' => [
+                        ['name' => ['en' => '256 GB', 'ar' => '256 جيجابايت'], 'value' => '256gb', 'price_diff' => 0],
+                        ['name' => ['en' => '512 GB', 'ar' => '512 جيجابايت'], 'value' => '512gb', 'price_diff' => 200],
+                        ['name' => ['en' => '1 TB', 'ar' => '1 تيرابايت'], 'value' => '1tb', 'price_diff' => 400],
+                    ],
+                ],
             ]
         );
 
@@ -259,6 +296,36 @@ class StoreSeeder extends Seeder
                 'is_featured' => true,
                 'rating_cache' => 4.85,
                 'reviews_count' => 94,
+                'variants' => [
+                    'colors' => [
+                        [
+                            'name' => ['en' => 'Titanium Gray', 'ar' => 'رمادي تيتانيوم'],
+                            'value' => 'gray',
+                            'hex' => '#6b7280',
+                            'image' => 'https://images.unsplash.com/photo-1610945265064-0e34e5519bbf?w=800&auto=format&fit=crop',
+                        ],
+                        [
+                            'name' => ['en' => 'Titanium Black', 'ar' => 'أسود تيتانيوم'],
+                            'value' => 'black',
+                            'hex' => '#111827',
+                            'image' => 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=800&auto=format&fit=crop',
+                        ],
+                        [
+                            'name' => ['en' => 'Titanium Violet', 'ar' => 'بنفسجي تيتانيوم'],
+                            'value' => 'violet',
+                            'hex' => '#7c3aed',
+                            'image' => 'https://images.unsplash.com/photo-1580910051074-3eb694886505?w=800&auto=format&fit=crop',
+                        ],
+                    ],
+                    'sizes' => [
+                        ['name' => ['en' => 'Standard Edition', 'ar' => 'الإصدار القياسي'], 'value' => 'standard', 'price_diff' => 0],
+                    ],
+                    'configurations' => [
+                        ['name' => ['en' => '256 GB', 'ar' => '256 جيجابايت'], 'value' => '256gb', 'price_diff' => 0],
+                        ['name' => ['en' => '512 GB', 'ar' => '512 جيجابايت'], 'value' => '512gb', 'price_diff' => 150],
+                        ['name' => ['en' => '1 TB', 'ar' => '1 تيرابايت'], 'value' => '1tb', 'price_diff' => 350],
+                    ],
+                ],
             ]
         );
 
@@ -375,11 +442,12 @@ class StoreSeeder extends Seeder
                     ]);
 
                     // I. Generate Reviews using ReviewFactory for some ordered products
-                    if (fake()->boolean(40)) {
+                    if (fake()->boolean(50)) {
                         Review::factory()->create([
                             'user_id' => $cust->id,
                             'product_id' => $prod->id,
                             'order_item_id' => $orderItem->id,
+                            'is_approved' => fake()->boolean(60), // 60% approved, 40% pending admin moderation
                         ]);
                     }
                 }

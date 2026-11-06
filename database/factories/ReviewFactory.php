@@ -35,6 +35,13 @@ class ReviewFactory extends Factory
         ];
     }
 
+    public function approved(): static
+    {
+        return $this->state(fn () => [
+            'is_approved' => true,
+        ]);
+    }
+
     public function pending(): static
     {
         return $this->state(fn () => [

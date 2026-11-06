@@ -87,11 +87,31 @@ export default function CartDrawer() {
                                 </Button>
                             </div>
                         ) : (
-                            items.map((item) => (
-                                <div key={item.id} className="py-4 flex gap-3.5 first:pt-0 last:pb-0">
+                            items.map((item) => {
+                                const itemKey = item.cartKey || String(item.id);
+                                return (
+                                <div key={itemKey} className="py-4 flex gap-3.5 first:pt-0 last:pb-0">
                                     {/* Thumbnail */}
                                     <div className="size-16 sm:size-20 rounded-xl bg-muted/60 border border-border/60 overflow-hidden shrink-0 flex items-center justify-center">
-                                        {item.image ? (
+                                        {item.slug ? (
+                                            <Link
+                                                href={`/products/${item.slug}`}
+                                                onClick={() => toggleCart(false)}
+                                                className="w-full h-full block"
+                                            >
+                                                {item.image ? (
+                                                    <img
+                                                        src={item.image}
+                                                        alt={resolveBilingual(item.name, 'Product')}
+                                                        className="w-full h-full object-cover transition-transform hover:scale-105"
+                                                    />
+                                                ) : (
+                                                    <div className="w-full h-full flex items-center justify-center">
+                                                        <ShoppingBag className="size-6 text-muted-foreground/40" />
+                                                    </div>
+                                                )}
+                                            </Link>
+                                        ) : item.image ? (
                                             <img
                                                 src={item.image}
                                                 alt={resolveBilingual(item.name, 'Product')}
@@ -106,12 +126,22 @@ export default function CartDrawer() {
                                     <div className="flex-1 min-w-0 flex flex-col justify-between">
                                         <div>
                                             <div className="flex items-start justify-between gap-2">
-                                                <h4 className="font-semibold text-xs text-foreground line-clamp-1">
-                                                    {resolveBilingual(item.name, 'Product')}
-                                                </h4>
+                                                {item.slug ? (
+                                                    <Link
+                                                        href={`/products/${item.slug}`}
+                                                        onClick={() => toggleCart(false)}
+                                                        className="font-semibold text-xs text-foreground line-clamp-1 hover:text-primary transition-colors"
+                                                    >
+                                                        {resolveBilingual(item.name, 'Product')}
+                                                    </Link>
+                                                ) : (
+                                                    <h4 className="font-semibold text-xs text-foreground line-clamp-1">
+                                                        {resolveBilingual(item.name, 'Product')}
+                                                    </h4>
+                                                )}
                                                 <button
                                                     type="button"
-                                                    onClick={() => removeItem(item.id)}
+                                                    onClick={() => removeItem(itemKey)}
                                                     className="text-muted-foreground hover:text-destructive transition-colors p-0.5"
                                                     title="Remove item"
                                                 >
@@ -119,8 +149,22 @@ export default function CartDrawer() {
                                                 </button>
                                             </div>
 
+                                            {/* Variant Options pills */}
+                                            {item.selectedOptions && Object.keys(item.selectedOptions).length > 0 && (
+                                                <div className="flex flex-wrap gap-1 mt-1">
+                                                    {Object.entries(item.selectedOptions).map(([key, val]) => (
+                                                        <span
+                                                            key={key}
+                                                            className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-muted text-muted-foreground border border-border/60"
+                                                        >
+                                                            {val}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            )}
+
                                             {item.storeName && (
-                                                <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
+                                                <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-1">
                                                     <Store className="size-3 text-primary" />
                                                     <span className="truncate">
                                                         {resolveBilingual(item.storeName, 'Store')}
@@ -146,7 +190,7 @@ export default function CartDrawer() {
                                             <div className="inline-flex items-center gap-1 bg-muted/60 border border-border/70 rounded-lg p-0.5 text-xs">
                                                 <button
                                                     type="button"
-                                                    onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                                                    onClick={() => updateQuantity(itemKey, item.quantity - 1)}
                                                     className="size-6 flex items-center justify-center rounded-md hover:bg-card text-muted-foreground hover:text-foreground transition-colors"
                                                 >
                                                     <Minus className="size-3" />
@@ -156,7 +200,7 @@ export default function CartDrawer() {
                                                 </span>
                                                 <button
                                                     type="button"
-                                                    onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                                                    onClick={() => updateQuantity(itemKey, item.quantity + 1)}
                                                     className="size-6 flex items-center justify-center rounded-md hover:bg-card text-muted-foreground hover:text-foreground transition-colors"
                                                 >
                                                     <Plus className="size-3" />
@@ -165,7 +209,8 @@ export default function CartDrawer() {
                                         </div>
                                     </div>
                                 </div>
-                            ))
+                            );
+                            })
                         )}
                     </div>
 

@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react';
 
 export interface CartItemData {
     id: number;
+    cartKey?: string;
+    slug?: string;
     name: Record<string, string>;
     price: number;
     compare_at_price?: number | null;
@@ -9,6 +11,7 @@ export interface CartItemData {
     image?: string | null;
     storeName?: Record<string, string>;
     sku?: string;
+    selectedOptions?: Record<string, string>;
 }
 
 const STORAGE_KEY = 'mvstore_cart_v1';
@@ -69,16 +72,21 @@ export function useCart() {
         notify();
     };
 
-    const addItem = (product: {
-        id: number;
-        name: Record<string, string>;
-        price: number | string;
-        compare_at_price?: number | string | null;
-        thumbnail?: string | null;
-        images?: Array<{ image_path: string; is_primary?: boolean }>;
-        store?: { name: Record<string, string> };
-        sku?: string;
-    }, quantity = 1) => {
+    const addItem = (
+        product: {
+            id: number;
+            slug?: string;
+            name: Record<string, string>;
+            price: number | string;
+            compare_at_price?: number | string | null;
+            thumbnail?: string | null;
+            images?: Array<{ image_path: string; is_primary?: boolean }>;
+            store?: { name: Record<string, string> };
+            sku?: string;
+            selectedOptions?: Record<string, string>;
+        },
+        quantity = 1
+    ) => {
         const priceNum = Number(product.price);
         const compareNum = product.compare_at_price ? Number(product.compare_at_price) : null;
         const img =
@@ -87,14 +95,25 @@ export function useCart() {
             product.images?.[0]?.image_path ||
             null;
 
+        const options = product.selectedOptions || {};
+        const optionsKey = Object.entries(options)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([k, v]) => `${k}:${v}`)
+            .join('__');
+        const cartKey = optionsKey ? `${product.id}__${optionsKey}` : String(product.id);
+
         const current = [...cartItems];
-        const existingIndex = current.findIndex((item) => item.id === product.id);
+        const existingIndex = current.findIndex(
+            (item) => (item.cartKey || String(item.id)) === cartKey
+        );
 
         if (existingIndex > -1) {
             current[existingIndex].quantity += quantity;
         } else {
             current.push({
                 id: product.id,
+                cartKey,
+                slug: product.slug,
                 name: product.name,
                 price: priceNum,
                 compare_at_price: compareNum,
@@ -102,6 +121,7 @@ export function useCart() {
                 image: img,
                 storeName: product.store?.name,
                 sku: product.sku,
+                selectedOptions: product.selectedOptions,
             });
         }
 
@@ -110,19 +130,25 @@ export function useCart() {
         notify();
     };
 
-    const updateQuantity = (id: number, quantity: number) => {
+    const updateQuantity = (keyOrId: string | number, quantity: number) => {
+        const target = String(keyOrId);
         if (quantity <= 0) {
-            removeItem(id);
+            removeItem(keyOrId);
             return;
         }
         const current = cartItems.map((item) =>
-            item.id === id ? { ...item, quantity } : item
+            (item.cartKey === target || String(item.id) === target)
+                ? { ...item, quantity }
+                : item
         );
         saveCart(current);
     };
 
-    const removeItem = (id: number) => {
-        const current = cartItems.filter((item) => item.id !== id);
+    const removeItem = (keyOrId: string | number) => {
+        const target = String(keyOrId);
+        const current = cartItems.filter(
+            (item) => item.cartKey !== target && String(item.id) !== target
+        );
         saveCart(current);
     };
 

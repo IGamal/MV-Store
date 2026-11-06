@@ -30,4 +30,11 @@ class ProductImageFactory extends Factory
             'order' => 0,
         ]);
     }
+
+    public function forColor(string $color): static
+    {
+        return $this->state(fn () => [
+            'variant_color' => $color,
+        ]);
+    }
 }

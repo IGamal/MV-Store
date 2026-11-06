@@ -19,6 +19,7 @@ import {
     Store,
     Package,
     ShoppingCart,
+    Star,
     Bell,
     UserCheck,
     LogOut,
@@ -48,7 +49,10 @@ export default function PanelLayout({
     newOrdersCount = 0,
     children,
 }: PanelLayoutProps) {
-    const { auth } = usePage<{ auth: { user: { name: string; email: string; role: string; avatar?: string } } }>().props;
+    const { auth, pendingReviewsCount = 0 } = usePage<{
+        auth: { user: { name: string; email: string; role: string; avatar?: string } };
+        pendingReviewsCount?: number;
+    }>().props;
     const { url } = usePage();
     const { t, isRtl } = useLocale();
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -61,6 +65,12 @@ export default function PanelLayout({
         { label: t('panel.stores'), href: '/admin/stores', icon: Store },
         { label: t('panel.products'), href: '/admin/products', icon: Package },
         { label: t('panel.orders'), href: '/admin/orders', icon: ShoppingCart },
+        {
+            label: t('panel.reviews'),
+            href: '/admin/reviews',
+            icon: Star,
+            badge: pendingReviewsCount > 0 ? pendingReviewsCount : undefined,
+        },
     ];
 
     const vendorNav: PanelNavItem[] = [

@@ -5,9 +5,12 @@ use App\Http\Controllers\Admin\AdminCategoryController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminProductController;
+use App\Http\Controllers\Admin\AdminReviewController;
 use App\Http\Controllers\Admin\AdminStoreController;
 use App\Http\Controllers\Admin\AdminVendorController;
 use App\Http\Controllers\Auth\SocialAuthController;
+use App\Http\Controllers\Storefront\ProductController;
+use App\Http\Controllers\Storefront\ReviewController;
 use App\Http\Controllers\Vendor\VendorDashboardController;
 use App\Http\Controllers\Vendor\VendorOrderController;
 use App\Http\Controllers\Vendor\VendorProductController;
@@ -70,6 +73,16 @@ Route::get('/', function () {
 Route::prefix('auth')->group(function () {
     Route::get('{provider}/redirect', [SocialAuthController::class, 'redirect'])->name('social.redirect');
     Route::get('{provider}/callback', [SocialAuthController::class, 'callback'])->name('social.callback');
+});
+
+// Public Product Details Page
+Route::get('products/{slug}', [ProductController::class, 'show'])->name('products.show');
+
+// Customer Reviews CRUD (Create, Edit, Delete own review)
+Route::middleware(['auth'])->group(function () {
+    Route::post('products/{product}/reviews', [ReviewController::class, 'store'])->name('reviews.store');
+    Route::put('reviews/{review}', [ReviewController::class, 'update'])->name('reviews.update');
+    Route::delete('reviews/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy');
 });
 
 /*
@@ -139,6 +152,12 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
 
     // 6. Orders (See orders created by users)
     Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
+
+    // 7. Reviews (Customer reviews moderation CRUD)
+    Route::get('reviews', [AdminReviewController::class, 'index'])->name('reviews.index');
+    Route::patch('reviews/{review}/toggle-approval', [AdminReviewController::class, 'toggleApproval'])->name('reviews.toggle-approval');
+    Route::put('reviews/{review}', [AdminReviewController::class, 'update'])->name('reviews.update');
+    Route::delete('reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');
 });
 
 /*

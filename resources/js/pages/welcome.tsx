@@ -480,9 +480,12 @@ export default function Welcome({
 
                                         {/* Featured Hero Product Snippet */}
                                         {flashSaleProducts[0] && (
-                                            <div className="p-3.5 rounded-2xl bg-muted/40 border border-border/70 flex items-center justify-between gap-3 text-xs">
+                                            <Link
+                                                href={`/products/${flashSaleProducts[0].slug}`}
+                                                className="p-3.5 rounded-2xl bg-muted/40 border border-border/70 flex items-center justify-between gap-3 text-xs hover:border-primary/50 hover:bg-muted/70 transition-all group block"
+                                            >
                                                 <div>
-                                                    <span className="font-bold text-foreground line-clamp-1">
+                                                    <span className="font-bold text-foreground line-clamp-1 group-hover:text-primary transition-colors">
                                                         {resolveBilingual(flashSaleProducts[0].name, 'Product')}
                                                     </span>
                                                     <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
@@ -500,7 +503,7 @@ export default function Welcome({
                                                         </span>
                                                     )}
                                                 </div>
-                                            </div>
+                                            </Link>
                                         )}
 
                                         <Button
@@ -553,6 +556,11 @@ export default function Welcome({
                                         const compare = p.compare_at_price ? Number(p.compare_at_price) : 0;
                                         const discountPercent =
                                             compare > price ? Math.round(((compare - price) / compare) * 100) : 0;
+                                        const imgUrl =
+                                            p.thumbnail ||
+                                            p.images?.find((img) => img.is_primary)?.image_path ||
+                                            p.images?.[0]?.image_path ||
+                                            'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop';
 
                                         return (
                                             <div
@@ -567,6 +575,19 @@ export default function Welcome({
                                                 )}
 
                                                 <div>
+                                                    {/* Product Image Link */}
+                                                    <Link
+                                                        href={`/products/${p.slug}`}
+                                                        className="block relative aspect-square rounded-xl overflow-hidden bg-muted/40 mb-3 border border-border/50 group/img"
+                                                    >
+                                                        <img
+                                                            src={imgUrl}
+                                                            alt={resolveBilingual(p.name, 'Product')}
+                                                            className="w-full h-full object-cover transition-transform duration-300 group-hover/img:scale-105"
+                                                            loading="lazy"
+                                                        />
+                                                    </Link>
+
                                                     {/* Store badge */}
                                                     <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mb-2">
                                                         <StoreIcon className="size-3 text-primary" />
@@ -577,7 +598,12 @@ export default function Welcome({
 
                                                     {/* Product Name */}
                                                     <h3 className="font-bold text-sm tracking-tight text-foreground line-clamp-2 group-hover:text-primary transition-colors mb-2">
-                                                        {resolveBilingual(p.name, 'Product')}
+                                                        <Link
+                                                            href={`/products/${p.slug}`}
+                                                            className="hover:text-primary transition-colors"
+                                                        >
+                                                            {resolveBilingual(p.name, 'Product')}
+                                                        </Link>
                                                     </h3>
 
                                                     {/* Rating */}
@@ -607,7 +633,7 @@ export default function Welcome({
 
                                                     <Button
                                                         size="sm"
-                                                        onClick={() => addItem(p)}
+                                                        onClick={() => addItem({ ...p, slug: p.slug })}
                                                         className="w-full gap-1.5 font-bold text-xs h-9 rounded-xl shadow-xs"
                                                     >
                                                         <ShoppingBag className="size-3.5" />
@@ -858,6 +884,11 @@ export default function Welcome({
                                         const compare = p.compare_at_price ? Number(p.compare_at_price) : 0;
                                         const discountPercent =
                                             compare > price ? Math.round(((compare - price) / compare) * 100) : 0;
+                                        const imgUrl =
+                                            p.thumbnail ||
+                                            p.images?.find((img) => img.is_primary)?.image_path ||
+                                            p.images?.[0]?.image_path ||
+                                            'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop';
 
                                         return (
                                             <div
@@ -872,6 +903,19 @@ export default function Welcome({
                                                 )}
 
                                                 <div>
+                                                    {/* Product Image Link */}
+                                                    <Link
+                                                        href={`/products/${p.slug}`}
+                                                        className="block relative aspect-4/3 rounded-2xl overflow-hidden bg-muted/40 mb-4 border border-border/50 group/img"
+                                                    >
+                                                        <img
+                                                            src={imgUrl}
+                                                            alt={resolveBilingual(p.name, 'Product')}
+                                                            className="w-full h-full object-cover transition-transform duration-300 group-hover/img:scale-105"
+                                                            loading="lazy"
+                                                        />
+                                                    </Link>
+
                                                     {/* Store Vendor & Category */}
                                                     <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground mb-3">
                                                         <span className="inline-flex items-center gap-1 font-semibold text-primary truncate">
@@ -885,7 +929,12 @@ export default function Welcome({
 
                                                     {/* Product Name (Bilingual) */}
                                                     <h3 className="font-bold text-sm tracking-tight text-foreground line-clamp-2 group-hover:text-primary transition-colors mb-2">
-                                                        {resolveBilingual(p.name, 'Product')}
+                                                        <Link
+                                                            href={`/products/${p.slug}`}
+                                                            className="hover:text-primary transition-colors"
+                                                        >
+                                                            {resolveBilingual(p.name, 'Product')}
+                                                        </Link>
                                                     </h3>
 
                                                     {/* Short Summary */}
@@ -926,7 +975,7 @@ export default function Welcome({
 
                                                     <Button
                                                         size="sm"
-                                                        onClick={() => addItem(p)}
+                                                        onClick={() => addItem({ ...p, slug: p.slug })}
                                                         className="w-full gap-2 font-bold text-xs h-10 rounded-xl shadow-xs"
                                                     >
                                                         <ShoppingBag className="size-4" />

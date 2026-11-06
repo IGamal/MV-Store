@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Head, useForm, router } from '@inertiajs/react';
+import { Head, useForm, router, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
 import { useTableSort } from '@/hooks/use-table-sort';
@@ -15,7 +15,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Package } from 'lucide-react';
+import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Package, ExternalLink } from 'lucide-react';
 
 interface ProductItem {
     id: number;
@@ -230,7 +230,16 @@ export default function VendorProducts({ products = [], categories = [], brands 
                                     sortedItems.map((p) => (
                                         <tr key={p.id} className="hover:bg-muted/30 transition-colors">
                                             <td className="py-3.5 px-4 font-semibold text-foreground">
-                                                <div>{p.name?.en}</div>
+                                                <div>
+                                                    <Link
+                                                        href={`/products/${p.slug}`}
+                                                        className="inline-flex items-center gap-1.5 hover:text-primary transition-colors group"
+                                                        title="View product storefront"
+                                                    >
+                                                        <span>{p.name?.en}</span>
+                                                        <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                    </Link>
+                                                </div>
                                                 <div className="text-[10px] text-muted-foreground font-normal">
                                                     SKU: {p.sku}
                                                 </div>

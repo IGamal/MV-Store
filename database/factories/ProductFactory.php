@@ -69,6 +69,37 @@ class ProductFactory extends Factory
             'is_featured' => fake()->boolean(20),
             'rating_cache' => fake()->randomFloat(2, 3.5, 5.0),
             'reviews_count' => fake()->numberBetween(0, 30),
+            'variants' => [
+                'colors' => [
+                    [
+                        'name' => ['en' => 'Midnight Black', 'ar' => 'أسود ليلي'],
+                        'value' => 'black',
+                        'hex' => '#18181b',
+                        'image' => 'https://picsum.photos/seed/' . Str::slug($nameEn) . '-black/800/800',
+                    ],
+                    [
+                        'name' => ['en' => 'Titanium Silver', 'ar' => 'فضي تيتانيوم'],
+                        'value' => 'silver',
+                        'hex' => '#e4e4e7',
+                        'image' => 'https://picsum.photos/seed/' . Str::slug($nameEn) . '-silver/800/800',
+                    ],
+                    [
+                        'name' => ['en' => 'Ocean Blue', 'ar' => 'أزرق محيطي'],
+                        'value' => 'blue',
+                        'hex' => '#2563eb',
+                        'image' => 'https://picsum.photos/seed/' . Str::slug($nameEn) . '-blue/800/800',
+                    ],
+                ],
+                'sizes' => [
+                    ['name' => ['en' => 'Standard', 'ar' => 'قياسي'], 'value' => 'standard', 'price_diff' => 0],
+                    ['name' => ['en' => 'Max / Pro', 'ar' => 'ماكس / برو'], 'value' => 'pro', 'price_diff' => 100],
+                ],
+                'configurations' => [
+                    ['name' => ['en' => '128 GB', 'ar' => '128 جيجابايت'], 'value' => '128gb', 'price_diff' => 0],
+                    ['name' => ['en' => '256 GB', 'ar' => '256 جيجابايت'], 'value' => '256gb', 'price_diff' => 100],
+                    ['name' => ['en' => '512 GB', 'ar' => '512 جيجابايت'], 'value' => '512gb', 'price_diff' => 250],
+                ],
+            ],
         ];
     }
 
