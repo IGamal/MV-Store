@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\AdminVendorController;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Storefront\ProductController;
 use App\Http\Controllers\Storefront\ReviewController;
+use App\Http\Controllers\Storefront\WishlistController;
 use App\Http\Controllers\Vendor\VendorDashboardController;
 use App\Http\Controllers\Vendor\VendorOrderController;
 use App\Http\Controllers\Vendor\VendorProductController;
@@ -77,6 +78,12 @@ Route::prefix('auth')->group(function () {
 
 // Public Product Details Page
 Route::get('products/{slug}', [ProductController::class, 'show'])->name('products.show');
+
+// Public & Customer Wishlist Routes
+Route::get('wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
+Route::post('wishlist/toggle/{product}', [WishlistController::class, 'toggle'])->name('wishlist.toggle');
+Route::delete('wishlist/{product}', [WishlistController::class, 'destroy'])->name('wishlist.destroy');
+Route::delete('wishlist-clear', [WishlistController::class, 'clear'])->name('wishlist.clear');
 
 // Customer Reviews CRUD (Create, Edit, Delete own review)
 Route::middleware(['auth'])->group(function () {

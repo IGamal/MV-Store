@@ -12,6 +12,7 @@ export const translations = {
         'nav.vendor_portal': 'Vendor Portal',
         'nav.become_vendor': 'Become a Vendor',
         'nav.cart': 'Cart',
+        'nav.wishlist': 'Wishlist',
         'nav.multivendor_badge': 'Multi-Vendor E-Commerce',
 
         // Language & Theme
@@ -167,6 +168,20 @@ export const translations = {
         'product.returns_guarantee': '14-Day Hassle-Free Return Policy',
         'product.secure_checkout': '256-bit Encrypted Secure Checkout',
 
+        // Wishlist
+        'wishlist.title': 'My Wishlist',
+        'wishlist.items_count': 'saved items',
+        'wishlist.empty': 'Your Wishlist is Empty',
+        'wishlist.empty_sub': 'Explore our stores and tap the heart icon on any product to save it for later.',
+        'wishlist.explore_cta': 'Explore Products',
+        'wishlist.remove': 'Remove from Wishlist',
+        'wishlist.move_to_cart': 'Move to Cart',
+        'wishlist.add_all_to_cart': 'Add All to Cart',
+        'wishlist.clear_all': 'Clear Wishlist',
+        'wishlist.all_added_to_cart': 'All wishlisted items added to cart!',
+        'wishlist.in_stock': 'In Stock',
+        'wishlist.out_of_stock': 'Out of Stock',
+
         // Form & Actions
         'action.create': 'Create',
         'action.edit': 'Edit',
@@ -224,6 +239,7 @@ export const translations = {
         'nav.vendor_portal': 'بوابة التجار',
         'nav.become_vendor': 'انضم كتاجر',
         'nav.cart': 'سلة المشتريات',
+        'nav.wishlist': 'قائمة أمنياتي',
         'nav.multivendor_badge': 'متجر متعدد التجار',
 
         // Language & Theme
@@ -378,6 +394,20 @@ export const translations = {
         'product.authentic_guarantee': 'ضمان أصلي 100% من تجار معتمدين',
         'product.returns_guarantee': 'إمكانية الإرجاع السهل خلال 14 يوماً',
         'product.secure_checkout': 'دفع إلكتروني آمن ومشفر 256 بت',
+
+        // Wishlist
+        'wishlist.title': 'قائمة أمنياتي',
+        'wishlist.items_count': 'منتجات محفوظة',
+        'wishlist.empty': 'قائمة أمنياتك فارغة',
+        'wishlist.empty_sub': 'تصفح منتجات المتاجر واضغط على أيقونة القلب لحفظ ما يعجبك لاحقاً.',
+        'wishlist.explore_cta': 'تصفح المنتجات',
+        'wishlist.remove': 'حذف من المفضلة',
+        'wishlist.move_to_cart': 'نقل إلى السلة',
+        'wishlist.add_all_to_cart': 'إضافة الكل للسلة',
+        'wishlist.clear_all': 'إفراغ القائمة',
+        'wishlist.all_added_to_cart': 'تمت إضافة جميع منتجات المفضلة إلى السلة بنجاح!',
+        'wishlist.in_stock': 'متوفر بالمخزون',
+        'wishlist.out_of_stock': 'نفد من المخزون',
 
         // Form & Actions
         'action.create': 'إضافة جديد',

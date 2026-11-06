@@ -43,6 +43,9 @@ class HandleInertiaRequests extends Middleware
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'pendingReviewsCount' => $request->user()?->isAdmin() ? \App\Models\Review::where('is_approved', false)->count() : 0,
+            'wishlistProductIds' => $request->user()
+                ? $request->user()->wishlists()->pluck('product_id')->toArray()
+                : $request->session()->get('guest_wishlist', []),
         ];
     }
 }

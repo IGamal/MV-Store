@@ -4,12 +4,14 @@ import StoreTopBar from '@/components/store-top-bar';
 import StoreLogo from '@/components/store-logo';
 import CartDrawer from '@/components/cart-drawer';
 import { useCart } from '@/hooks/use-cart';
+import { useWishlist } from '@/hooks/use-wishlist';
 import { useLocale } from '@/hooks/use-locale';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
     Search,
     ShoppingBag,
+    Heart,
     ArrowRight,
     ArrowLeft,
     X,
@@ -30,6 +32,7 @@ export default function StorefrontLayout({
 }: StorefrontLayoutProps) {
     const { t, isRtl } = useLocale();
     const { totalCount, toggleCart } = useCart();
+    const { totalCount: wishlistCount } = useWishlist();
     const page = usePage();
     const auth = (page.props as any).auth as {
         user?: {
@@ -97,6 +100,33 @@ export default function StorefrontLayout({
 
                     {/* Right Actions: Cart & Auth */}
                     <div className="flex items-center gap-2.5 sm:gap-3">
+                        {/* Wishlist Button with Reactive Badge */}
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            asChild
+                            className="relative h-9 gap-1.5 px-3 rounded-full border-border/80 bg-card hover:bg-muted/70 shadow-2xs cursor-pointer"
+                            aria-label="View Wishlist"
+                        >
+                            <Link href="/wishlist">
+                                <Heart
+                                    className={`size-4 transition-colors ${
+                                        wishlistCount > 0
+                                            ? 'text-red-500 fill-red-500'
+                                            : 'text-muted-foreground'
+                                    }`}
+                                />
+                                <span className="hidden sm:inline text-xs font-semibold">
+                                    {t('nav.wishlist')}
+                                </span>
+                                {wishlistCount > 0 && (
+                                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white animate-in zoom-in-75">
+                                        {wishlistCount}
+                                    </span>
+                                )}
+                            </Link>
+                        </Button>
+
                         {/* Shopping Cart Button with Reactive Badge */}
                         <Button
                             variant="outline"
@@ -247,6 +277,11 @@ export default function StorefrontLayout({
                                     <a href="/#all-products-section" className="hover:text-primary transition-colors">
                                         {t('store.all_products')}
                                     </a>
+                                </li>
+                                <li>
+                                    <Link href="/wishlist" className="hover:text-primary transition-colors">
+                                        {t('nav.wishlist')}
+                                    </Link>
                                 </li>
                                 <li>
                                     <Link href="/register" className="hover:text-primary transition-colors">

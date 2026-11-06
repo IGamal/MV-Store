@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { Head, Link, usePage, router, useForm } from '@inertiajs/react';
 import StorefrontLayout from '@/layouts/storefront-layout';
 import { useCart } from '@/hooks/use-cart';
+import { useWishlist } from '@/hooks/use-wishlist';
 import { useLocale } from '@/hooks/use-locale';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -17,6 +18,7 @@ import {
 import {
     Star,
     ShoppingBag,
+    Heart,
     Store as StoreIcon,
     ShieldCheck,
     Truck,
@@ -155,6 +157,7 @@ export default function ProductShow({
 }: ProductPageProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
     const { addItem, toggleCart } = useCart();
+    const { isInWishlist, toggleWishlist } = useWishlist();
     const page = usePage();
     const currentUser = (page.props as any).auth?.user as ReviewUser | null;
 
@@ -427,8 +430,24 @@ export default function ProductShow({
                                 </div>
                             )}
 
+                            {/* Floating Heart Toggle */}
+                            <button
+                                type="button"
+                                onClick={() => toggleWishlist(product.id)}
+                                className="absolute top-4 end-4 z-20 size-10 rounded-full bg-background/85 backdrop-blur-md border border-border/80 hover:bg-card transition-all flex items-center justify-center shadow-md cursor-pointer group/heart"
+                                title={isInWishlist(product.id) ? 'Remove from wishlist' : 'Add to wishlist'}
+                            >
+                                <Heart
+                                    className={`size-5 transition-transform group-hover/heart:scale-110 ${
+                                        isInWishlist(product.id)
+                                            ? 'text-red-500 fill-red-500'
+                                            : 'text-muted-foreground group-hover/heart:text-red-500'
+                                    }`}
+                                />
+                            </button>
+
                             {selectedColor && (
-                                <div className="absolute top-4 end-4 z-10 px-3 py-1 rounded-full bg-background/80 backdrop-blur-md border border-border/80 text-xs font-semibold text-foreground flex items-center gap-1.5 shadow-xs">
+                                <div className="absolute bottom-4 start-4 z-10 px-3 py-1 rounded-full bg-background/85 backdrop-blur-md border border-border/80 text-xs font-semibold text-foreground flex items-center gap-1.5 shadow-xs">
                                     <span
                                         className="size-3 rounded-full border border-black/10"
                                         style={{ backgroundColor: selectedColor.hex || '#666' }}
@@ -784,17 +803,33 @@ export default function ProductShow({
                                 </Button>
                             </div>
 
-                            {/* Buy Now Button */}
-                            <Button
-                                size="lg"
-                                variant="outline"
-                                disabled={isOutOfStock}
-                                onClick={() => handleAddToCart(true)}
-                                className="w-full h-11 rounded-2xl font-bold text-xs gap-2 border-primary/40 hover:bg-primary/5 hover:border-primary text-primary cursor-pointer"
-                            >
-                                <Sparkles className="size-4" />
-                                <span>{t('product.buy_now')}</span>
-                            </Button>
+                            {/* Buy Now & Wishlist Buttons */}
+                            <div className="grid grid-cols-2 gap-3">
+                                <Button
+                                    size="lg"
+                                    variant="outline"
+                                    disabled={isOutOfStock}
+                                    onClick={() => handleAddToCart(true)}
+                                    className="w-full h-11 rounded-2xl font-bold text-xs gap-2 border-primary/40 hover:bg-primary/5 hover:border-primary text-primary cursor-pointer"
+                                >
+                                    <Sparkles className="size-4" />
+                                    <span>{t('product.buy_now')}</span>
+                                </Button>
+
+                                <Button
+                                    size="lg"
+                                    variant="outline"
+                                    onClick={() => toggleWishlist(product.id)}
+                                    className={`w-full h-11 rounded-2xl font-bold text-xs gap-2 cursor-pointer transition-colors ${
+                                        isInWishlist(product.id)
+                                            ? 'border-red-500/50 bg-red-500/10 text-red-600 dark:text-red-400'
+                                            : 'border-border/80 text-foreground hover:bg-muted/40'
+                                    }`}
+                                >
+                                    <Heart className={`size-4 ${isInWishlist(product.id) ? 'fill-current' : ''}`} />
+                                    <span>{isInWishlist(product.id) ? 'Wishlisted' : 'Add to Wishlist'}</span>
+                                </Button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1249,6 +1284,26 @@ export default function ProductShow({
                                         key={rel.id}
                                         className="group rounded-3xl border border-border/70 bg-card p-4 shadow-xs flex flex-col justify-between transition-all hover:border-primary/50 hover:shadow-lg relative overflow-hidden"
                                     >
+                                        {/* Wishlist toggle button */}
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                toggleWishlist(rel.id);
+                                            }}
+                                            className="absolute top-4 end-4 z-10 size-8 rounded-full bg-background/80 backdrop-blur-md border border-border/70 hover:bg-card transition-all flex items-center justify-center shadow-xs cursor-pointer group/heart"
+                                            title={isInWishlist(rel.id) ? 'Remove from wishlist' : 'Add to wishlist'}
+                                        >
+                                            <Heart
+                                                className={`size-3.5 transition-transform group-hover/heart:scale-110 ${
+                                                    isInWishlist(rel.id)
+                                                        ? 'text-red-500 fill-red-500'
+                                                        : 'text-muted-foreground group-hover/heart:text-red-500'
+                                                }`}
+                                            />
+                                        </button>
+
                                         <div>
                                             <Link
                                                 href={`/products/${rel.slug}`}

@@ -4,12 +4,14 @@ import StoreTopBar from '@/components/store-top-bar';
 import StoreLogo from '@/components/store-logo';
 import CartDrawer from '@/components/cart-drawer';
 import { useCart } from '@/hooks/use-cart';
+import { useWishlist } from '@/hooks/use-wishlist';
 import { useLocale } from '@/hooks/use-locale';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
     Search,
     ShoppingBag,
+    Heart,
     Store as StoreIcon,
     ShieldCheck,
     Zap,
@@ -125,6 +127,7 @@ export default function Welcome({
     const { auth } = usePage<{ auth: { user?: { name: string; email: string; role?: string } } }>().props;
     const { t, isRtl, resolveBilingual } = useLocale();
     const { addItem, totalCount, toggleCart } = useCart();
+    const { isInWishlist, toggleWishlist, totalCount: wishlistCount } = useWishlist();
 
     const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
@@ -284,6 +287,33 @@ export default function Welcome({
 
                         {/* Right Actions: Cart & Auth */}
                         <div className="flex items-center gap-2.5 sm:gap-3">
+                            {/* Wishlist Button with Reactive Badge */}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                asChild
+                                className="relative h-9 gap-1.5 px-3 rounded-full border-border/80 bg-card hover:bg-muted/70 shadow-2xs cursor-pointer"
+                                aria-label="Open Wishlist"
+                            >
+                                <Link href="/wishlist">
+                                    <Heart
+                                        className={`size-4 transition-colors ${
+                                            wishlistCount > 0
+                                                ? 'text-red-500 fill-red-500'
+                                                : 'text-muted-foreground'
+                                        }`}
+                                    />
+                                    <span className="hidden sm:inline text-xs font-semibold">
+                                        {t('nav.wishlist')}
+                                    </span>
+                                    {wishlistCount > 0 && (
+                                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white animate-in zoom-in-75">
+                                            {wishlistCount}
+                                        </span>
+                                    )}
+                                </Link>
+                            </Button>
+
                             {/* Shopping Cart Button with Reactive Badge */}
                             <Button
                                 variant="outline"
@@ -569,10 +599,30 @@ export default function Welcome({
                                             >
                                                 {/* Discount percentage badge */}
                                                 {discountPercent > 0 && (
-                                                    <div className="absolute top-3 end-3 z-10 px-2.5 py-1 rounded-full bg-red-600 text-white font-extrabold text-[11px] shadow-sm">
+                                                    <div className="absolute top-3 start-3 z-10 px-2.5 py-0.5 rounded-full bg-red-600 text-white font-extrabold text-[10px] shadow-sm">
                                                         -{discountPercent}%
                                                     </div>
                                                 )}
+
+                                                {/* Wishlist Heart Toggle Button */}
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.preventDefault();
+                                                        e.stopPropagation();
+                                                        toggleWishlist(p.id);
+                                                    }}
+                                                    className="absolute top-3 end-3 z-10 size-8 rounded-full bg-background/80 backdrop-blur-md border border-border/70 hover:bg-card transition-all flex items-center justify-center shadow-xs cursor-pointer group/heart"
+                                                    title={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
+                                                >
+                                                    <Heart
+                                                        className={`size-4 transition-transform group-hover/heart:scale-110 ${
+                                                            isInWishlist(p.id)
+                                                                ? 'text-red-500 fill-red-500'
+                                                                : 'text-muted-foreground group-hover/heart:text-red-500'
+                                                        }`}
+                                                    />
+                                                </button>
 
                                                 <div>
                                                     {/* Product Image Link */}
@@ -897,10 +947,30 @@ export default function Welcome({
                                             >
                                                 {/* Discount pill */}
                                                 {discountPercent > 0 && (
-                                                    <div className="absolute top-4 end-4 z-10 px-2.5 py-0.5 rounded-full bg-red-600 text-white font-extrabold text-[10px] shadow-xs">
+                                                    <div className="absolute top-4 start-4 z-10 px-2.5 py-0.5 rounded-full bg-red-600 text-white font-extrabold text-[10px] shadow-xs">
                                                         -{discountPercent}%
                                                     </div>
                                                 )}
+
+                                                {/* Wishlist Heart Toggle Button */}
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.preventDefault();
+                                                        e.stopPropagation();
+                                                        toggleWishlist(p.id);
+                                                    }}
+                                                    className="absolute top-4 end-4 z-10 size-8 rounded-full bg-background/80 backdrop-blur-md border border-border/70 hover:bg-card transition-all flex items-center justify-center shadow-xs cursor-pointer group/heart"
+                                                    title={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
+                                                >
+                                                    <Heart
+                                                        className={`size-4 transition-transform group-hover/heart:scale-110 ${
+                                                            isInWishlist(p.id)
+                                                                ? 'text-red-500 fill-red-500'
+                                                                : 'text-muted-foreground group-hover/heart:text-red-500'
+                                                        }`}
+                                                    />
+                                                </button>
 
                                                 <div>
                                                     {/* Product Image Link */}
@@ -1120,6 +1190,11 @@ export default function Welcome({
                                         <a href="#all-products-section" className="hover:text-primary transition-colors">
                                             {t('store.all_products')}
                                         </a>
+                                    </li>
+                                    <li>
+                                        <Link href="/wishlist" className="hover:text-primary transition-colors">
+                                            {t('nav.wishlist')}
+                                        </Link>
                                     </li>
                                     <li>
                                         <Link href="/register" className="hover:text-primary transition-colors">
