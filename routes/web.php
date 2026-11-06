@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminBrandController;
 use App\Http\Controllers\Admin\AdminCategoryController;
+use App\Http\Controllers\Admin\AdminCouponController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminProductController;
@@ -165,6 +166,13 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::patch('reviews/{review}/toggle-approval', [AdminReviewController::class, 'toggleApproval'])->name('reviews.toggle-approval');
     Route::put('reviews/{review}', [AdminReviewController::class, 'update'])->name('reviews.update');
     Route::delete('reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');
+
+    // 8. Coupons (Admin Coupon CRUD)
+    Route::get('coupons', [AdminCouponController::class, 'index'])->name('coupons.index');
+    Route::post('coupons', [AdminCouponController::class, 'store'])->name('coupons.store');
+    Route::put('coupons/{coupon}', [AdminCouponController::class, 'update'])->name('coupons.update');
+    Route::patch('coupons/{coupon}/toggle-status', [AdminCouponController::class, 'toggleStatus'])->name('coupons.toggle-status');
+    Route::delete('coupons/{coupon}', [AdminCouponController::class, 'destroy'])->name('coupons.destroy');
 });
 
 /*

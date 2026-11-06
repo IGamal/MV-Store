@@ -20,6 +20,7 @@ import {
     Package,
     ShoppingCart,
     Star,
+    Ticket,
     Bell,
     UserCheck,
     LogOut,
@@ -70,6 +71,11 @@ export default function PanelLayout({
             href: '/admin/reviews',
             icon: Star,
             badge: pendingReviewsCount > 0 ? pendingReviewsCount : undefined,
+        },
+        {
+            label: t('panel.coupons'),
+            href: '/admin/coupons',
+            icon: Ticket,
         },
     ];
 

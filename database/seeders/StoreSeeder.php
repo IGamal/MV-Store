@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Brand;
 use App\Models\CartItem;
 use App\Models\Category;
+use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -469,5 +470,112 @@ class StoreSeeder extends Seeder
                 'store_id' => $st->id,
             ]);
         }
+
+        // L. Seed Enterprise Coupons
+        Coupon::firstOrCreate(
+            ['code' => 'WELCOME20'],
+            [
+                'name' => [
+                    'en' => 'Welcome Customer 20% Off',
+                    'ar' => 'خصم الترحيب 20% للعملاء الجدد',
+                ],
+                'description' => [
+                    'en' => 'Get 20% discount on your first order over $100 across all stores.',
+                    'ar' => 'احصل على خصم 20% على طلبك الأول بقيمة تتجاوز 100 دولار لجميع المتاجر.',
+                ],
+                'discount_type' => 'percentage',
+                'discount_value' => 20.00,
+                'max_discount_amount' => 50.00,
+                'min_order_amount' => 100.00,
+                'usage_limit_total' => 1000,
+                'usage_limit_per_user' => 1,
+                'times_used' => 42,
+                'store_id' => null, // Platform-wide
+                'start_date' => now()->subDays(10),
+                'end_date' => now()->addMonths(6),
+                'is_active' => true,
+                'created_by' => $admin->id,
+            ]
+        );
+
+        Coupon::firstOrCreate(
+            ['code' => 'SUMMER50'],
+            [
+                'name' => [
+                    'en' => 'Mega Summer $50 Off',
+                    'ar' => 'خصم الصيف الكبير 50 دولار',
+                ],
+                'description' => [
+                    'en' => 'Fixed $50 savings on any purchase of $250 or more.',
+                    'ar' => 'وفر 50 دولار فورياً عند الشراء بقيمة 250 دولار أو أكثر.',
+                ],
+                'discount_type' => 'fixed_amount',
+                'discount_value' => 50.00,
+                'max_discount_amount' => null,
+                'min_order_amount' => 250.00,
+                'usage_limit_total' => 500,
+                'usage_limit_per_user' => 2,
+                'times_used' => 18,
+                'store_id' => null,
+                'start_date' => now()->subDays(5),
+                'end_date' => now()->addMonths(3),
+                'is_active' => true,
+                'created_by' => $admin->id,
+            ]
+        );
+
+        if ($activeStores->isNotEmpty()) {
+            Coupon::firstOrCreate(
+                ['code' => 'VENDOR15'],
+                [
+                    'name' => [
+                        'en' => 'Store Exclusive 15% Off',
+                        'ar' => 'خصم المتجر الحصري 15%',
+                    ],
+                    'description' => [
+                        'en' => 'Special promotion for verified vendor products.',
+                        'ar' => 'عرض خاص على منتجات التاجر المعتمد.',
+                    ],
+                    'discount_type' => 'percentage',
+                    'discount_value' => 15.00,
+                    'max_discount_amount' => 30.00,
+                    'min_order_amount' => 75.00,
+                    'usage_limit_total' => 200,
+                    'usage_limit_per_user' => 1,
+                    'times_used' => 9,
+                    'store_id' => $activeStores->first()->id,
+                    'start_date' => now()->subDays(2),
+                    'end_date' => now()->addMonths(2),
+                    'is_active' => true,
+                    'created_by' => $admin->id,
+                ]
+            );
+        }
+
+        Coupon::firstOrCreate(
+            ['code' => 'EXPIRED10'],
+            [
+                'name' => [
+                    'en' => 'Old Flash Deal 10%',
+                    'ar' => 'عرض منتهي 10%',
+                ],
+                'description' => [
+                    'en' => 'Expired flash promo code.',
+                    'ar' => 'كوبون عرض خاطف منتهي الصلاحية.',
+                ],
+                'discount_type' => 'percentage',
+                'discount_value' => 10.00,
+                'max_discount_amount' => 20.00,
+                'min_order_amount' => 50.00,
+                'usage_limit_total' => 100,
+                'usage_limit_per_user' => 1,
+                'times_used' => 100,
+                'store_id' => null,
+                'start_date' => now()->subMonths(2),
+                'end_date' => now()->subDays(5),
+                'is_active' => false,
+                'created_by' => $admin->id,
+            ]
+        );
     }
 }
