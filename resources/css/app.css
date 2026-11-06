@@ -141,3 +141,11 @@
         @apply bg-background text-foreground;
     }
 }
+
+
+/* RTL & Arabic Typography */
+html[dir="rtl"],
+html.rtl,
+[dir="rtl"] {
+    font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}

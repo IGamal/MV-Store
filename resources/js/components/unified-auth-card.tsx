@@ -12,6 +12,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import PasskeyVerify from '@/components/passkey-verify';
 import SocialAuthButtons from '@/components/social-auth-buttons';
 import StoreLogo from '@/components/store-logo';
+import LanguageThemeControls from '@/components/language-theme-controls';
+import { useLocale } from '@/hooks/use-locale';
 import { store as loginStore } from '@/routes/login';
 import { store as registerStore } from '@/routes/register';
 import { request as forgotPasswordRoute } from '@/routes/password';
@@ -32,7 +34,8 @@ export default function UnifiedAuthCard({
     defaultTab = 'signin',
 }: UnifiedAuthProps) {
     const [activeTab, setActiveTab] = useState<'signin' | 'signup'>(defaultTab);
-    const { errors, flash } = usePage<{
+    const { t, isRtl } = useLocale();
+    const { errors } = usePage<{
         errors: Record<string, string>;
         flash?: { status?: string };
         unconfigured_provider?: string;
@@ -52,22 +55,28 @@ export default function UnifiedAuthCard({
     };
 
     const socialError = errors?.social;
-    const isLocalOrDebug = true; // Provides helpful local dev guidance if provider keys are missing
+    const isLocalOrDebug = true;
 
     return (
         <div className="w-full">
-            <Head title={activeTab === 'signin' ? 'Sign In - MV-Store' : 'Sign Up - MV-Store'} />
+            <Head title={activeTab === 'signin' ? `${t('auth.signin_tab')} - MV-Store` : `${t('auth.signup_tab')} - MV-Store`} />
+
+            {/* Top Bar Switcher right above the form */}
+            <div className="mb-4 flex items-center justify-between">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {t('nav.multivendor_badge')}
+                </div>
+                <LanguageThemeControls compact />
+            </div>
 
             {/* MV-Store Brand Header */}
             <div className="mb-6 flex flex-col items-center text-center">
                 <StoreLogo className="mb-2" />
                 <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-                    {activeTab === 'signin' ? 'Welcome back to MV-Store' : 'Join MV-Store today'}
+                    {activeTab === 'signin' ? t('auth.welcome_back') : t('auth.join_title')}
                 </h1>
-                <p className="mt-1 text-sm text-muted-foreground">
-                    {activeTab === 'signin'
-                        ? 'Sign in to access your orders, cart, and account settings.'
-                        : 'Create your account to start shopping and enjoying exclusive perks.'}
+                <p className="mt-1 text-sm text-muted-foreground max-w-sm">
+                    {activeTab === 'signin' ? t('auth.welcome_sub') : t('auth.join_sub')}
                 </p>
             </div>
 
@@ -146,7 +155,7 @@ export default function UnifiedAuthCard({
                         }`}
                         data-test="tab-signin"
                     >
-                        Sign In
+                        {t('auth.signin_tab')}
                     </button>
                     <button
                         type="button"
@@ -158,14 +167,14 @@ export default function UnifiedAuthCard({
                         }`}
                         data-test="tab-signup"
                     >
-                        Create Account
+                        {t('auth.signup_tab')}
                     </button>
                 </div>
 
                 {/* Social Login / Signup Buttons (Google, Facebook, X) */}
                 <div className="space-y-3">
                     <p className="text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        {activeTab === 'signin' ? 'Sign in with social provider' : 'Sign up with social provider'}
+                        {activeTab === 'signin' ? t('auth.social_signin') : t('auth.social_signup')}
                     </p>
                     <SocialAuthButtons
                         actionText={activeTab === 'signin' ? 'Sign in' : 'Sign up'}
@@ -179,7 +188,7 @@ export default function UnifiedAuthCard({
                         <span className="w-full border-t border-border" />
                     </div>
                     <span className="relative bg-card px-3 uppercase text-muted-foreground font-medium tracking-wider">
-                        Or continue with email
+                        {t('auth.or_email')}
                     </span>
                 </div>
 
@@ -196,7 +205,7 @@ export default function UnifiedAuthCard({
                             {({ processing, errors: formErrors }) => (
                                 <>
                                     <div className="grid gap-2">
-                                        <Label htmlFor="signin-email">Email address</Label>
+                                        <Label htmlFor="signin-email">{t('auth.email')}</Label>
                                         <Input
                                             id="signin-email"
                                             type="email"
@@ -206,20 +215,21 @@ export default function UnifiedAuthCard({
                                             tabIndex={1}
                                             autoComplete="email"
                                             placeholder="you@example.com"
+                                            dir="ltr"
                                         />
                                         <InputError message={formErrors.email} />
                                     </div>
 
                                     <div className="grid gap-2">
                                         <div className="flex items-center justify-between">
-                                            <Label htmlFor="signin-password">Password</Label>
+                                            <Label htmlFor="signin-password">{t('auth.password')}</Label>
                                             {canResetPassword && (
                                                 <TextLink
                                                     href={forgotPasswordRoute()}
                                                     className="text-xs text-primary hover:underline"
                                                     tabIndex={5}
                                                 >
-                                                    Forgot password?
+                                                    {t('auth.forgot_password')}
                                                 </TextLink>
                                             )}
                                         </div>
@@ -229,19 +239,20 @@ export default function UnifiedAuthCard({
                                             required
                                             tabIndex={2}
                                             autoComplete="current-password"
-                                            placeholder="Enter your password"
+                                            placeholder="••••••••"
+                                            dir="ltr"
                                         />
                                         <InputError message={formErrors.password} />
                                     </div>
 
-                                    <div className="flex items-center space-x-2.5">
+                                    <div className="flex items-center space-x-2.5 rtl:space-x-reverse">
                                         <Checkbox
                                             id="remember"
                                             name="remember"
                                             tabIndex={3}
                                         />
                                         <Label htmlFor="remember" className="text-sm font-normal text-muted-foreground cursor-pointer">
-                                            Remember me on this device
+                                            {t('auth.remember_me')}
                                         </Label>
                                     </div>
 
@@ -253,18 +264,18 @@ export default function UnifiedAuthCard({
                                         data-test="signin-submit-button"
                                     >
                                         {processing && <Spinner className="mr-2" />}
-                                        Sign In to MV-Store
+                                        {t('auth.signin_btn')}
                                     </Button>
 
                                     <div className="mt-2 text-center text-sm text-muted-foreground">
-                                        Don&apos;t have an account?{' '}
+                                        {t('auth.no_account')}{' '}
                                         <button
                                             type="button"
                                             onClick={() => handleTabChange('signup')}
                                             className="cursor-pointer font-semibold text-primary underline underline-offset-4 hover:opacity-90"
                                             tabIndex={6}
                                         >
-                                            Sign up here
+                                            {t('auth.signup_here')}
                                         </button>
                                     </div>
                                 </>
@@ -284,7 +295,7 @@ export default function UnifiedAuthCard({
                         {({ processing, errors: formErrors }) => (
                             <>
                                 <div className="grid gap-2">
-                                    <Label htmlFor="signup-name">Full name</Label>
+                                    <Label htmlFor="signup-name">{t('auth.name')}</Label>
                                     <Input
                                         id="signup-name"
                                         type="text"
@@ -299,7 +310,7 @@ export default function UnifiedAuthCard({
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label htmlFor="signup-email">Email address</Label>
+                                    <Label htmlFor="signup-email">{t('auth.email')}</Label>
                                     <Input
                                         id="signup-email"
                                         type="email"
@@ -308,34 +319,37 @@ export default function UnifiedAuthCard({
                                         autoComplete="email"
                                         name="email"
                                         placeholder="you@example.com"
+                                        dir="ltr"
                                     />
                                     <InputError message={formErrors.email} />
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label htmlFor="signup-password">Password</Label>
+                                    <Label htmlFor="signup-password">{t('auth.password')}</Label>
                                     <PasswordInput
                                         id="signup-password"
                                         required
                                         tabIndex={3}
                                         autoComplete="new-password"
                                         name="password"
-                                        placeholder="Create a secure password"
+                                        placeholder="••••••••"
                                         passwordrules={passwordRules}
+                                        dir="ltr"
                                     />
                                     <InputError message={formErrors.password} />
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label htmlFor="signup-password-confirmation">Confirm password</Label>
+                                    <Label htmlFor="signup-password-confirmation">{t('auth.confirm_password')}</Label>
                                     <PasswordInput
                                         id="signup-password-confirmation"
                                         required
                                         tabIndex={4}
                                         autoComplete="new-password"
                                         name="password_confirmation"
-                                        placeholder="Repeat your password"
+                                        placeholder="••••••••"
                                         passwordrules={passwordRules}
+                                        dir="ltr"
                                     />
                                     <InputError message={formErrors.password_confirmation} />
                                 </div>
@@ -348,18 +362,18 @@ export default function UnifiedAuthCard({
                                     data-test="signup-submit-button"
                                 >
                                     {processing && <Spinner className="mr-2" />}
-                                    Create MV-Store Account
+                                    {t('auth.signup_btn')}
                                 </Button>
 
                                 <div className="mt-2 text-center text-sm text-muted-foreground">
-                                    Already have an account?{' '}
+                                    {t('auth.have_account')}{' '}
                                     <button
                                         type="button"
                                         onClick={() => handleTabChange('signin')}
                                         className="cursor-pointer font-semibold text-primary underline underline-offset-4 hover:opacity-90"
                                         tabIndex={6}
                                     >
-                                        Sign in here
+                                        {t('auth.signin_here')}
                                     </button>
                                 </div>
                             </>
@@ -370,7 +384,7 @@ export default function UnifiedAuthCard({
 
             {/* Footer Trust Info */}
             <div className="mt-6 text-center text-xs text-muted-foreground">
-                Protected by MV-Store Secure Authentication. By signing in or creating an account, you agree to our Terms of Service & Privacy Policy.
+                {t('auth.trust_footer')}
             </div>
         </div>
     );
