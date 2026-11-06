@@ -13,6 +13,7 @@ use App\Http\Controllers\Vendor\VendorOrderController;
 use App\Http\Controllers\Vendor\VendorProductController;
 use App\Http\Controllers\Vendor\VendorProfileController;
 use App\Http\Controllers\Vendor\VendorStoreController;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
@@ -26,21 +27,43 @@ use Inertia\Inertia;
 |--------------------------------------------------------------------------
 */
 Route::get('/', function () {
+    $publishedProducts = Product::with([
+        'store:id,name,slug,logo,status',
+        'category:id,name,slug,icon',
+        'brand:id,name,slug',
+        'images:id,product_id,image_path,is_primary',
+    ])
+    ->whereIn('status', ['published', 'active'])
+    ->latest()
+    ->get();
+
+    $categories = Category::where('is_active', true)
+        ->withCount(['products' => function ($q) {
+            $q->whereIn('status', ['published', 'active']);
+        }])
+        ->orderBy('order')
+        ->take(12)
+        ->get(['id', 'name', 'slug', 'icon', 'parent_id', 'order']);
+
+    $featuredStores = Store::where('status', 'approved')
+        ->withCount(['products' => function ($q) {
+            $q->whereIn('status', ['published', 'active']);
+        }])
+        ->take(8)
+        ->get(['id', 'user_id', 'name', 'slug', 'description', 'logo', 'banner', 'is_featured', 'balance']);
+
+    $brands = App\Models\Brand::where('is_active', true)
+        ->withCount(['products' => function ($q) {
+            $q->whereIn('status', ['published', 'active']);
+        }])
+        ->take(8)
+        ->get(['id', 'name', 'slug', 'website', 'is_featured']);
+
     return Inertia::render('welcome', [
-        'featuredStores' => Store::where('status', 'approved')
-            ->where('is_featured', true)
-            ->take(4)
-            ->get(['id', 'name', 'slug', 'description', 'logo', 'banner']),
-        'featuredProducts' => Product::with(['store:id,name,slug', 'category:id,name,slug'])
-            ->where('status', 'active')
-            ->where('is_featured', true)
-            ->take(6)
-            ->get(['id', 'store_id', 'category_id', 'name', 'slug', 'short_description', 'price', 'compare_at_price', 'rating_cache', 'reviews_count', 'stock_quantity']),
-        'categories' => Category::where('is_active', true)
-            ->whereNull('parent_id')
-            ->orderBy('order')
-            ->take(6)
-            ->get(['id', 'name', 'slug', 'icon']),
+        'products' => $publishedProducts,
+        'categories' => $categories,
+        'featuredStores' => $featuredStores,
+        'brands' => $brands,
     ]);
 })->name('home');
 
