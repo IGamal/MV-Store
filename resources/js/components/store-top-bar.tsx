@@ -1,6 +1,7 @@
 import LanguageThemeControls from '@/components/language-theme-controls';
 import { useLocale } from '@/hooks/use-locale';
 import { Store, ShieldCheck, Sparkles } from 'lucide-react';
+import { Link } from '@inertiajs/react';
 
 export default function StoreTopBar() {
     const { t } = useLocale();
@@ -26,13 +27,13 @@ export default function StoreTopBar() {
 
                 {/* Right: Vendor link & Above Language/Theme Switcher */}
                 <div className="flex items-center gap-4">
-                    <a
-                        href="/vendor/register"
+                    <Link
+                        href="/register"
                         className="hidden md:inline-flex items-center gap-1.5 font-medium text-primary hover:underline transition-colors"
                     >
                         <Store className="size-3" />
                         <span>{t('nav.become_vendor')}</span>
-                    </a>
+                    </Link>
 
                     <div className="h-3.5 w-px bg-border/80 hidden md:block" />
 

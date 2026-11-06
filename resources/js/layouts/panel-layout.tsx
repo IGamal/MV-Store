@@ -49,6 +49,7 @@ export default function PanelLayout({
     children,
 }: PanelLayoutProps) {
     const { auth } = usePage<{ auth: { user: { name: string; email: string; role: string; avatar?: string } } }>().props;
+    const { url } = usePage();
     const { t, isRtl } = useLocale();
     const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -75,7 +76,7 @@ export default function PanelLayout({
     ];
 
     const navItems = variant === 'admin' ? adminNav : vendorNav;
-    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+    const currentPath = url.split('?')[0];
 
     return (
         <div className="min-h-screen bg-muted/20 flex flex-col selection:bg-primary selection:text-primary-foreground">
@@ -222,6 +223,8 @@ export default function PanelLayout({
                                 <Link
                                     key={item.href}
                                     href={item.href}
+                                    prefetch
+                                    preserveScroll
                                     className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
                                         isActive
                                             ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
@@ -272,6 +275,8 @@ export default function PanelLayout({
                                         <Link
                                             key={item.href}
                                             href={item.href}
+                                            prefetch
+                                            preserveScroll
                                             onClick={() => setMobileOpen(false)}
                                             className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium ${
                                                 isActive
