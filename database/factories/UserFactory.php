@@ -54,6 +54,13 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function arabic(): static
+    {
+        return $this->state(fn () => [
+            'preferred_locale' => 'ar',
+        ]);
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */

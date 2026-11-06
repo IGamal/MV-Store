@@ -3,13 +3,18 @@
 namespace Database\Seeders;
 
 use App\Models\Brand;
+use App\Models\CartItem;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\ProductImage;
+use App\Models\Review;
+use App\Models\SocialAccount;
 use App\Models\Store;
 use App\Models\User;
 use App\Models\UserAddress;
+use App\Models\VendorPayout;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -20,7 +25,11 @@ class StoreSeeder extends Seeder
      */
     public function run(): void
     {
-        // 1. Admin Account (admin@mv-store.com & admin@admin.com)
+        // =========================================================================
+        // 1. Guaranteed Demo Accounts
+        // =========================================================================
+
+        // Admin Accounts
         $admin = User::firstOrCreate(
             ['email' => 'admin@mv-store.com'],
             [
@@ -47,7 +56,7 @@ class StoreSeeder extends Seeder
             ]
         );
 
-        // 2. Vendor Account (vendor@mv-store.com & vendor@vendor.com)
+        // Vendor Accounts
         $vendorUser = User::firstOrCreate(
             ['email' => 'vendor@mv-store.com'],
             [
@@ -74,7 +83,8 @@ class StoreSeeder extends Seeder
             ]
         );
 
-        $store = Store::firstOrCreate(
+        // Primary Demo Store
+        $primaryStore = Store::firstOrCreate(
             ['slug' => 'tech-horizon'],
             [
                 'user_id' => $vendorUser->id,
@@ -96,7 +106,7 @@ class StoreSeeder extends Seeder
             ]
         );
 
-        // 3. User / Customer Account (user@mv-store.com & user@user.com)
+        // Customer Demo Accounts
         $customer = User::firstOrCreate(
             ['email' => 'user@mv-store.com'],
             [
@@ -138,7 +148,18 @@ class StoreSeeder extends Seeder
             ]
         );
 
-        // 4. Categories (Bilingual)
+        // Link a demo social account
+        SocialAccount::firstOrCreate(
+            ['provider' => 'google', 'provider_id' => '109876543210123'],
+            [
+                'user_id' => $customer->id,
+                'nickname' => 'sarah_j',
+                'token' => 'demo_mock_google_token',
+                'expires_at' => now()->addDays(60),
+            ]
+        );
+
+        // Base Seed Categories
         $electronics = Category::firstOrCreate(
             ['slug' => 'electronics'],
             [
@@ -161,7 +182,7 @@ class StoreSeeder extends Seeder
             ]
         );
 
-        // 5. Brands (Bilingual)
+        // Base Seed Brands
         $apple = Brand::firstOrCreate(
             ['slug' => 'apple'],
             [
@@ -182,11 +203,11 @@ class StoreSeeder extends Seeder
             ]
         );
 
-        // 6. Sample Bilingual Products
+        // Base Seed Products
         $p1 = Product::firstOrCreate(
             ['slug' => 'iphone-16-pro-max'],
             [
-                'store_id' => $store->id,
+                'store_id' => $primaryStore->id,
                 'category_id' => $electronics->id,
                 'brand_id' => $apple->id,
                 'name' => [
@@ -205,7 +226,7 @@ class StoreSeeder extends Seeder
                 'price' => 1199.00,
                 'compare_at_price' => 1299.00,
                 'stock_quantity' => 45,
-                'status' => 'active',
+                'status' => 'published',
                 'is_featured' => true,
                 'rating_cache' => 4.90,
                 'reviews_count' => 128,
@@ -215,7 +236,7 @@ class StoreSeeder extends Seeder
         $p2 = Product::firstOrCreate(
             ['slug' => 'galaxy-s25-ultra'],
             [
-                'store_id' => $store->id,
+                'store_id' => $primaryStore->id,
                 'category_id' => $electronics->id,
                 'brand_id' => $samsung->id,
                 'name' => [
@@ -234,46 +255,151 @@ class StoreSeeder extends Seeder
                 'price' => 1249.00,
                 'compare_at_price' => 1349.00,
                 'stock_quantity' => 30,
-                'status' => 'active',
+                'status' => 'published',
                 'is_featured' => true,
                 'rating_cache' => 4.85,
                 'reviews_count' => 94,
             ]
         );
 
-        // 7. Seed sample Customer Order
-        $order = Order::firstOrCreate(
-            ['order_number' => 'ORD-2026-0001'],
-            [
-                'user_id' => $customer->id,
-                'status' => 'pending',
-                'currency' => 'USD',
-                'subtotal' => 1199.00,
-                'shipping_fee' => 15.00,
-                'total' => 1214.00,
-                'payment_method' => 'card',
-                'payment_status' => 'paid',
-                'shipping_address' => [
-                    'full_name' => 'Sarah Johnson',
-                    'phone' => '+966500000003',
-                    'city' => 'Riyadh',
-                    'street' => 'King Fahd Rd, Building 142',
-                    'country' => 'Saudi Arabia',
-                ],
-            ]
-        );
+        // =========================================================================
+        // 2. Factory Generated Multi-Vendor Data
+        // =========================================================================
 
-        OrderItem::firstOrCreate(
-            ['order_id' => $order->id, 'product_id' => $p1->id],
-            [
+        // A. Generate additional bilingual Categories & Subcategories using CategoryFactory
+        $additionalCategories = Category::factory()->count(4)->create();
+        foreach ($additionalCategories as $parentCat) {
+            Category::factory()->count(2)->subcategory($parentCat)->create();
+        }
+
+        // B. Generate additional bilingual Brands using BrandFactory
+        $additionalBrands = Brand::factory()->count(6)->create();
+        $allBrands = Brand::all();
+        $allCategories = Category::all();
+
+        // C. Generate additional Stores with Vendors using StoreFactory
+        // 3 Approved stores
+        $approvedStores = Store::factory()->count(3)->approved()->create();
+        // 2 Pending stores (for admin review demo)
+        $pendingStores = Store::factory()->count(2)->pending()->create();
+        // 1 Blocked store (for admin block/unblock demo)
+        $blockedStore = Store::factory()->blocked()->create();
+
+        $activeStores = Store::where('status', 'approved')->get();
+
+        // D. Generate Products using ProductFactory across stores, categories, and brands
+        $createdProducts = collect([$p1, $p2]);
+
+        foreach ($activeStores as $store) {
+            // Published products
+            $published = Product::factory()->count(3)->published()->create([
                 'store_id' => $store->id,
-                'product_name' => $p1->name,
-                'price' => 1199.00,
-                'quantity' => 1,
-                'vendor_commission_rate' => 10.00,
-                'vendor_earning' => 1079.10,
-                'fulfillment_status' => 'pending',
-            ]
-        );
+                'category_id' => $allCategories->random()->id,
+                'brand_id' => $allBrands->random()->id,
+            ]);
+
+            // Draft product (for vendor publishing demo)
+            $draft = Product::factory()->draft()->create([
+                'store_id' => $store->id,
+                'category_id' => $allCategories->random()->id,
+                'brand_id' => $allBrands->random()->id,
+            ]);
+
+            // Declined product (for admin decline demo)
+            $declined = Product::factory()->declined()->create([
+                'store_id' => $store->id,
+                'category_id' => $allCategories->random()->id,
+                'brand_id' => $allBrands->random()->id,
+            ]);
+
+            $createdProducts = $createdProducts->concat($published)->concat([$draft, $declined]);
+        }
+
+        // E. Generate Product Images using ProductImageFactory
+        foreach ($createdProducts as $prod) {
+            ProductImage::factory()->primary()->create([
+                'product_id' => $prod->id,
+            ]);
+            ProductImage::factory()->count(2)->create([
+                'product_id' => $prod->id,
+            ]);
+        }
+
+        // F. Generate Customer Users using UserFactory
+        $customers = User::factory()->count(8)->create([
+            'role' => User::ROLE_USER,
+        ]);
+        $allCustomers = User::where('role', User::ROLE_USER)->get();
+
+        // G. Generate Addresses & Social Accounts for Customers
+        foreach ($allCustomers as $cust) {
+            UserAddress::factory()->shipping()->default()->create([
+                'user_id' => $cust->id,
+            ]);
+
+            // 50% chance of social account
+            if (fake()->boolean(50)) {
+                SocialAccount::factory()->create([
+                    'user_id' => $cust->id,
+                ]);
+            }
+        }
+
+        // H. Generate Orders & Order Items using OrderFactory and OrderItemFactory
+        foreach ($allCustomers as $cust) {
+            $orderCount = fake()->numberBetween(1, 2);
+            for ($i = 0; $i < $orderCount; $i++) {
+                $order = Order::factory()->create([
+                    'user_id' => $cust->id,
+                ]);
+
+                // Create 1-3 items for each order
+                $selectedProducts = $createdProducts->where('status', 'published')->random(min(3, $createdProducts->where('status', 'published')->count()));
+                foreach ($selectedProducts as $prod) {
+                    $itemPrice = $prod->price;
+                    $itemQty = fake()->numberBetween(1, 3);
+                    $commission = $prod->store->commission_rate ?? 10.00;
+                    $totalPrice = $itemPrice * $itemQty;
+                    $earning = round($totalPrice * (1 - ($commission / 100)), 2);
+
+                    $orderItem = OrderItem::factory()->create([
+                        'order_id' => $order->id,
+                        'store_id' => $prod->store_id,
+                        'product_id' => $prod->id,
+                        'product_name' => $prod->name,
+                        'price' => $itemPrice,
+                        'quantity' => $itemQty,
+                        'vendor_commission_rate' => $commission,
+                        'vendor_earning' => $earning,
+                        'fulfillment_status' => fake()->randomElement(['pending', 'processing', 'shipped', 'delivered']),
+                    ]);
+
+                    // I. Generate Reviews using ReviewFactory for some ordered products
+                    if (fake()->boolean(40)) {
+                        Review::factory()->create([
+                            'user_id' => $cust->id,
+                            'product_id' => $prod->id,
+                            'order_item_id' => $orderItem->id,
+                        ]);
+                    }
+                }
+            }
+        }
+
+        // J. Generate Cart Items using CartItemFactory for some users
+        foreach ($allCustomers->take(5) as $cust) {
+            $cartProduct = $createdProducts->where('status', 'published')->random();
+            CartItem::factory()->create([
+                'user_id' => $cust->id,
+                'product_id' => $cartProduct->id,
+            ]);
+        }
+
+        // K. Generate Vendor Payouts using VendorPayoutFactory
+        foreach ($activeStores as $st) {
+            VendorPayout::factory()->count(2)->create([
+                'store_id' => $st->id,
+            ]);
+        }
     }
 }
