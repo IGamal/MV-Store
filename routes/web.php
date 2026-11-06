@@ -1,14 +1,30 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminBrandController;
+use App\Http\Controllers\Admin\AdminCategoryController;
+use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminOrderController;
+use App\Http\Controllers\Admin\AdminProductController;
+use App\Http\Controllers\Admin\AdminStoreController;
+use App\Http\Controllers\Admin\AdminVendorController;
 use App\Http\Controllers\Auth\SocialAuthController;
+use App\Http\Controllers\Vendor\VendorDashboardController;
+use App\Http\Controllers\Vendor\VendorOrderController;
+use App\Http\Controllers\Vendor\VendorProductController;
+use App\Http\Controllers\Vendor\VendorProfileController;
+use App\Http\Controllers\Vendor\VendorStoreController;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Store;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
+/*
+|--------------------------------------------------------------------------
+| Public Storefront & Social OAuth
+|--------------------------------------------------------------------------
+*/
 Route::get('/', function () {
     return Inertia::render('welcome', [
         'featuredStores' => Store::where('status', 'approved')
@@ -28,28 +44,106 @@ Route::get('/', function () {
     ]);
 })->name('home');
 
-// Social OAuth Routes
 Route::prefix('auth')->group(function () {
     Route::get('{provider}/redirect', [SocialAuthController::class, 'redirect'])->name('social.redirect');
     Route::get('{provider}/callback', [SocialAuthController::class, 'callback'])->name('social.callback');
 });
 
+/*
+|--------------------------------------------------------------------------
+| Authenticated Shared Dashboard (Dispatches to role dashboard)
+|--------------------------------------------------------------------------
+*/
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', function () {
         /** @var \App\Models\User $user */
         $user = auth()->user();
-        $store = $user->store;
+
+        if ($user->isAdmin()) {
+            return redirect()->route('admin.dashboard');
+        }
+
+        if ($user->isVendor()) {
+            return redirect()->route('vendor.dashboard');
+        }
 
         return Inertia::render('dashboard', [
             'userRole' => $user->role,
-            'store' => $store,
             'stats' => [
                 'totalStores' => Store::count(),
-                'totalProducts' => Product::count(),
-                'totalOrders' => Order::count(),
+                'totalProducts' => Product::where('status', 'active')->count(),
+                'totalOrders' => Order::where('user_id', $user->id)->count(),
             ],
         ]);
     })->name('dashboard');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Admin Panel Routes
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+    // 1. Categories (CRUD & switch draft/publish)
+    Route::get('categories', [AdminCategoryController::class, 'index'])->name('categories.index');
+    Route::post('categories', [AdminCategoryController::class, 'store'])->name('categories.store');
+    Route::put('categories/{category}', [AdminCategoryController::class, 'update'])->name('categories.update');
+    Route::patch('categories/{category}/toggle-status', [AdminCategoryController::class, 'toggleStatus'])->name('categories.toggle-status');
+    Route::delete('categories/{category}', [AdminCategoryController::class, 'destroy'])->name('categories.destroy');
+
+    // 2. Brands (CRUD & switch draft/publish)
+    Route::get('brands', [AdminBrandController::class, 'index'])->name('brands.index');
+    Route::post('brands', [AdminBrandController::class, 'store'])->name('brands.store');
+    Route::put('brands/{brand}', [AdminBrandController::class, 'update'])->name('brands.update');
+    Route::patch('brands/{brand}/toggle-status', [AdminBrandController::class, 'toggleStatus'])->name('brands.toggle-status');
+    Route::delete('brands/{brand}', [AdminBrandController::class, 'destroy'])->name('brands.destroy');
+
+    // 3. Vendors (Add vendor account)
+    Route::get('vendors', [AdminVendorController::class, 'index'])->name('vendors.index');
+    Route::post('vendors', [AdminVendorController::class, 'store'])->name('vendors.store');
+
+    // 4. Stores (Approve or block stores)
+    Route::get('stores', [AdminStoreController::class, 'index'])->name('stores.index');
+    Route::patch('stores/{store}/status', [AdminStoreController::class, 'updateStatus'])->name('stores.status');
+
+    // 5. Products (Accept or delete/decline)
+    Route::get('products', [AdminProductController::class, 'index'])->name('products.index');
+    Route::patch('products/{product}/accept', [AdminProductController::class, 'accept'])->name('products.accept');
+    Route::patch('products/{product}/decline', [AdminProductController::class, 'decline'])->name('products.decline');
+    Route::delete('products/{product}', [AdminProductController::class, 'destroy'])->name('products.destroy');
+
+    // 6. Orders (See orders created by users)
+    Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Vendor Panel Routes
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'verified', 'vendor'])->prefix('vendor')->name('vendor.')->group(function () {
+    Route::get('dashboard', [VendorDashboardController::class, 'index'])->name('dashboard');
+
+    // 1. Products (CRUD & switch draft/publish)
+    Route::get('products', [VendorProductController::class, 'index'])->name('products.index');
+    Route::post('products', [VendorProductController::class, 'store'])->name('products.store');
+    Route::put('products/{product}', [VendorProductController::class, 'update'])->name('products.update');
+    Route::patch('products/{product}/toggle-status', [VendorProductController::class, 'toggleStatus'])->name('products.toggle-status');
+    Route::delete('products/{product}', [VendorProductController::class, 'destroy'])->name('products.destroy');
+
+    // 2. Orders (See order details, accept or decline)
+    Route::get('orders', [VendorOrderController::class, 'index'])->name('orders.index');
+    Route::patch('orders/{orderItem}/status', [VendorOrderController::class, 'updateStatus'])->name('orders.status');
+
+    // 3. Store (Manage his store CRUD)
+    Route::get('store', [VendorStoreController::class, 'index'])->name('store.index');
+    Route::put('store', [VendorStoreController::class, 'update'])->name('store.update');
+
+    // Top Corner: Edit Profile
+    Route::get('profile', [VendorProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('profile', [VendorProfileController::class, 'update'])->name('profile.update');
 });
 
 require __DIR__.'/settings.php';
