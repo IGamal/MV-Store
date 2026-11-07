@@ -83,13 +83,8 @@ class SearchController extends Controller
         $maxPrice = $request->query('max_price');
         $sort = $request->query('sort', 'relevance');
 
-        $query = Product::query()
-            ->with([
-                'store:id,name,slug,logo,status',
-                'category:id,name,slug,icon',
-                'brand:id,name,slug',
-                'images:id,product_id,image_path,is_primary',
-            ])
+        // Base matching query: published products from approved stores
+        $baseMatching = Product::query()
             ->where('status', 'published')
             ->whereHas('store', function ($storeQuery) {
                 $storeQuery->where('status', 'approved');
@@ -97,7 +92,7 @@ class SearchController extends Controller
 
         // Search text matching
         if ($q !== '') {
-            $query->where(function ($sub) use ($q) {
+            $baseMatching->where(function ($sub) use ($q) {
                 $sub->where('name->en', 'like', "%{$q}%")
                     ->orWhere('name->ar', 'like', "%{$q}%")
                     ->orWhere('description->en', 'like', "%{$q}%")
@@ -117,6 +112,14 @@ class SearchController extends Controller
                     });
             });
         }
+
+        // Clone base query for final products list with all active filters
+        $query = (clone $baseMatching)->with([
+            'store:id,name,slug,logo,status',
+            'category:id,name,slug,icon',
+            'brand:id,name,slug',
+            'images:id,product_id,image_path,is_primary',
+        ]);
 
         // Category filter
         if ($categorySlug) {
@@ -162,25 +165,73 @@ class SearchController extends Controller
 
         $products = $query->paginate(24)->withQueryString();
 
-        // Active categories and brands with published products for filter sidebar
-        $categories = Category::where('is_active', true)
-            ->whereHas('products', function ($q) {
-                $q->where('status', 'published');
-            })
-            ->withCount(['products' => function ($q) {
-                $q->where('status', 'published');
-            }])
-            ->orderBy('order')
-            ->get(['id', 'name', 'slug', 'icon']);
+        // Calculate accurate real-time product counts for each category
+        $catCountsQuery = (clone $baseMatching);
+        if ($brandSlug) {
+            $catCountsQuery->whereHas('brand', fn ($bq) => $bq->where('slug', $brandSlug));
+        }
+        if (is_numeric($minPrice) && (float) $minPrice >= 0) {
+            $catCountsQuery->where('price', '>=', (float) $minPrice);
+        }
+        if (is_numeric($maxPrice) && (float) $maxPrice > 0) {
+            $catCountsQuery->where('price', '<=', (float) $maxPrice);
+        }
 
-        $brands = Brand::where('is_active', true)
-            ->whereHas('products', function ($q) {
-                $q->where('status', 'published');
+        $categoryCounts = $catCountsQuery
+            ->selectRaw('category_id, count(*) as count')
+            ->groupBy('category_id')
+            ->pluck('count', 'category_id')
+            ->toArray();
+
+        // Calculate accurate real-time product counts for each brand
+        $brandCountsQuery = (clone $baseMatching);
+        if ($categorySlug) {
+            $brandCountsQuery->whereHas('category', fn ($cq) => $cq->where('slug', $categorySlug));
+        }
+        if (is_numeric($minPrice) && (float) $minPrice >= 0) {
+            $brandCountsQuery->where('price', '>=', (float) $minPrice);
+        }
+        if (is_numeric($maxPrice) && (float) $maxPrice > 0) {
+            $brandCountsQuery->where('price', '<=', (float) $maxPrice);
+        }
+
+        $brandCounts = $brandCountsQuery
+            ->whereNotNull('brand_id')
+            ->selectRaw('brand_id, count(*) as count')
+            ->groupBy('brand_id')
+            ->pluck('count', 'brand_id')
+            ->toArray();
+
+        // Populate categories with accurate count of matching products
+        $categories = Category::where('is_active', true)
+            ->orderBy('order')
+            ->get(['id', 'name', 'slug', 'icon'])
+            ->map(function ($cat) use ($categoryCounts) {
+                $cat->products_count = (int) ($categoryCounts[$cat->id] ?? 0);
+                return $cat;
             })
-            ->withCount(['products' => function ($q) {
-                $q->where('status', 'published');
-            }])
-            ->get(['id', 'name', 'slug']);
+            ->filter(function ($cat) use ($categorySlug, $q, $brandSlug, $minPrice, $maxPrice) {
+                if ($q !== '' || $brandSlug || $minPrice || $maxPrice) {
+                    return $cat->products_count > 0 || $cat->slug === $categorySlug;
+                }
+                return $cat->products_count > 0;
+            })
+            ->values();
+
+        // Populate brands with accurate count of matching products
+        $brands = Brand::where('is_active', true)
+            ->get(['id', 'name', 'slug'])
+            ->map(function ($brand) use ($brandCounts) {
+                $brand->products_count = (int) ($brandCounts[$brand->id] ?? 0);
+                return $brand;
+            })
+            ->filter(function ($brand) use ($brandSlug, $q, $categorySlug, $minPrice, $maxPrice) {
+                if ($q !== '' || $categorySlug || $minPrice || $maxPrice) {
+                    return $brand->products_count > 0 || $brand->slug === $brandSlug;
+                }
+                return $brand->products_count > 0;
+            })
+            ->values();
 
         return Inertia::render('search', [
             'products' => $products,

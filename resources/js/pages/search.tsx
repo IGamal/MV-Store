@@ -459,6 +459,7 @@ export default function SearchPage({
                                             }`}
                                         >
                                             <span>{t('search.all_brands', 'All Brands')}</span>
+                                            <span className="text-[11px] opacity-80">{products.total}</span>
                                         </button>
                                         {brands.map((b) => {
                                             const isSelected = filters.brand === b.slug;
