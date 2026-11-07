@@ -469,4 +469,129 @@ class SearchTest extends TestCase
                 });
         });
     }
+
+    public function test_category_page_displays_products_and_active_category(): void
+    {
+        Product::create([
+            'store_id' => $this->store->id,
+            'category_id' => $this->category->id,
+            'brand_id' => $this->brand->id,
+            'name' => ['en' => 'Wireless ANC Headphones', 'ar' => 'سماعات رأس لاسلكية'],
+            'slug' => 'wireless-anc-headphones',
+            'description' => ['en' => 'Superb sound quality.', 'ar' => 'جودة صوت ممتازة.'],
+            'sku' => 'ANC-HEAD-01',
+            'price' => 149.99,
+            'stock_quantity' => 10,
+            'status' => 'published',
+        ]);
+
+        $response = $this->get("/categories/{$this->category->slug}");
+
+        $response->assertStatus(200);
+        $response->assertInertia(function (Assert $page) {
+            $page->component('search')
+                ->has('products.data', 1)
+                ->where('filters.category', $this->category->slug)
+                ->where('activeCategory.slug', $this->category->slug)
+                ->where('activeBrand', null);
+        });
+    }
+
+    public function test_brand_page_displays_products_and_active_brand(): void
+    {
+        Product::create([
+            'store_id' => $this->store->id,
+            'category_id' => $this->category->id,
+            'brand_id' => $this->brand->id,
+            'name' => ['en' => 'SonyTech Soundbar Max', 'ar' => 'مكبر صوت ساوند بار سوني تك ماكس'],
+            'slug' => 'sonytech-soundbar-max',
+            'description' => ['en' => 'High fidelity soundbar.', 'ar' => 'مكبر صوت عالي النقاء.'],
+            'sku' => 'SBAR-01',
+            'price' => 299.99,
+            'stock_quantity' => 4,
+            'status' => 'published',
+        ]);
+
+        $response = $this->get("/brands/{$this->brand->slug}");
+
+        $response->assertStatus(200);
+        $response->assertInertia(function (Assert $page) {
+            $page->component('search')
+                ->has('products.data', 1)
+                ->where('filters.brand', $this->brand->slug)
+                ->where('activeBrand.slug', $this->brand->slug)
+                ->where('activeCategory', null);
+        });
+    }
+
+    public function test_category_page_supports_sorting_and_search_query(): void
+    {
+        Product::create([
+            'store_id' => $this->store->id,
+            'category_id' => $this->category->id,
+            'brand_id' => $this->brand->id,
+            'name' => ['en' => 'Audio Gear Earbuds Cheap', 'ar' => 'سماعات أذن رخيصة'],
+            'slug' => 'audio-gear-earbuds-cheap',
+            'description' => ['en' => 'Budget earbuds.', 'ar' => 'سماعات اقتصادية.'],
+            'sku' => 'EAR-CHEAP',
+            'price' => 29.99,
+            'stock_quantity' => 20,
+            'status' => 'published',
+        ]);
+
+        Product::create([
+            'store_id' => $this->store->id,
+            'category_id' => $this->category->id,
+            'brand_id' => $this->brand->id,
+            'name' => ['en' => 'Audio Gear Earbuds Luxury', 'ar' => 'سماعات أذن فاخرة'],
+            'slug' => 'audio-gear-earbuds-luxury',
+            'description' => ['en' => 'Luxury earbuds.', 'ar' => 'سماعات فاخرة.'],
+            'sku' => 'EAR-LUX',
+            'price' => 199.99,
+            'stock_quantity' => 10,
+            'status' => 'published',
+        ]);
+
+        $response = $this->get("/categories/{$this->category->slug}?q=Earbuds&sort=price_asc&direction=asc");
+
+        $response->assertStatus(200);
+        $response->assertInertia(function (Assert $page) {
+            $page->component('search')
+                ->has('products.data', 2)
+                ->where('products.data.0.slug', 'audio-gear-earbuds-cheap')
+                ->where('products.data.1.slug', 'audio-gear-earbuds-luxury')
+                ->where('filters.category', $this->category->slug)
+                ->where('filters.q', 'Earbuds')
+                ->where('filters.sort', 'price_asc')
+                ->where('filters.direction', 'asc');
+        });
+    }
+
+    public function test_nav_catalog_api_returns_categories_and_brands(): void
+    {
+        Product::create([
+            'store_id' => $this->store->id,
+            'category_id' => $this->category->id,
+            'brand_id' => $this->brand->id,
+            'name' => ['en' => 'Active Catalog Product', 'ar' => 'منتج نشط'],
+            'slug' => 'active-catalog-product',
+            'description' => ['en' => 'Active item.', 'ar' => 'عنصر نشط.'],
+            'sku' => 'ACT-01',
+            'price' => 50.00,
+            'stock_quantity' => 10,
+            'status' => 'published',
+        ]);
+
+        $response = $this->getJson('/api/catalog/nav');
+
+        $response->assertStatus(200);
+        $response->assertJsonStructure([
+            'categories' => [
+                '*' => ['id', 'name', 'slug', 'products_count'],
+            ],
+            'brands' => [
+                '*' => ['id', 'name', 'slug', 'products_count'],
+            ],
+        ]);
+    }
 }

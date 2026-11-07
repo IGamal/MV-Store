@@ -273,10 +273,20 @@ class SearchController extends Controller
             })
             ->values();
 
+        $activeCategory = $categorySlug
+            ? Category::where('slug', $categorySlug)->first(['id', 'name', 'slug', 'icon'])
+            : null;
+
+        $activeBrand = $brandSlug
+            ? Brand::where('slug', $brandSlug)->first(['id', 'name', 'slug'])
+            : null;
+
         return Inertia::render('search', [
             'products' => $products,
             'categories' => $categories,
             'brands' => $brands,
+            'activeCategory' => $activeCategory,
+            'activeBrand' => $activeBrand,
             'filters' => [
                 'q' => $q,
                 'category' => $categorySlug,
@@ -286,6 +296,44 @@ class SearchController extends Controller
                 'sort' => $sort,
                 'direction' => $direction,
             ],
+        ]);
+    }
+
+    /**
+     * Dedicated category page showing category products with search and filters.
+     */
+    public function category(Request $request, string $slug)
+    {
+        Category::where('slug', $slug)->firstOrFail();
+        $request->merge(['category' => $slug]);
+
+        return $this->index($request);
+    }
+
+    /**
+     * Dedicated brand page showing brand products with search and filters.
+     */
+    public function brand(Request $request, string $slug)
+    {
+        Brand::where('slug', $slug)->firstOrFail();
+        $request->merge(['brand' => $slug]);
+
+        return $this->index($request);
+    }
+
+    /**
+     * Lightweight JSON endpoint for categories and brands.
+     */
+    public function navCatalog()
+    {
+        return response()->json([
+            'categories' => Category::where('is_active', true)
+                ->withCount(['products' => fn ($q) => $q->where('status', 'published')->whereHas('store', fn ($sq) => $sq->where('status', 'approved'))])
+                ->orderBy('order')
+                ->get(['id', 'name', 'slug', 'icon']),
+            'brands' => Brand::where('is_active', true)
+                ->withCount(['products' => fn ($q) => $q->where('status', 'published')->whereHas('store', fn ($sq) => $sq->where('status', 'approved'))])
+                ->get(['id', 'name', 'slug']),
         ]);
     }
 }

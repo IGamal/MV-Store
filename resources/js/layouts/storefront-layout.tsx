@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import StoreTopBar from '@/components/store-top-bar';
 import StoreLogo from '@/components/store-logo';
+import CatalogMenuDropdown from '@/components/catalog-menu-dropdown';
 import StoreSearchBar from '@/components/store-search-bar';
 import CartDrawer from '@/components/cart-drawer';
 import ProfileDropdown from '@/components/profile-dropdown';
@@ -52,10 +53,13 @@ export default function StorefrontLayout({
             {/* 2. Main Storefront Navigation Header */}
             <header className="sticky top-0 z-40 border-b border-border/70 bg-card/95 backdrop-blur-md transition-all shadow-xs">
                 <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-                    {/* Store Logo */}
-                    <Link href="/" className="transition-opacity hover:opacity-90 shrink-0">
-                        <StoreLogo />
-                    </Link>
+                    {/* Far Left: Three Lines Menu + Store Logo */}
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                        <CatalogMenuDropdown />
+                        <Link href="/" className="transition-opacity hover:opacity-90 shrink-0">
+                            <StoreLogo />
+                        </Link>
+                    </div>
 
                     {/* Search Bar (Desktop) */}
                     <div className="flex-1 max-w-lg mx-2 hidden md:block">

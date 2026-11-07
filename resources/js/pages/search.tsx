@@ -21,6 +21,19 @@ import {
     ArrowUpDown,
     RotateCcw,
     Package,
+    FolderTree,
+    Tag,
+    Laptop,
+    Headphones,
+    Smartphone,
+    Watch,
+    Tv,
+    Camera,
+    Gamepad2,
+    Shirt,
+    Home,
+    Layers,
+    Sparkles,
 } from 'lucide-react';
 
 interface CategoryItem {
@@ -104,6 +117,8 @@ interface SearchProps {
         sort?: string;
         direction?: string;
     };
+    activeCategory?: CategoryItem | null;
+    activeBrand?: BrandItem | null;
 }
 
 export default function SearchPage({
@@ -111,12 +126,29 @@ export default function SearchPage({
     categories = [],
     brands = [],
     filters = {},
+    activeCategory = null,
+    activeBrand = null,
 }: SearchProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
     const { addItem, toggleCart } = useCart();
     const { isInWishlist, toggleWishlist } = useWishlist();
 
     const ArrowIcon = isRtl ? ChevronLeft : ChevronRight;
+
+    // Helper for category icons
+    const getCategoryIconComponent = (slug: string, iconName?: string | null) => {
+        const s = (iconName || slug || '').toLowerCase();
+        if (s.includes('audio') || s.includes('headphone') || s.includes('sound')) return Headphones;
+        if (s.includes('laptop') || s.includes('computer') || s.includes('pc')) return Laptop;
+        if (s.includes('phone') || s.includes('mobile')) return Smartphone;
+        if (s.includes('watch') || s.includes('wearable')) return Watch;
+        if (s.includes('camera') || s.includes('photo')) return Camera;
+        if (s.includes('game') || s.includes('gaming')) return Gamepad2;
+        if (s.includes('tv') || s.includes('screen') || s.includes('display')) return Tv;
+        if (s.includes('cloth') || s.includes('fashion') || s.includes('wear')) return Shirt;
+        if (s.includes('home') || s.includes('house')) return Home;
+        return FolderTree;
+    };
 
     // Filter states
     const [minPriceInput, setMinPriceInput] = useState(filters.min_price?.toString() || '');
@@ -137,7 +169,17 @@ export default function SearchPage({
             }
         });
 
-        router.get('/search', queryParams, {
+        // Determine destination route
+        let path = '/search';
+        if (queryParams.category && !queryParams.brand) {
+            path = `/categories/${queryParams.category}`;
+            delete queryParams.category;
+        } else if (queryParams.brand && !queryParams.category) {
+            path = `/brands/${queryParams.brand}`;
+            delete queryParams.brand;
+        }
+
+        router.get(path, queryParams, {
             preserveState: true,
             preserveScroll: true,
         });
@@ -252,7 +294,22 @@ export default function SearchPage({
         setTimeout(() => setAddedToast(null), 2000);
     };
 
-    const pageTitle = filters.q
+    const activeCategoryName = activeCategory
+        ? resolveBilingual(activeCategory.name, activeCategory.slug)
+        : null;
+    const activeBrandName = activeBrand
+        ? resolveBilingual(activeBrand.name, activeBrand.slug)
+        : null;
+
+    const pageTitle = activeCategoryName
+        ? filters.q
+            ? `"${filters.q}" in ${activeCategoryName} | MV-Store`
+            : `${activeCategoryName} - ${t('search.filter_categories', 'Categories')} | MV-Store`
+        : activeBrandName
+        ? filters.q
+            ? `"${filters.q}" by ${activeBrandName} | MV-Store`
+            : `${activeBrandName} - ${t('search.filter_brands', 'Brands')} | MV-Store`
+        : filters.q
         ? `${t('search.results_for', 'Results for')} "${filters.q}" | MV-Store`
         : `${t('search.all_products', 'All Products')} | MV-Store`;
 
@@ -267,11 +324,46 @@ export default function SearchPage({
                         {t('nav.home', 'Home')}
                     </Link>
                     <ArrowIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
-                    <span className="text-foreground font-semibold">
-                        {filters.q
-                            ? `${t('search.results_for', 'Results for')} "${filters.q}"`
-                            : t('search.all_products', 'All Products')}
-                    </span>
+
+                    {activeCategory ? (
+                        <>
+                            <Link href="/search" className="hover:text-foreground transition-colors font-medium">
+                                {t('search.filter_categories', 'Categories')}
+                            </Link>
+                            <ArrowIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
+                            <span className={filters.q ? 'font-medium' : 'text-foreground font-semibold'}>
+                                {activeCategoryName}
+                            </span>
+                            {filters.q && (
+                                <>
+                                    <ArrowIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
+                                    <span className="text-foreground font-semibold">"{filters.q}"</span>
+                                </>
+                            )}
+                        </>
+                    ) : activeBrand ? (
+                        <>
+                            <Link href="/search" className="hover:text-foreground transition-colors font-medium">
+                                {t('search.filter_brands', 'Brands')}
+                            </Link>
+                            <ArrowIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
+                            <span className={filters.q ? 'font-medium' : 'text-foreground font-semibold'}>
+                                {activeBrandName}
+                            </span>
+                            {filters.q && (
+                                <>
+                                    <ArrowIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
+                                    <span className="text-foreground font-semibold">"{filters.q}"</span>
+                                </>
+                            )}
+                        </>
+                    ) : (
+                        <span className="text-foreground font-semibold">
+                            {filters.q
+                                ? `${t('search.results_for', 'Results for')} "${filters.q}"`
+                                : t('search.all_products', 'All Products')}
+                        </span>
+                    )}
                 </div>
             </nav>
 
@@ -280,22 +372,77 @@ export default function SearchPage({
                     {/* Header: Title, Search Bar & Sort Dropdown */}
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border/70 mb-8">
                         <div>
-                            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
-                                <Search className="size-6 text-primary shrink-0" />
-                                <span>
-                                    {filters.q ? (
-                                        <>
-                                            {t('search.results_for', 'Results for')}{' '}
-                                            <span className="text-primary">"{filters.q}"</span>
-                                        </>
-                                    ) : (
-                                        t('search.all_products', 'All Products')
-                                    )}
-                                </span>
-                            </h1>
-                            <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                                {products.total} {t('search.found_products', 'products available')}
-                            </p>
+                            {activeCategory ? (
+                                <div className="flex items-center gap-3.5">
+                                    <div className="size-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 shadow-2xs">
+                                        {React.createElement(
+                                            getCategoryIconComponent(activeCategory.slug, activeCategory.icon),
+                                            { className: 'size-6' }
+                                        )}
+                                    </div>
+                                    <div>
+                                        <div className="flex items-center gap-2 mb-0.5">
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary">
+                                                {t('search.filter_categories', 'Category')}
+                                            </span>
+                                            {filters.q && (
+                                                <span className="text-xs text-muted-foreground">
+                                                    matching <span className="text-primary font-semibold">"{filters.q}"</span>
+                                                </span>
+                                            )}
+                                        </div>
+                                        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+                                            {activeCategoryName}
+                                        </h1>
+                                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                                            {products.total} {t('search.found_products', 'products available')}
+                                        </p>
+                                    </div>
+                                </div>
+                            ) : activeBrand ? (
+                                <div className="flex items-center gap-3.5">
+                                    <div className="size-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-black text-lg shrink-0 shadow-2xs">
+                                        {(activeBrandName || 'B').charAt(0).toUpperCase()}
+                                    </div>
+                                    <div>
+                                        <div className="flex items-center gap-2 mb-0.5">
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary">
+                                                {t('search.filter_brands', 'Brand')}
+                                            </span>
+                                            {filters.q && (
+                                                <span className="text-xs text-muted-foreground">
+                                                    matching <span className="text-primary font-semibold">"{filters.q}"</span>
+                                                </span>
+                                            )}
+                                        </div>
+                                        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+                                            {activeBrandName}
+                                        </h1>
+                                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                                            {products.total} {t('search.found_products', 'products available')}
+                                        </p>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div>
+                                    <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
+                                        <Search className="size-6 text-primary shrink-0" />
+                                        <span>
+                                            {filters.q ? (
+                                                <>
+                                                    {t('search.results_for', 'Results for')}{' '}
+                                                    <span className="text-primary">"{filters.q}"</span>
+                                                </>
+                                            ) : (
+                                                t('search.all_products', 'All Products')
+                                            )}
+                                        </span>
+                                    </h1>
+                                    <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+                                        {products.total} {t('search.found_products', 'products available')}
+                                    </p>
+                                </div>
+                            )}
                         </div>
 
                         {/* Search Bar on Results Page & Sort Dropdown */}
@@ -303,8 +450,15 @@ export default function SearchPage({
                             <div className="w-full sm:w-72">
                                 <StoreSearchBar
                                     initialQuery={filters.q || ''}
-                                    placeholder={t('store.search_placeholder', 'Search products...')}
+                                    placeholder={
+                                        activeCategory
+                                            ? `Search in ${activeCategoryName}...`
+                                            : activeBrand
+                                            ? `Search in ${activeBrandName}...`
+                                            : t('store.search_placeholder', 'Search products...')
+                                    }
                                     size="sm"
+                                    onSearchSubmitted={(q) => updateFilter({ q })}
                                 />
                             </div>
 
@@ -390,7 +544,7 @@ export default function SearchPage({
                             {filters.category && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-card border border-border/80 text-foreground font-medium">
                                     <span>
-                                        Category: {resolveBilingual(categories.find((c) => c.slug === filters.category)?.name, filters.category)}
+                                        Category: {resolveBilingual(categories.find((c) => c.slug === filters.category)?.name || activeCategory?.name, filters.category)}
                                     </span>
                                     <button
                                         type="button"
@@ -405,7 +559,7 @@ export default function SearchPage({
                             {filters.brand && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-card border border-border/80 text-foreground font-medium">
                                     <span>
-                                        Brand: {resolveBilingual(brands.find((b) => b.slug === filters.brand)?.name, filters.brand)}
+                                        Brand: {resolveBilingual(brands.find((b) => b.slug === filters.brand)?.name || activeBrand?.name, filters.brand)}
                                     </span>
                                     <button
                                         type="button"

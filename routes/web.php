@@ -93,6 +93,11 @@ Route::prefix('auth')->group(function () {
 Route::get('search/suggestions', [SearchController::class, 'suggestions'])->name('search.suggestions');
 Route::get('search', [SearchController::class, 'index'])->name('search');
 
+// Category & Brand Product Listings (Search & Sort Enabled)
+Route::get('categories/{slug}', [SearchController::class, 'category'])->name('categories.show');
+Route::get('brands/{slug}', [SearchController::class, 'brand'])->name('brands.show');
+Route::get('api/catalog/nav', [SearchController::class, 'navCatalog'])->name('catalog.nav');
+
 // Storefront Checkout & Real-Time Calculations
 Route::get('checkout', [CheckoutController::class, 'index'])->name('checkout.index');
 Route::post('checkout/validate-coupon', [CheckoutController::class, 'validateCoupon'])->name('checkout.validate-coupon');

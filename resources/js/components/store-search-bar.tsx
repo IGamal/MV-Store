@@ -204,6 +204,7 @@ export default function StoreSearchBar({
             }
             if (onSearchSubmitted) {
                 onSearchSubmitted(finalQuery);
+                return;
             }
             if (finalQuery) {
                 router.visit(`/search?q=${encodeURIComponent(finalQuery)}`);

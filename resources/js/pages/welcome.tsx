@@ -4,6 +4,7 @@ import StoreTopBar from '@/components/store-top-bar';
 import StoreLogo from '@/components/store-logo';
 import StoreSearchBar from '@/components/store-search-bar';
 import CartDrawer from '@/components/cart-drawer';
+import CatalogMenuDropdown from '@/components/catalog-menu-dropdown';
 import ProfileDropdown from '@/components/profile-dropdown';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
@@ -260,10 +261,13 @@ export default function Welcome({
                 {/* 2. Main Store Navigation Bar */}
                 <header className="sticky top-0 z-40 border-b border-border/70 bg-card/95 backdrop-blur-md">
                     <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-                        {/* Store Logo */}
-                        <Link href="/" className="transition-opacity hover:opacity-90 shrink-0">
-                            <StoreLogo />
-                        </Link>
+                        {/* Far Left: Three Lines Menu + Store Logo */}
+                        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                            <CatalogMenuDropdown />
+                            <Link href="/" className="transition-opacity hover:opacity-90 shrink-0">
+                                <StoreLogo />
+                            </Link>
+                        </div>
 
                         {/* Search Bar with live search */}
                         <div className="flex-1 max-w-lg mx-2 hidden md:block">

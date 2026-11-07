@@ -46,6 +46,13 @@ class HandleInertiaRequests extends Middleware
             'wishlistProductIds' => $request->user()
                 ? $request->user()->wishlists()->pluck('product_id')->toArray()
                 : $request->session()->get('guest_wishlist', []),
+            'navCategories' => fn () => \App\Models\Category::where('is_active', true)
+                ->withCount(['products' => fn ($q) => $q->where('status', 'published')->whereHas('store', fn ($sq) => $sq->where('status', 'approved'))])
+                ->orderBy('order')
+                ->get(['id', 'name', 'slug', 'icon']),
+            'navBrands' => fn () => \App\Models\Brand::where('is_active', true)
+                ->withCount(['products' => fn ($q) => $q->where('status', 'published')->whereHas('store', fn ($sq) => $sq->where('status', 'approved'))])
+                ->get(['id', 'name', 'slug']),
         ];
     }
 }
