@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Storefront;
 
+use App\Events\OrderCreated;
 use App\Http\Controllers\Controller;
 use App\Models\Coupon;
 use App\Models\CouponUsage;
@@ -290,6 +291,9 @@ class CheckoutController extends Controller
 
             return $order;
         });
+
+        // Fire OrderCreated event (notifies customer via email and vendors via notification)
+        OrderCreated::dispatch($order);
 
         return redirect()->route('orders.show', $order->order_number)->with('success', 'Order placed successfully! Thank you for shopping with MV-Store.');
     }
