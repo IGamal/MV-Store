@@ -61,6 +61,7 @@ class CSOrderController extends Controller
             'items.product:id,name,price,slug,sku',
             'items.vendor:id,name,email',
             'supportChats.messages' => fn ($q) => $q->latest()->take(3),
+            'returnRequests.items.orderItem.product:id,name,price,slug',
         ])
         ->where('order_number', $orderNumber)
         ->firstOrFail();

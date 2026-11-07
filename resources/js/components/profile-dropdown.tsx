@@ -24,6 +24,7 @@ import {
     User as UserIcon,
     HelpCircle,
     Headphones,
+    RotateCcw,
 } from 'lucide-react';
 
 interface AuthUser {
@@ -186,6 +187,14 @@ export default function ProfileDropdown() {
                         <Link href="/orders" className="flex items-center gap-2.5 w-full">
                             <Package className="size-4 text-muted-foreground" />
                             <span className="text-xs font-semibold">{t('profile.my_orders')}</span>
+                        </Link>
+                    </DropdownMenuItem>
+
+                    {/* Returns */}
+                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl py-2 px-2.5">
+                        <Link href="/returns" className="flex items-center gap-2.5 w-full">
+                            <RotateCcw className="size-4 text-muted-foreground" />
+                            <span className="text-xs font-semibold">{t('profile.my_returns')}</span>
                         </Link>
                     </DropdownMenuItem>
 

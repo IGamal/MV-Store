@@ -18,6 +18,8 @@ import {
     Store as StoreIcon,
     ShieldCheck,
     Receipt,
+    RotateCcw,
+    PackageCheck,
 } from 'lucide-react';
 
 interface OrderItemData {
@@ -48,7 +50,7 @@ interface OrderDetailsProps {
     order: {
         id: number;
         order_number: string;
-        status: 'pending' | 'processing' | 'completed' | 'cancelled';
+        status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'completed' | 'cancelled' | 'declined';
         currency: string;
         subtotal: string | number;
         tax: string | number;
@@ -60,7 +62,30 @@ interface OrderDetailsProps {
         shipping_address: any;
         notes?: string | null;
         created_at: string;
+        delivered_at?: string | null;
+        is_eligible_for_return?: boolean;
+        return_days_remaining?: number;
+        delivery_date_formatted?: string | null;
         items?: OrderItemData[];
+        return_requests?: Array<{
+            id: number;
+            return_number: string;
+            status: string;
+            reason: string;
+            refund_amount: string | number;
+            created_at: string;
+            items?: Array<{
+                id: number;
+                quantity: number;
+                subtotal: string | number;
+                order_item?: {
+                    product?: {
+                        name: Record<string, string>;
+                        thumbnail?: string | null;
+                    };
+                };
+            }>;
+        }>;
     };
 }
 
@@ -79,11 +104,25 @@ export default function OrderShow({ order }: OrderDetailsProps) {
 
     const statusBadge = (status: string) => {
         switch (status) {
+            case 'delivered':
+                return (
+                    <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1.5 px-3 py-1 text-xs font-bold">
+                        <PackageCheck className="size-3.5" />
+                        <span>Delivered</span>
+                    </Badge>
+                );
             case 'completed':
                 return (
                     <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1.5 px-3 py-1 text-xs font-bold">
                         <CheckCircle2 className="size-3.5" />
                         <span>Completed</span>
+                    </Badge>
+                );
+            case 'shipped':
+                return (
+                    <Badge variant="outline" className="bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30 gap-1.5 px-3 py-1 text-xs font-bold">
+                        <Truck className="size-3.5" />
+                        <span>Shipped</span>
                     </Badge>
                 );
             case 'processing':
@@ -115,12 +154,14 @@ export default function OrderShow({ order }: OrderDetailsProps) {
         { key: 'pending', label: 'Order Placed', icon: Clock },
         { key: 'processing', label: 'Processing', icon: Package },
         { key: 'shipped', label: 'Shipped', icon: Truck },
-        { key: 'completed', label: 'Delivered', icon: CheckCircle2 },
+        { key: 'delivered', label: 'Delivered', icon: PackageCheck },
     ];
 
     const currentStepIndex =
-        order.status === 'completed'
+        order.status === 'delivered' || order.status === 'completed'
             ? 3
+            : order.status === 'shipped'
+            ? 2
             : order.status === 'processing'
             ? 1
             : order.status === 'cancelled'
@@ -209,6 +250,96 @@ export default function OrderShow({ order }: OrderDetailsProps) {
                     <div className="my-8 rounded-2xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-600 dark:text-red-400 flex items-center gap-3">
                         <AlertCircle className="size-5 shrink-0" />
                         <span>This order was cancelled. Any charged amounts will be refunded to your original payment method.</span>
+                    </div>
+                )}
+
+                {/* 30-Day Return Eligibility Banner */}
+                {order.status === 'delivered' && order.is_eligible_for_return && (
+                    <div className="my-6 rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-start gap-3.5">
+                            <div className="size-10 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                                <RotateCcw className="size-5" />
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <h3 className="font-bold text-foreground text-sm sm:text-base">
+                                        {t('returns.policy_card_title')}
+                                    </h3>
+                                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                                        {order.return_days_remaining} {t('returns.days_left')}
+                                    </span>
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1 max-w-xl">
+                                    This order was delivered on{' '}
+                                    <span className="font-medium text-foreground">
+                                        {order.delivered_at ? new Date(order.delivered_at).toLocaleDateString() : 'recent date'}
+                                    </span>
+                                    . You are covered under our 30-day guarantee to return or exchange eligible items.
+                                </p>
+                            </div>
+                        </div>
+
+                        <Button asChild size="default" className="rounded-full gap-2 shadow-xs shrink-0 bg-primary text-primary-foreground font-semibold hover:bg-primary/90">
+                            <Link href={`/orders/${order.order_number}/return`}>
+                                <RotateCcw className="size-4" />
+                                <span>{t('returns.request_return')}</span>
+                            </Link>
+                        </Button>
+                    </div>
+                )}
+
+                {/* Return Window Closed Notice */}
+                {order.status === 'delivered' && !order.is_eligible_for_return && (
+                    <div className="my-6 rounded-2xl border border-border/70 bg-muted/30 p-4 text-xs text-muted-foreground flex items-center gap-2.5">
+                        <RotateCcw className="size-4 text-muted-foreground/60 shrink-0" />
+                        <span>The 30-day return window for this order has expired. Delivered on {order.delivered_at ? new Date(order.delivered_at).toLocaleDateString() : 'N/A'}.</span>
+                    </div>
+                )}
+
+                {/* Active or Past Return Requests Section for this Order */}
+                {order.return_requests && order.return_requests.length > 0 && (
+                    <div className="my-6 rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs space-y-3">
+                        <div className="flex items-center justify-between pb-3 border-b border-border/60">
+                            <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                                <RotateCcw className="size-4 text-primary" />
+                                <span>Return Requests for This Order ({order.return_requests.length})</span>
+                            </h3>
+                            <Button variant="ghost" size="sm" asChild className="h-7 text-xs text-primary gap-1">
+                                <Link href="/returns">
+                                    <span>All Returns</span>
+                                    <ArrowIcon className="size-3" />
+                                </Link>
+                            </Button>
+                        </div>
+
+                        <div className="divide-y divide-border/60">
+                            {order.return_requests.map((ret) => (
+                                <div key={ret.id} className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-mono font-bold text-xs text-foreground">
+                                                {ret.return_number}
+                                            </span>
+                                            <Badge variant="outline" className="text-[10px] uppercase font-bold px-2 py-0.5">
+                                                {ret.status}
+                                            </Badge>
+                                        </div>
+                                        <div className="text-xs text-muted-foreground mt-1">
+                                            Refund: <span className="font-bold text-foreground">${Number(ret.refund_amount).toFixed(2)}</span>
+                                            {ret.reason && <span className="capitalize"> • {ret.reason.replace(/_/g, ' ')}</span>}
+                                        </div>
+                                    </div>
+
+                                    <Button variant="outline" size="sm" asChild className="rounded-full text-xs gap-1.5 h-8">
+                                        <Link href={`/returns/${ret.return_number}`}>
+                                            <Package className="size-3.5" />
+                                            <span>Track Return</span>
+                                            <ArrowIcon className="size-3" />
+                                        </Link>
+                                    </Button>
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 )}
 

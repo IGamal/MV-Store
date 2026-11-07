@@ -15,6 +15,7 @@ class Order extends Model
         'user_id',
         'order_number',
         'status',
+        'delivered_at',
         'currency',
         'subtotal',
         'tax',
@@ -31,6 +32,7 @@ class Order extends Model
     {
         return [
             'shipping_address' => 'array',
+            'delivered_at' => 'datetime',
             'subtotal' => 'decimal:2',
             'tax' => 'decimal:2',
             'shipping_fee' => 'decimal:2',
@@ -52,5 +54,74 @@ class Order extends Model
     public function supportChats(): HasMany
     {
         return $this->hasMany(SupportChat::class);
+    }
+
+    public function returnRequests(): HasMany
+    {
+        return $this->hasMany(ReturnRequest::class);
+    }
+
+    /**
+     * Get the delivery date (or updated_at if status is delivered without explicit delivered_at).
+     */
+    public function getDeliveryDateAttribute()
+    {
+        if ($this->delivered_at) {
+            return $this->delivered_at;
+        }
+
+        if ($this->status === 'delivered') {
+            return $this->updated_at;
+        }
+
+        return null;
+    }
+
+    /**
+     * Determine if order is delivered.
+     */
+    public function isDelivered(): bool
+    {
+        return $this->status === 'delivered';
+    }
+
+    /**
+     * Check if the order is eligible for return:
+     * Must be delivered and within 30 days of delivery date.
+     */
+    public function isEligibleForReturn(): bool
+    {
+        if (!$this->isDelivered()) {
+            return false;
+        }
+
+        $deliveryDate = $this->delivery_date;
+        if (!$deliveryDate) {
+            return false;
+        }
+
+        return $deliveryDate->copy()->addDays(30)->isFuture();
+    }
+
+    /**
+     * Calculate days remaining in 30-day return window.
+     */
+    public function returnDaysRemaining(): int
+    {
+        if (!$this->isDelivered()) {
+            return 0;
+        }
+
+        $deliveryDate = $this->delivery_date;
+        if (!$deliveryDate) {
+            return 0;
+        }
+
+        $expiresAt = $deliveryDate->copy()->addDays(30);
+        if ($expiresAt->isPast()) {
+            return 0;
+        }
+
+        return max(0, (int) round(now()->diffInSeconds($expiresAt, false) / 86400));
     }
 }

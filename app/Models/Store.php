@@ -54,6 +54,11 @@ class Store extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function returnRequests(): HasMany
+    {
+        return $this->hasMany(ReturnRequest::class);
+    }
+
     public function payouts(): HasMany
     {
         return $this->hasMany(VendorPayout::class);

@@ -30,6 +30,7 @@ import {
     MessageSquare,
     Search,
     Headphones,
+    RotateCcw,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -93,6 +94,7 @@ export default function PanelLayout({
             icon: ShoppingCart,
             badge: newOrdersCount > 0 ? newOrdersCount : undefined,
         },
+        { label: t('panel.returns'), href: '/vendor/returns', icon: RotateCcw },
         { label: t('panel.my_store'), href: '/vendor/store', icon: Store },
     ];
 

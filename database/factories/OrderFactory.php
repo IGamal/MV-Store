@@ -25,7 +25,7 @@ class OrderFactory extends Factory
         return [
             'user_id' => User::factory(),
             'order_number' => 'ORD-' . strtoupper(Str::random(8)),
-            'status' => fake()->randomElement(['pending', 'processing', 'completed', 'cancelled']),
+            'status' => fake()->randomElement(['pending', 'processing', 'shipped', 'delivered', 'completed', 'cancelled']),
             'currency' => 'USD',
             'subtotal' => $subtotal,
             'tax' => $tax,
@@ -50,6 +50,15 @@ class OrderFactory extends Factory
         return $this->state(fn () => [
             'status' => 'completed',
             'payment_status' => 'paid',
+        ]);
+    }
+
+    public function delivered(int $daysAgo = 0): static
+    {
+        return $this->state(fn () => [
+            'status' => 'delivered',
+            'payment_status' => 'paid',
+            'delivered_at' => now()->subDays($daysAgo),
         ]);
     }
 

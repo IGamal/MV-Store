@@ -51,6 +51,16 @@ class VendorOrderController extends Controller
         // Sync parent order status
         if ($status === 'shipped') {
             $order->update(['status' => 'shipped']);
+        } elseif ($status === 'delivered') {
+            $nonDelivered = $order->items()
+                ->whereNotIn('fulfillment_status', ['delivered', 'cancelled', 'refunded'])
+                ->count();
+            if ($nonDelivered === 0) {
+                $order->update([
+                    'status' => 'delivered',
+                    'delivered_at' => now(),
+                ]);
+            }
         } elseif ($status === 'processing' && $order->status === 'pending') {
             $order->update(['status' => 'processing']);
         } elseif (in_array($status, ['cancelled', 'declined'])) {
@@ -89,6 +99,12 @@ class VendorOrderController extends Controller
     public function ship(Request $request, OrderItem $orderItem): RedirectResponse
     {
         $request->merge(['status' => 'shipped']);
+        return $this->updateStatus($request, $orderItem);
+    }
+
+    public function deliver(Request $request, OrderItem $orderItem): RedirectResponse
+    {
+        $request->merge(['status' => 'delivered']);
         return $this->updateStatus($request, $orderItem);
     }
 }

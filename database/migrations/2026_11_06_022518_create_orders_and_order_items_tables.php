@@ -15,7 +15,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('order_number', 50)->unique();
-            $table->enum('status', ['pending', 'processing', 'shipped', 'completed', 'cancelled', 'declined'])->default('pending');
+            $table->enum('status', ['pending', 'processing', 'shipped', 'delivered', 'completed', 'cancelled', 'declined'])->default('pending');
+            $table->timestamp('delivered_at')->nullable();
             $table->string('currency', 3)->default('USD');
             $table->decimal('subtotal', 10, 2);
             $table->decimal('tax', 10, 2)->default(0.00);

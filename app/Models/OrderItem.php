@@ -47,4 +47,29 @@ class OrderItem extends Model
     {
         return $this->belongsTo(Product::class);
     }
+
+    public function returnItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ReturnItem::class);
+    }
+
+    /**
+     * Get returned quantity across non-cancelled return requests.
+     */
+    public function getReturnedQuantityAttribute(): int
+    {
+        return (int) $this->returnItems()
+            ->whereHas('returnRequest', function ($q) {
+                $q->whereNotIn('status', [ReturnRequest::STATUS_CANCELLED, ReturnRequest::STATUS_REJECTED]);
+            })
+            ->sum('quantity');
+    }
+
+    /**
+     * Get returnable quantity remaining for this item.
+     */
+    public function getReturnableQuantityAttribute(): int
+    {
+        return max(0, $this->quantity - $this->returned_quantity);
+    }
 }

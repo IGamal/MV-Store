@@ -17,6 +17,8 @@ import {
     Calendar,
     DollarSign,
     Store as StoreIcon,
+    RotateCcw,
+    PackageCheck,
 } from 'lucide-react';
 
 interface OrderItemData {
@@ -46,7 +48,7 @@ interface OrderItemData {
 interface OrderData {
     id: number;
     order_number: string;
-    status: 'pending' | 'processing' | 'completed' | 'cancelled';
+    status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'completed' | 'cancelled' | 'declined';
     currency: string;
     subtotal: string | number;
     tax: string | number;
@@ -58,6 +60,15 @@ interface OrderData {
     shipping_address: any;
     notes?: string | null;
     created_at: string;
+    delivered_at?: string | null;
+    is_eligible_for_return?: boolean;
+    return_days_remaining?: number;
+    return_requests?: Array<{
+        id: number;
+        return_number: string;
+        status: string;
+        refund_amount: string | number;
+    }>;
     items?: OrderItemData[];
 }
 
@@ -85,11 +96,25 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
 
     const statusBadge = (status: string) => {
         switch (status) {
+            case 'delivered':
+                return (
+                    <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1 px-2.5 py-0.5 text-xs font-semibold">
+                        <PackageCheck className="size-3.5" />
+                        <span>Delivered</span>
+                    </Badge>
+                );
             case 'completed':
                 return (
                     <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1 px-2.5 py-0.5 text-xs font-semibold">
                         <CheckCircle2 className="size-3.5" />
                         <span>Completed</span>
+                    </Badge>
+                );
+            case 'shipped':
+                return (
+                    <Badge variant="outline" className="bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30 gap-1 px-2.5 py-0.5 text-xs font-semibold">
+                        <Truck className="size-3.5" />
+                        <span>Shipped</span>
                     </Badge>
                 );
             case 'processing':
@@ -169,6 +194,12 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
 
                     {/* Quick navigation pill links */}
                     <div className="flex items-center gap-2 flex-wrap">
+                        <Button variant="outline" size="sm" asChild className="rounded-full text-xs gap-1.5">
+                            <Link href="/returns">
+                                <RotateCcw className="size-3.5 text-primary" />
+                                <span>{t('returns.title')}</span>
+                            </Link>
+                        </Button>
                         <Button variant="outline" size="sm" asChild className="rounded-full text-xs">
                             <Link href="/addresses">{t('profile.addresses')}</Link>
                         </Button>
@@ -182,8 +213,10 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
                 <div className="mt-6 flex items-center gap-1.5 overflow-x-auto pb-2">
                     {[
                         { id: 'all', label: 'All Orders' },
-                        { id: 'pending', label: 'Pending' },
+                        { id: 'delivered', label: 'Delivered' },
+                        { id: 'shipped', label: 'Shipped' },
                         { id: 'processing', label: 'Processing' },
+                        { id: 'pending', label: 'Pending' },
                         { id: 'completed', label: 'Completed' },
                         { id: 'cancelled', label: 'Cancelled' },
                     ].map((tab) => (
@@ -300,7 +333,40 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
                                         </div>
 
                                         {/* Actions */}
-                                        <div className="flex items-center gap-2 shrink-0">
+                                        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                                            {/* Return Action if Delivered & Eligible */}
+                                            {order.status === 'delivered' && order.is_eligible_for_return && (
+                                                <Button
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    asChild
+                                                    className="rounded-full gap-1.5 text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20 cursor-pointer"
+                                                >
+                                                    <Link href={`/orders/${order.order_number}/return`}>
+                                                        <RotateCcw className="size-3.5" />
+                                                        <span>{t('returns.request_return')}</span>
+                                                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 font-bold">
+                                                            {order.return_days_remaining}d
+                                                        </span>
+                                                    </Link>
+                                                </Button>
+                                            )}
+
+                                            {/* Existing Returns Pill */}
+                                            {order.return_requests && order.return_requests.length > 0 && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    asChild
+                                                    className="rounded-full gap-1.5 text-xs font-semibold text-primary hover:bg-primary/10 cursor-pointer"
+                                                >
+                                                    <Link href={`/returns/${order.return_requests[0].return_number}`}>
+                                                        <RotateCcw className="size-3.5" />
+                                                        <span>Return #{order.return_requests[0].return_number}</span>
+                                                    </Link>
+                                                </Button>
+                                            )}
+
                                             <Button
                                                 variant="outline"
                                                 size="sm"

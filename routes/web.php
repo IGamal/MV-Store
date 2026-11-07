@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\AdminVendorController;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Customer\AddressController;
 use App\Http\Controllers\Customer\CustomerOrderController;
+use App\Http\Controllers\Customer\CustomerReturnController;
 use App\Http\Controllers\Customer\PaymentMethodController;
 use App\Http\Controllers\CustomerService\CSChatController;
 use App\Http\Controllers\CustomerService\CSDashboardController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\Vendor\VendorDashboardController;
 use App\Http\Controllers\Vendor\VendorOrderController;
 use App\Http\Controllers\Vendor\VendorProductController;
 use App\Http\Controllers\Vendor\VendorProfileController;
+use App\Http\Controllers\Vendor\VendorReturnController;
 use App\Http\Controllers\Vendor\VendorStoreController;
 use App\Models\Brand;
 use App\Models\Category;
@@ -124,6 +126,14 @@ Route::middleware(['auth'])->group(function () {
     // Customer Orders
     Route::get('orders', [CustomerOrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{orderNumber}', [CustomerOrderController::class, 'show'])->name('orders.show');
+
+    // Customer Returns (30-Day Policy on Delivered Orders)
+    Route::get('returns', [CustomerReturnController::class, 'index'])->name('returns.index');
+    Route::get('orders/{orderNumber}/return', [CustomerReturnController::class, 'create'])->name('returns.create');
+    Route::post('orders/{orderNumber}/return', [CustomerReturnController::class, 'store'])->name('returns.store');
+    Route::get('returns/{returnNumber}', [CustomerReturnController::class, 'show'])->name('returns.show');
+    Route::post('returns/{returnNumber}/track', [CustomerReturnController::class, 'updateTracking'])->name('returns.track');
+    Route::post('returns/{returnNumber}/cancel', [CustomerReturnController::class, 'cancel'])->name('returns.cancel');
 
     // Customer Addresses CRUD
     Route::get('addresses', [AddressController::class, 'index'])->name('addresses.index');
@@ -240,10 +250,18 @@ Route::middleware(['auth', 'verified', 'vendor'])->prefix('vendor')->name('vendo
     Route::patch('orders/{orderItem}/accept', [VendorOrderController::class, 'accept'])->name('orders.accept');
     Route::patch('orders/{orderItem}/decline', [VendorOrderController::class, 'decline'])->name('orders.decline');
     Route::patch('orders/{orderItem}/ship', [VendorOrderController::class, 'ship'])->name('orders.ship');
+    Route::patch('orders/{orderItem}/deliver', [VendorOrderController::class, 'deliver'])->name('orders.deliver');
 
     // 3. Store (Manage his store CRUD)
     Route::get('store', [VendorStoreController::class, 'index'])->name('store.index');
     Route::put('store', [VendorStoreController::class, 'update'])->name('store.update');
+
+    // 4. Returns (Review return requests, approve, reject, mark received, complete refund)
+    Route::get('returns', [VendorReturnController::class, 'index'])->name('returns.index');
+    Route::patch('returns/{returnRequest}/approve', [VendorReturnController::class, 'approve'])->name('returns.approve');
+    Route::patch('returns/{returnRequest}/reject', [VendorReturnController::class, 'reject'])->name('returns.reject');
+    Route::patch('returns/{returnRequest}/receive', [VendorReturnController::class, 'receive'])->name('returns.receive');
+    Route::patch('returns/{returnRequest}/complete', [VendorReturnController::class, 'complete'])->name('returns.complete');
 
     // Top Corner: Edit Profile
     Route::get('profile', [VendorProfileController::class, 'edit'])->name('profile.edit');

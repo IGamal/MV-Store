@@ -21,9 +21,16 @@ class CustomerOrderController extends Controller
                     'product:id,name,slug,thumbnail',
                     'store:id,name,slug,logo',
                 ]),
+                'returnRequests:id,order_id,return_number,status,refund_amount',
             ])
             ->latest()
             ->paginate(10)
+            ->through(function (Order $order) {
+                $order->is_eligible_for_return = $order->isEligibleForReturn();
+                $order->return_days_remaining = $order->returnDaysRemaining();
+                $order->delivery_date_formatted = $order->delivery_date?->toISOString();
+                return $order;
+            })
             ->withQueryString();
 
         return Inertia::render('customer/orders/index', [
@@ -43,8 +50,15 @@ class CustomerOrderController extends Controller
                     'product:id,name,slug,thumbnail',
                     'store:id,name,slug,logo',
                 ]),
+                'returnRequests' => fn ($q) => $q->with([
+                    'items.orderItem.product:id,name,slug,thumbnail',
+                ]),
             ])
             ->firstOrFail();
+
+        $order->is_eligible_for_return = $order->isEligibleForReturn();
+        $order->return_days_remaining = $order->returnDaysRemaining();
+        $order->delivery_date_formatted = $order->delivery_date?->toISOString();
 
         return Inertia::render('customer/orders/show', [
             'order' => $order,
