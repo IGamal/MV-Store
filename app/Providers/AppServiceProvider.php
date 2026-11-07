@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Events\OrderCreated as OrderCreatedEvent;
+use App\Events\OrderStatusUpdated as OrderStatusUpdatedEvent;
 use App\Listeners\OrderCreated as OrderCreatedListener;
+use App\Listeners\OrderStatusUpdated as OrderStatusUpdatedListener;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +33,11 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(
             OrderCreatedEvent::class,
             OrderCreatedListener::class,
+        );
+
+        Event::listen(
+            OrderStatusUpdatedEvent::class,
+            OrderStatusUpdatedListener::class,
         );
     }
 

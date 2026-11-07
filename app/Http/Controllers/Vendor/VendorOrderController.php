@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Vendor;
 
+use App\Events\OrderStatusUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\OrderItem;
 use Illuminate\Http\RedirectResponse;
@@ -35,20 +36,59 @@ class VendorOrderController extends Controller
         }
 
         $validated = $request->validate([
-            'status' => 'required|in:processing,shipped,delivered,cancelled',
+            'status' => 'required|in:processing,shipped,delivered,cancelled,declined',
         ]);
 
+        $status = $validated['status'];
+        $fulfillmentStatus = ($status === 'declined') ? 'cancelled' : $status;
+
         $orderItem->update([
-            'fulfillment_status' => $validated['status'],
+            'fulfillment_status' => $fulfillmentStatus,
         ]);
+
+        $order = $orderItem->order;
+
+        // Sync parent order status
+        if ($status === 'shipped') {
+            $order->update(['status' => 'shipped']);
+        } elseif ($status === 'processing' && $order->status === 'pending') {
+            $order->update(['status' => 'processing']);
+        } elseif (in_array($status, ['cancelled', 'declined'])) {
+            $allCancelled = $order->items()->whereNotIn('fulfillment_status', ['cancelled', 'refunded'])->count() === 0;
+            if ($allCancelled) {
+                $order->update(['status' => 'declined']);
+            }
+        }
+
+        // Fire event to notify user via email of the order status
+        OrderStatusUpdated::dispatch($order, $status, $orderItem, $store);
 
         $messages = [
             'processing' => 'Order item accepted and marked as processing.',
-            'shipped' => 'Order item marked as shipped.',
+            'shipped' => 'Order item marked as shipped. Customer notified via email.',
             'delivered' => 'Order item marked as delivered.',
-            'cancelled' => 'Order item declined / cancelled.',
+            'cancelled' => 'Order item declined / cancelled. Customer notified via email.',
+            'declined' => 'Order item declined. Customer notified via email.',
         ];
 
-        return redirect()->back()->with('status', $messages[$validated['status']]);
+        return redirect()->back()->with('status', $messages[$status] ?? 'Order status updated.');
+    }
+
+    public function accept(Request $request, OrderItem $orderItem): RedirectResponse
+    {
+        $request->merge(['status' => 'processing']);
+        return $this->updateStatus($request, $orderItem);
+    }
+
+    public function decline(Request $request, OrderItem $orderItem): RedirectResponse
+    {
+        $request->merge(['status' => 'declined']);
+        return $this->updateStatus($request, $orderItem);
+    }
+
+    public function ship(Request $request, OrderItem $orderItem): RedirectResponse
+    {
+        $request->merge(['status' => 'shipped']);
+        return $this->updateStatus($request, $orderItem);
     }
 }

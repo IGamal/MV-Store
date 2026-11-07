@@ -215,9 +215,12 @@ Route::middleware(['auth', 'verified', 'vendor'])->prefix('vendor')->name('vendo
     Route::patch('products/{product}/toggle-status', [VendorProductController::class, 'toggleStatus'])->name('products.toggle-status');
     Route::delete('products/{product}', [VendorProductController::class, 'destroy'])->name('products.destroy');
 
-    // 2. Orders (See order details, accept or decline)
+    // 2. Orders (See order details, accept or decline, ship)
     Route::get('orders', [VendorOrderController::class, 'index'])->name('orders.index');
     Route::patch('orders/{orderItem}/status', [VendorOrderController::class, 'updateStatus'])->name('orders.status');
+    Route::patch('orders/{orderItem}/accept', [VendorOrderController::class, 'accept'])->name('orders.accept');
+    Route::patch('orders/{orderItem}/decline', [VendorOrderController::class, 'decline'])->name('orders.decline');
+    Route::patch('orders/{orderItem}/ship', [VendorOrderController::class, 'ship'])->name('orders.ship');
 
     // 3. Store (Manage his store CRUD)
     Route::get('store', [VendorStoreController::class, 'index'])->name('store.index');
