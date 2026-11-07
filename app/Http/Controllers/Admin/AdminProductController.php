@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Events\ProductStatusUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +15,7 @@ class AdminProductController extends Controller
     public function index(): Response
     {
         $products = Product::with(['store:id,name,slug', 'category:id,name', 'brand:id,name'])
-            ->latest()
+            ->orderBy('created_at', 'asc')
             ->get();
 
         return Inertia::render('admin/products/index', [
@@ -28,14 +29,19 @@ class AdminProductController extends Controller
             'status' => 'published',
         ]);
 
+        ProductStatusUpdated::dispatch($product, 'published');
+
         return redirect()->back()->with('status', 'Product approved and published to storefront.');
     }
 
-    public function decline(Product $product): RedirectResponse
+    public function decline(Request $request, Product $product): RedirectResponse
     {
         $product->update([
             'status' => 'declined',
         ]);
+
+        $reason = $request->input('reason');
+        ProductStatusUpdated::dispatch($product, 'declined', $reason);
 
         return redirect()->back()->with('status', 'Product declined.');
     }

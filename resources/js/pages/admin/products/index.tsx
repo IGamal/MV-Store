@@ -14,6 +14,7 @@ interface ProductItem {
     stock_quantity: number;
     sku: string;
     status: string;
+    created_at?: string;
     store: { id: number; name: { en: string; ar: string } };
     category?: { id: number; name: { en: string; ar: string } };
     brand?: { id: number; name: { en: string; ar: string } };
@@ -23,9 +24,10 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
     const { t, resolveBilingual } = useLocale();
 
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<ProductItem>(products, {
-        defaultKey: 'name.en',
+        defaultKey: 'created_at',
         defaultDirection: 'asc',
         selectors: {
+            created_at: (p) => (p.created_at ? new Date(p.created_at).getTime() : p.id),
             price: (p) => Number(p.price),
             stock_quantity: (p) => Number(p.stock_quantity),
             'store.name': (p) => (p.store ? resolveBilingual(p.store.name) : ''),
@@ -118,13 +120,21 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                                     >
                                         {t('action.status')}
                                     </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="created_at"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        Date Added
+                                    </SortableHeader>
                                     <th className="py-3.5 px-4 text-end">{t('action.actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border/60">
                                 {sortedItems.length === 0 ? (
                                     <tr>
-                                        <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                                        <td colSpan={8} className="py-8 text-center text-muted-foreground">
                                             No products submitted yet.
                                         </td>
                                     </tr>
@@ -175,6 +185,9 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                                                         ? 'Draft (Pending Approval)'
                                                         : p.status}
                                                 </span>
+                                            </td>
+                                            <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap text-[11px]">
+                                                {p.created_at ? new Date(p.created_at).toLocaleDateString() : '—'}
                                             </td>
                                             <td className="py-3.5 px-4 text-end">
                                                 <div className="flex items-center justify-end gap-1.5">

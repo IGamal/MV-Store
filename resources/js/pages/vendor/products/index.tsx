@@ -28,6 +28,7 @@ interface ProductItem {
     compare_at_price?: string | null;
     stock_quantity: number;
     status: 'draft' | 'published' | 'declined' | 'active';
+    created_at?: string;
     category_id: number;
     brand_id?: number | null;
     category?: { id: number; name: { en: string; ar: string } };
@@ -47,9 +48,10 @@ export default function VendorProducts({ products = [], categories = [], brands 
     const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
 
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<ProductItem>(products, {
-        defaultKey: 'name.en',
+        defaultKey: 'created_at',
         defaultDirection: 'asc',
         selectors: {
+            created_at: (p) => (p.created_at ? new Date(p.created_at).getTime() : p.id),
             price: (p) => Number(p.price),
             stock_quantity: (p) => Number(p.stock_quantity),
             'category.name': (p) => (p.category ? resolveBilingual(p.category.name) : ''),
@@ -216,13 +218,21 @@ export default function VendorProducts({ products = [], categories = [], brands 
                                     >
                                         {t('action.status')}
                                     </SortableHeader>
+                                    <SortableHeader
+                                        sortKey="created_at"
+                                        currentKey={sortKey}
+                                        currentDirection={sortDirection}
+                                        onSort={handleSort}
+                                    >
+                                        Date Added
+                                    </SortableHeader>
                                     <th className="py-3.5 px-4 text-end">{t('action.actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border/60">
                                 {sortedItems.length === 0 ? (
                                     <tr>
-                                        <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                                        <td colSpan={8} className="py-8 text-center text-muted-foreground">
                                             No products in your store yet. Click Add Product to create your first item!
                                         </td>
                                     </tr>
@@ -283,6 +293,9 @@ export default function VendorProducts({ products = [], categories = [], brands 
                                                         </>
                                                     )}
                                                 </span>
+                                            </td>
+                                            <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap text-[11px]">
+                                                {p.created_at ? new Date(p.created_at).toLocaleDateString() : '—'}
                                             </td>
                                             <td className="py-3.5 px-4 text-end">
                                                 <div className="flex items-center justify-end gap-1.5">

@@ -20,7 +20,7 @@ class VendorProductController extends Controller
 
         $products = Product::where('store_id', $store->id)
             ->with(['category:id,name', 'brand:id,name'])
-            ->latest()
+            ->orderBy('created_at', 'asc')
             ->get();
 
         $categories = Category::where('is_active', true)->get(['id', 'name']);
