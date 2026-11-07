@@ -3,6 +3,7 @@ import { Link, usePage, router } from '@inertiajs/react';
 import StoreTopBar from '@/components/store-top-bar';
 import StoreLogo from '@/components/store-logo';
 import CartDrawer from '@/components/cart-drawer';
+import ProfileDropdown from '@/components/profile-dropdown';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { useLocale } from '@/hooks/use-locale';
@@ -146,14 +147,9 @@ export default function StorefrontLayout({
                             )}
                         </Button>
 
-                        {/* User Authentication Actions */}
+                        {/* User Authentication Actions / Profile Dropdown */}
                         {auth?.user ? (
-                            <Button asChild size="sm" className="gap-1.5 font-semibold rounded-full text-xs shadow-xs">
-                                <Link href={dashboardUrl}>
-                                    <span>{auth.user.name}</span>
-                                    <ArrowIcon className="size-3.5" />
-                                </Link>
-                            </Button>
+                            <ProfileDropdown />
                         ) : (
                             <div className="flex items-center gap-1.5">
                                 <Button variant="ghost" size="sm" asChild className="font-medium text-xs rounded-full">

@@ -16,6 +16,7 @@ void createInertiaApp({
             case name === 'welcome':
             case name === 'wishlist' || name.startsWith('wishlist/'):
             case name.startsWith('products/'):
+            case name.startsWith('customer/'):
             case name.startsWith('admin/'):
             case name.startsWith('vendor/'):
                 return null;

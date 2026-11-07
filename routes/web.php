@@ -10,6 +10,9 @@ use App\Http\Controllers\Admin\AdminReviewController;
 use App\Http\Controllers\Admin\AdminStoreController;
 use App\Http\Controllers\Admin\AdminVendorController;
 use App\Http\Controllers\Auth\SocialAuthController;
+use App\Http\Controllers\Customer\AddressController;
+use App\Http\Controllers\Customer\CustomerOrderController;
+use App\Http\Controllers\Customer\PaymentMethodController;
 use App\Http\Controllers\Storefront\ProductController;
 use App\Http\Controllers\Storefront\ReviewController;
 use App\Http\Controllers\Storefront\WishlistController;
@@ -86,11 +89,29 @@ Route::post('wishlist/toggle/{product}', [WishlistController::class, 'toggle'])-
 Route::delete('wishlist/{product}', [WishlistController::class, 'destroy'])->name('wishlist.destroy');
 Route::delete('wishlist-clear', [WishlistController::class, 'clear'])->name('wishlist.clear');
 
-// Customer Reviews CRUD (Create, Edit, Delete own review)
+// Customer Reviews, Orders, Addresses, Payment Methods
 Route::middleware(['auth'])->group(function () {
     Route::post('products/{product}/reviews', [ReviewController::class, 'store'])->name('reviews.store');
     Route::put('reviews/{review}', [ReviewController::class, 'update'])->name('reviews.update');
     Route::delete('reviews/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy');
+
+    // Customer Orders
+    Route::get('orders', [CustomerOrderController::class, 'index'])->name('orders.index');
+    Route::get('orders/{orderNumber}', [CustomerOrderController::class, 'show'])->name('orders.show');
+
+    // Customer Addresses CRUD
+    Route::get('addresses', [AddressController::class, 'index'])->name('addresses.index');
+    Route::post('addresses', [AddressController::class, 'store'])->name('addresses.store');
+    Route::put('addresses/{address}', [AddressController::class, 'update'])->name('addresses.update');
+    Route::patch('addresses/{address}/default', [AddressController::class, 'setDefault'])->name('addresses.default');
+    Route::delete('addresses/{address}', [AddressController::class, 'destroy'])->name('addresses.destroy');
+
+    // Customer Payment Methods CRUD
+    Route::get('payment-methods', [PaymentMethodController::class, 'index'])->name('payment-methods.index');
+    Route::post('payment-methods', [PaymentMethodController::class, 'store'])->name('payment-methods.store');
+    Route::put('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update'])->name('payment-methods.update');
+    Route::patch('payment-methods/{paymentMethod}/default', [PaymentMethodController::class, 'setDefault'])->name('payment-methods.default');
+    Route::delete('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'destroy'])->name('payment-methods.destroy');
 });
 
 /*
