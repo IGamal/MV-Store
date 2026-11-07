@@ -782,10 +782,10 @@ export default function Welcome({
                                                     {st.products_count || 0} products
                                                 </span>
                                                 <Button size="sm" variant="ghost" asChild className="h-7 text-xs font-semibold text-primary">
-                                                    <a href="#all-products-section">
+                                                    <Link href={`/stores/${st.slug}`}>
                                                         <span>{t('store.visit_store')}</span>
                                                         <ArrowIcon className="size-3 ms-1" />
-                                                    </a>
+                                                    </Link>
                                                 </Button>
                                             </div>
                                         </div>
@@ -1144,6 +1144,11 @@ export default function Welcome({
                                         <a href="#all-products-section" className="hover:text-primary transition-colors">
                                             {t('store.all_products')}
                                         </a>
+                                    </li>
+                                    <li>
+                                        <Link href="/stores" className="hover:text-primary transition-colors">
+                                            {t('nav.stores')}
+                                        </Link>
                                     </li>
                                     <li>
                                         <Link href="/wishlist" className="hover:text-primary transition-colors">

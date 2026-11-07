@@ -21,6 +21,7 @@ use App\Http\Controllers\Storefront\HelpCenterController;
 use App\Http\Controllers\Storefront\ProductController;
 use App\Http\Controllers\Storefront\ReviewController;
 use App\Http\Controllers\Storefront\SearchController;
+use App\Http\Controllers\Storefront\StoreController;
 use App\Http\Controllers\Storefront\WishlistController;
 use App\Http\Controllers\Vendor\VendorDashboardController;
 use App\Http\Controllers\Vendor\VendorOrderController;
@@ -97,6 +98,10 @@ Route::post('checkout', [CheckoutController::class, 'store'])->name('checkout.st
 
 // Public Product Details Page
 Route::get('products/{slug}', [ProductController::class, 'show'])->name('products.show');
+
+// Public Storefront Merchant Pages
+Route::get('stores', [StoreController::class, 'index'])->name('stores.index');
+Route::get('stores/{slug}', [StoreController::class, 'show'])->name('stores.show');
 
 // Public & Customer Wishlist Routes
 Route::get('wishlist', [WishlistController::class, 'index'])->name('wishlist.index');

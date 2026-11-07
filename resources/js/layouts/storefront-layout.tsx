@@ -210,6 +210,11 @@ export default function StorefrontLayout({
                                     </Link>
                                 </li>
                                 <li>
+                                    <Link href="/stores" className="hover:text-primary transition-colors">
+                                        {t('nav.stores')}
+                                    </Link>
+                                </li>
+                                <li>
                                     <a href="/#sales-section" className="hover:text-primary transition-colors">
                                         {t('store.flash_deals')}
                                     </a>

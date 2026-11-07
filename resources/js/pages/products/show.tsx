@@ -36,6 +36,7 @@ import {
     Trash2,
     Sparkles,
     MessageSquare,
+    ExternalLink,
 } from 'lucide-react';
 
 interface VariantColor {
@@ -519,16 +520,19 @@ export default function ProductShow({
                         {/* Store Vendor & Brand Pill */}
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             {product.store && (
-                                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-primary/10 text-primary border border-primary/20 text-xs font-bold">
-                                    <StoreIcon className="size-3.5" />
+                                <Link
+                                    href={`/stores/${product.store.slug}`}
+                                    className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-primary/10 text-primary border border-primary/20 text-xs font-bold hover:bg-primary/20 hover:border-primary/40 transition-all cursor-pointer group"
+                                >
+                                    <StoreIcon className="size-3.5 text-primary group-hover:scale-110 transition-transform" />
                                     <span>
                                         {t('product.sold_by')}{' '}
-                                        <span className="underline decoration-primary/40 underline-offset-2">
+                                        <span className="underline decoration-primary/40 underline-offset-2 font-extrabold group-hover:text-primary">
                                             {resolveBilingual(product.store.name, 'Store')}
                                         </span>
                                     </span>
                                     <CheckCircle2 className="size-3.5 text-emerald-500" />
-                                </div>
+                                </Link>
                             )}
 
                             {product.brand && (
@@ -830,6 +834,34 @@ export default function ProductShow({
                                     <span>{isInWishlist(product.id) ? 'Wishlisted' : 'Add to Wishlist'}</span>
                                 </Button>
                             </div>
+
+                            {/* Merchant Storefront Box */}
+                            {product.store && (
+                                <div className="p-4 rounded-2xl bg-card border border-border/80 shadow-2xs flex items-center justify-between gap-3 mt-4">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="size-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-base shrink-0">
+                                            {resolveBilingual(product.store.name, 'Store').charAt(0)}
+                                        </div>
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5">
+                                                <span className="font-bold text-xs text-foreground truncate">
+                                                    {resolveBilingual(product.store.name, 'Store')}
+                                                </span>
+                                                <CheckCircle2 className="size-3.5 text-emerald-500 shrink-0" />
+                                            </div>
+                                            <p className="text-[11px] text-muted-foreground truncate">
+                                                {t('store.verified_merchant')} • Escrow Protected
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <Button size="sm" variant="outline" asChild className="rounded-xl text-xs font-bold shrink-0 border-primary/40 text-primary hover:bg-primary/10">
+                                        <Link href={`/stores/${product.store.slug}`}>
+                                            <span>{t('store.visit_store')}</span>
+                                            {isRtl ? <ChevronLeft className="size-3 ms-1" /> : <ChevronRight className="size-3 ms-1" />}
+                                        </Link>
+                                    </Button>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -909,7 +941,17 @@ export default function ProductShow({
                                 <div className="flex justify-between p-3.5 rounded-xl bg-muted/40 border border-border/60">
                                     <span className="text-muted-foreground">Store Vendor</span>
                                     <span className="font-semibold text-foreground">
-                                        {product.store ? resolveBilingual(product.store.name) : 'Direct'}
+                                        {product.store ? (
+                                            <Link
+                                                href={`/stores/${product.store.slug}`}
+                                                className="text-primary hover:underline font-bold inline-flex items-center gap-1"
+                                            >
+                                                <span>{resolveBilingual(product.store.name)}</span>
+                                                <ExternalLink className="size-3" />
+                                            </Link>
+                                        ) : (
+                                            'Direct'
+                                        )}
                                     </span>
                                 </div>
                                 <div className="flex justify-between p-3.5 rounded-xl bg-muted/40 border border-border/60">
