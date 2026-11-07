@@ -27,6 +27,10 @@ class RegisterResponse implements RegisterResponseContract
             return redirect()->intended(route('vendor.dashboard'));
         }
 
+        if ($user && $user->isCustomerService()) {
+            return redirect()->intended(route('cs.dashboard'));
+        }
+
         return redirect()->intended(route('home'));
     }
 }

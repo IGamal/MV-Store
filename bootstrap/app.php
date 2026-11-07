@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
             'vendor' => \App\Http\Middleware\EnsureUserIsVendor::class,
+            'customer_service' => \App\Http\Middleware\EnsureUserIsCustomerService::class,
         ]);
 
         $middleware->web(append: [

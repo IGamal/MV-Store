@@ -27,13 +27,17 @@ import {
     ExternalLink,
     Menu,
     X,
+    MessageSquare,
+    Search,
+    Headphones,
 } from 'lucide-react';
 import { useState } from 'react';
 
 interface PanelLayoutProps {
-    variant: 'admin' | 'vendor';
+    variant: 'admin' | 'vendor' | 'cs';
     title?: string;
     newOrdersCount?: number;
+    openChatsCount?: number;
     children: React.ReactNode;
 }
 
@@ -48,6 +52,7 @@ export default function PanelLayout({
     variant,
     title,
     newOrdersCount = 0,
+    openChatsCount = 0,
     children,
 }: PanelLayoutProps) {
     const { auth, pendingReviewsCount = 0 } = usePage<{
@@ -91,8 +96,26 @@ export default function PanelLayout({
         { label: t('panel.my_store'), href: '/vendor/store', icon: Store },
     ];
 
-    const navItems = variant === 'admin' ? adminNav : vendorNav;
+    const csNav: PanelNavItem[] = [
+        { label: t('cs.dashboard'), href: '/cs/dashboard', icon: LayoutDashboard },
+        {
+            label: t('cs.support_chats'),
+            href: '/cs/dashboard',
+            icon: MessageSquare,
+            badge: openChatsCount > 0 ? openChatsCount : undefined,
+        },
+        { label: t('cs.order_lookup'), href: '/cs/orders', icon: Search },
+    ];
+
+    const navItems = variant === 'admin' ? adminNav : variant === 'vendor' ? vendorNav : csNav;
     const currentPath = url.split('?')[0];
+
+    const panelLabel =
+        variant === 'admin'
+            ? t('panel.admin_title')
+            : variant === 'vendor'
+            ? t('panel.vendor_title')
+            : t('cs.title');
 
     return (
         <div className="min-h-screen bg-muted/20 flex flex-col selection:bg-primary selection:text-primary-foreground">
@@ -118,10 +141,12 @@ export default function PanelLayout({
                             className={`text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
                                 variant === 'admin'
                                     ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20'
-                                    : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                                    : variant === 'vendor'
+                                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                                    : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
                             }`}
                         >
-                            {variant === 'admin' ? t('panel.admin_title') : t('panel.vendor_title')}
+                            {panelLabel}
                         </span>
                     </div>
                 </div>
@@ -227,7 +252,7 @@ export default function PanelLayout({
                     }`}
                 >
                     <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-3 mb-3">
-                        {variant === 'admin' ? t('panel.admin_title') : t('panel.vendor_title')}
+                        {panelLabel}
                     </div>
 
                     <nav className="flex flex-col gap-1 flex-1">
@@ -276,7 +301,7 @@ export default function PanelLayout({
                         >
                             <div className="flex items-center justify-between mb-4 pb-3 border-b border-border">
                                 <span className="font-bold text-sm">
-                                    {variant === 'admin' ? t('panel.admin_title') : t('panel.vendor_title')}
+                                    {panelLabel}
                                 </span>
                                 <Button variant="ghost" size="sm" onClick={() => setMobileOpen(false)}>
                                     <X className="size-4" />

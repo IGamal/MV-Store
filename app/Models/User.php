@@ -46,6 +46,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public const ROLE_ADMIN = 'admin';
     public const ROLE_VENDOR = 'vendor';
     public const ROLE_USER = 'user';
+    public const ROLE_CUSTOMER_SERVICE = 'customer_service';
 
     /**
      * Get the attributes that should be cast.
@@ -75,6 +76,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function isCustomer(): bool
     {
         return $this->role === self::ROLE_USER;
+    }
+
+    public function isCustomerService(): bool
+    {
+        return $this->role === self::ROLE_CUSTOMER_SERVICE;
     }
 
     /**
@@ -147,5 +153,21 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function wishlistProducts(): BelongsToMany
     {
         return $this->belongsToMany(Product::class, 'wishlists');
+    }
+
+    /**
+     * Support chats initiated by this user.
+     */
+    public function supportChats(): HasMany
+    {
+        return $this->hasMany(SupportChat::class);
+    }
+
+    /**
+     * Support chats assigned to this customer service agent.
+     */
+    public function assignedSupportChats(): HasMany
+    {
+        return $this->hasMany(SupportChat::class, 'assigned_to');
     }
 }

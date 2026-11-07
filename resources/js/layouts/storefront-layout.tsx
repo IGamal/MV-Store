@@ -18,6 +18,7 @@ import {
     Truck,
     Award,
     Lock,
+    HelpCircle,
 } from 'lucide-react';
 
 interface StorefrontLayoutProps {
@@ -228,6 +229,12 @@ export default function StorefrontLayout({
                                         {t('nav.become_vendor')}
                                     </Link>
                                 </li>
+                                <li>
+                                    <Link href="/help" className="hover:text-primary transition-colors flex items-center gap-1.5 font-semibold text-primary">
+                                        <HelpCircle className="size-3.5" />
+                                        <span>{t('nav.help_me')}</span>
+                                    </Link>
+                                </li>
                             </ul>
                         </div>
 
@@ -237,7 +244,11 @@ export default function StorefrontLayout({
                                 <li>Verified Merchant Escrow</li>
                                 <li>14-Day Return & Refund Guarantee</li>
                                 <li>Track Shipments in Real Time</li>
-                                <li>Bilingual Customer Service</li>
+                                <li>
+                                    <Link href="/help" className="hover:text-primary transition-colors flex items-center gap-1">
+                                        <span>{t('help.live_support')}</span>
+                                    </Link>
+                                </li>
                             </ul>
                         </div>
 

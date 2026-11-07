@@ -48,4 +48,9 @@ class Order extends Model
     {
         return $this->hasMany(OrderItem::class);
     }
+
+    public function supportChats(): HasMany
+    {
+        return $this->hasMany(SupportChat::class);
+    }
 }

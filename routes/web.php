@@ -13,7 +13,11 @@ use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Customer\AddressController;
 use App\Http\Controllers\Customer\CustomerOrderController;
 use App\Http\Controllers\Customer\PaymentMethodController;
+use App\Http\Controllers\CustomerService\CSChatController;
+use App\Http\Controllers\CustomerService\CSDashboardController;
+use App\Http\Controllers\CustomerService\CSOrderController;
 use App\Http\Controllers\Storefront\CheckoutController;
+use App\Http\Controllers\Storefront\HelpCenterController;
 use App\Http\Controllers\Storefront\ProductController;
 use App\Http\Controllers\Storefront\ReviewController;
 use App\Http\Controllers\Storefront\SearchController;
@@ -100,6 +104,12 @@ Route::post('wishlist/toggle/{product}', [WishlistController::class, 'toggle'])-
 Route::delete('wishlist/{product}', [WishlistController::class, 'destroy'])->name('wishlist.destroy');
 Route::delete('wishlist-clear', [WishlistController::class, 'clear'])->name('wishlist.clear');
 
+// Help Center (Customer Service Chat & Ticket History)
+Route::get('help', [HelpCenterController::class, 'index'])->name('help.index');
+Route::post('help/chats', [HelpCenterController::class, 'storeChat'])->name('help.chats.store');
+Route::post('help/chats/{chat}/messages', [HelpCenterController::class, 'storeMessage'])->name('help.chats.messages.store');
+Route::patch('help/chats/{chat}/resolve', [HelpCenterController::class, 'resolveChat'])->name('help.chats.resolve');
+
 // Customer Reviews, Orders, Addresses, Payment Methods
 Route::middleware(['auth'])->group(function () {
     Route::post('products/{product}/reviews', [ReviewController::class, 'store'])->name('reviews.store');
@@ -141,6 +151,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         if ($user->isVendor()) {
             return redirect()->route('vendor.dashboard');
+        }
+
+        if ($user->isCustomerService()) {
+            return redirect()->route('cs.dashboard');
         }
 
         return redirect()->route('home');
@@ -229,6 +243,25 @@ Route::middleware(['auth', 'verified', 'vendor'])->prefix('vendor')->name('vendo
     // Top Corner: Edit Profile
     Route::get('profile', [VendorProfileController::class, 'edit'])->name('profile.edit');
     Route::put('profile', [VendorProfileController::class, 'update'])->name('profile.update');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Customer Service Panel Routes
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'verified', 'customer_service'])->prefix('cs')->name('cs.')->group(function () {
+    Route::get('dashboard', [CSDashboardController::class, 'index'])->name('dashboard');
+
+    // Live Support Chats Management
+    Route::get('chats/{chat}', [CSChatController::class, 'show'])->name('chats.show');
+    Route::post('chats/{chat}/reply', [CSChatController::class, 'reply'])->name('chats.reply');
+    Route::patch('chats/{chat}/status', [CSChatController::class, 'updateStatus'])->name('chats.status');
+    Route::patch('chats/{chat}/assign', [CSChatController::class, 'assign'])->name('chats.assign');
+
+    // Customer Orders Lookup & Status Inspector
+    Route::get('orders', [CSOrderController::class, 'index'])->name('orders.index');
+    Route::get('orders/{orderNumber}', [CSOrderController::class, 'show'])->name('orders.show');
 });
 
 require __DIR__.'/settings.php';

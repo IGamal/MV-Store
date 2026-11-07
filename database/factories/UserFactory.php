@@ -54,6 +54,13 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function customerService(): static
+    {
+        return $this->state(fn () => [
+            'role' => User::ROLE_CUSTOMER_SERVICE,
+        ]);
+    }
+
     public function arabic(): static
     {
         return $this->state(fn () => [

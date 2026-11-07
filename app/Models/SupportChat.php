@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\SupportChatFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class SupportChat extends Model
+{
+    /** @use HasFactory<SupportChatFactory> */
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'assigned_to',
+        'order_id',
+        'subject',
+        'category',
+        'status',
+        'priority',
+        'guest_name',
+        'guest_email',
+        'last_message_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'last_message_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function assignedAgent(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(SupportMessage::class)->orderBy('created_at', 'asc');
+    }
+}

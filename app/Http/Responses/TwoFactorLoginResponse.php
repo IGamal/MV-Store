@@ -27,6 +27,10 @@ class TwoFactorLoginResponse implements TwoFactorLoginResponseContract
             return redirect()->intended(route('vendor.dashboard'));
         }
 
+        if ($user->isCustomerService()) {
+            return redirect()->intended(route('cs.dashboard'));
+        }
+
         return redirect()->intended(route('home'));
     }
 }

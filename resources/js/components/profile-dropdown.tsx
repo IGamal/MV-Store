@@ -22,13 +22,15 @@ import {
     Shield,
     Store,
     User as UserIcon,
+    HelpCircle,
+    Headphones,
 } from 'lucide-react';
 
 interface AuthUser {
     id: number;
     name: string;
     email: string;
-    role?: 'admin' | 'vendor' | 'user';
+    role?: 'admin' | 'vendor' | 'customer_service' | 'user';
     avatar?: string | null;
 }
 
@@ -42,12 +44,14 @@ export default function ProfileDropdown() {
         return null;
     }
 
-    // Determine dashboard URL based on role (only for Admin and Vendor)
+    // Determine dashboard URL based on role
     const dashboardUrl =
         user.role === 'admin'
             ? '/admin/dashboard'
             : user.role === 'vendor'
             ? '/vendor/dashboard'
+            : user.role === 'customer_service'
+            ? '/cs/dashboard'
             : null;
 
     // Role badge styling & label
@@ -61,6 +65,11 @@ export default function ProfileDropdown() {
             label: t('profile.vendor'),
             icon: Store,
             badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+        },
+        customer_service: {
+            label: 'Customer Service',
+            icon: Headphones,
+            badgeClass: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
         },
         user: {
             label: t('profile.customer'),
@@ -201,6 +210,14 @@ export default function ProfileDropdown() {
                         <Link href="/settings/profile" className="flex items-center gap-2.5 w-full">
                             <UserCog className="size-4 text-muted-foreground" />
                             <span className="text-xs font-semibold">{t('profile.edit_profile')}</span>
+                        </Link>
+                    </DropdownMenuItem>
+
+                    {/* Help Center */}
+                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl py-2 px-2.5">
+                        <Link href="/help" className="flex items-center gap-2.5 w-full">
+                            <HelpCircle className="size-4 text-primary" />
+                            <span className="text-xs font-semibold text-primary">{t('nav.help_me')}</span>
                         </Link>
                     </DropdownMenuItem>
                 </DropdownMenuGroup>
