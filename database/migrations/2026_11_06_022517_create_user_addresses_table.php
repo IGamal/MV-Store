@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('user_addresses', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-            $table->string('type', 20)->default('shipping'); // shipping, billing
+            $table->enum('type', ['shipping', 'billing'])->default('shipping');
             $table->string('full_name');
             $table->string('phone', 30);
             $table->string('country', 100);

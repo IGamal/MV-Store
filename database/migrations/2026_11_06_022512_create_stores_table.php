@@ -24,7 +24,7 @@ return new class extends Migration
             $table->text('address')->nullable();
             $table->decimal('commission_rate', 5, 2)->default(10.00); // Admin commission %
             $table->decimal('balance', 12, 2)->default(0.00);
-            $table->string('status', 20)->default('pending'); // pending, approved, suspended, rejected
+            $table->enum('status', ['pending', 'approved', 'suspended', 'blocked', 'rejected'])->default('pending');
             $table->boolean('is_featured')->default(false);
             $table->timestamps();
 

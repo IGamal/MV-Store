@@ -165,12 +165,12 @@ class AdminPanelTest extends TestCase
             'status' => 'draft',
         ]);
 
-        // Accept
+        // Accept (publish)
         $this->actingAs($admin)->patch("/admin/products/{$product->id}/accept");
-        $this->assertEquals('active', $product->fresh()->status);
+        $this->assertEquals('published', $product->fresh()->status);
 
         // Decline
         $this->actingAs($admin)->patch("/admin/products/{$product->id}/decline");
-        $this->assertEquals('archived', $product->fresh()->status);
+        $this->assertEquals('declined', $product->fresh()->status);
     }
 }

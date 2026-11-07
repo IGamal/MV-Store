@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('product_id')->constrained()->cascadeOnDelete();
             $table->string('image_path');
+            $table->string('variant_color', 50)->nullable();
             $table->integer('order')->default(0);
             $table->boolean('is_primary')->default(false);
             $table->timestamps();

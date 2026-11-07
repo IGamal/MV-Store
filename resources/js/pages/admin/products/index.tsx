@@ -162,36 +162,40 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                                             <td className="py-3.5 px-4">
                                                 <span
                                                     className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                                        p.status === 'active'
+                                                        p.status === 'published' || p.status === 'active'
                                                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                                                            : p.status === 'archived'
-                                                            ? 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20'
-                                                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                                                            : p.status === 'draft'
+                                                            ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                                                            : 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20'
                                                     }`}
                                                 >
-                                                    {p.status === 'active' ? 'Published' : p.status}
+                                                    {p.status === 'published' || p.status === 'active'
+                                                        ? 'Published'
+                                                        : p.status === 'draft'
+                                                        ? 'Draft (Pending Approval)'
+                                                        : p.status}
                                                 </span>
                                             </td>
                                             <td className="py-3.5 px-4 text-end">
                                                 <div className="flex items-center justify-end gap-1.5">
-                                                    {p.status !== 'active' && (
+                                                    {p.status !== 'published' && p.status !== 'active' && (
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
                                                             onClick={() => acceptProduct(p.id)}
-                                                            className="h-7 text-xs border-emerald-500/50 text-emerald-600 hover:bg-emerald-500/10"
+                                                            className="h-7 text-xs border-emerald-500/50 text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
                                                         >
                                                             <CheckCircle2 className="size-3.5 me-1 text-emerald-600" />
-                                                            <span>{t('action.accept')}</span>
+                                                            <span>Approve & Publish</span>
                                                         </Button>
                                                     )}
 
-                                                    {p.status === 'active' && (
+                                                    {(p.status === 'published' || p.status === 'active') && (
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
                                                             onClick={() => declineProduct(p.id)}
-                                                            className="h-7 text-xs border-amber-500/50 text-amber-600 hover:bg-amber-500/10"
+                                                            className="h-7 text-xs border-amber-500/50 text-amber-600 hover:bg-amber-500/10 cursor-pointer"
                                                         >
                                                             <Archive className="size-3.5 me-1 text-amber-600" />
                                                             <span>{t('action.decline')}</span>

@@ -5,8 +5,11 @@ namespace Tests\Feature;
 use App\Models\Brand;
 use App\Models\CartItem;
 use App\Models\Category;
+use App\Models\Coupon;
+use App\Models\CouponUsage;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\Review;
@@ -15,6 +18,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Models\UserAddress;
 use App\Models\VendorPayout;
+use App\Models\Wishlist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -134,5 +138,30 @@ class ModelFactoriesTest extends TestCase
         $payout = VendorPayout::factory()->completed()->create();
         $this->assertEquals('completed', $payout->status);
         $this->assertGreaterThan(0, $payout->amount);
+    }
+
+    public function test_coupon_and_usage_factories_create_records(): void
+    {
+        $coupon = Coupon::factory()->active()->create();
+        $this->assertTrue($coupon->is_active);
+        $this->assertNotNull($coupon->code);
+
+        $usage = CouponUsage::factory()->create(['coupon_id' => $coupon->id]);
+        $this->assertEquals($coupon->id, $usage->coupon_id);
+        $this->assertGreaterThan(0, $usage->discount_amount);
+    }
+
+    public function test_payment_method_factory_creates_record(): void
+    {
+        $pm = PaymentMethod::factory()->default()->create();
+        $this->assertTrue($pm->is_default);
+        $this->assertNotNull($pm->holder_name);
+    }
+
+    public function test_wishlist_factory_creates_record(): void
+    {
+        $wishlist = Wishlist::factory()->create();
+        $this->assertNotNull($wishlist->user_id);
+        $this->assertNotNull($wishlist->product_id);
     }
 }

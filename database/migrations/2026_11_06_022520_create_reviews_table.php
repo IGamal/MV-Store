@@ -18,7 +18,7 @@ return new class extends Migration
             $table->foreignId('order_item_id')->nullable()->constrained()->nullOnDelete();
             $table->unsignedTinyInteger('rating'); // 1 to 5
             $table->text('comment')->nullable();
-            $table->boolean('is_approved')->default(true);
+            $table->boolean('is_approved')->default(false);
             $table->timestamps();
 
             $table->index(['product_id', 'is_approved']);

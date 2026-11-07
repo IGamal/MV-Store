@@ -41,13 +41,13 @@ Route::get('/', function () {
         'brand:id,name,slug',
         'images:id,product_id,image_path,is_primary',
     ])
-    ->whereIn('status', ['published', 'active'])
+    ->where('status', 'published')
     ->latest()
     ->get();
 
     $categories = Category::where('is_active', true)
         ->withCount(['products' => function ($q) {
-            $q->whereIn('status', ['published', 'active']);
+            $q->where('status', 'published');
         }])
         ->orderBy('order')
         ->take(12)
@@ -55,14 +55,14 @@ Route::get('/', function () {
 
     $featuredStores = Store::where('status', 'approved')
         ->withCount(['products' => function ($q) {
-            $q->whereIn('status', ['published', 'active']);
+            $q->where('status', 'published');
         }])
         ->take(8)
         ->get(['id', 'user_id', 'name', 'slug', 'description', 'logo', 'banner', 'is_featured', 'balance']);
 
     $brands = App\Models\Brand::where('is_active', true)
         ->withCount(['products' => function ($q) {
-            $q->whereIn('status', ['published', 'active']);
+            $q->where('status', 'published');
         }])
         ->take(8)
         ->get(['id', 'name', 'slug', 'website', 'is_featured']);

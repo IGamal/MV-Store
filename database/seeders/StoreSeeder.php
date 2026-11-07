@@ -6,8 +6,10 @@ use App\Models\Brand;
 use App\Models\CartItem;
 use App\Models\Category;
 use App\Models\Coupon;
+use App\Models\CouponUsage;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\Review;
@@ -16,6 +18,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Models\UserAddress;
 use App\Models\VendorPayout;
+use App\Models\Wishlist;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -577,5 +580,66 @@ class StoreSeeder extends Seeder
                 'created_by' => $admin->id,
             ]
         );
+
+        // M. Seed Payment Methods for Customers using PaymentMethodFactory
+        PaymentMethod::firstOrCreate(
+            ['user_id' => $customer->id, 'last_four' => '4242'],
+            [
+                'type' => 'credit_card',
+                'card_brand' => 'Visa',
+                'holder_name' => $customer->name,
+                'expiry_month' => 12,
+                'expiry_year' => (int) date('Y') + 3,
+                'is_default' => true,
+            ]
+        );
+
+        PaymentMethod::firstOrCreate(
+            ['user_id' => $customer->id, 'type' => 'paypal'],
+            [
+                'holder_name' => $customer->name,
+                'paypal_email' => $customer->email,
+                'is_default' => false,
+            ]
+        );
+
+        foreach ($allCustomers->slice(1) as $c) {
+            PaymentMethod::factory()->create([
+                'user_id' => $c->id,
+            ]);
+        }
+
+        // N. Seed Wishlists using WishlistFactory
+        $publishedProducts = $createdProducts->where('status', 'published');
+        if ($publishedProducts->isNotEmpty()) {
+            Wishlist::firstOrCreate([
+                'user_id' => $customer->id,
+                'product_id' => $publishedProducts->first()->id,
+            ]);
+
+            foreach ($allCustomers as $c) {
+                Wishlist::factory()->create([
+                    'user_id' => $c->id,
+                    'product_id' => $publishedProducts->random()->id,
+                ]);
+            }
+        }
+
+        // O. Seed Coupon Usages using CouponUsageFactory
+        $welcomeCoupon = Coupon::where('code', 'WELCOME20')->first();
+        if ($welcomeCoupon) {
+            $sampleOrders = Order::take(3)->get();
+            foreach ($sampleOrders as $ord) {
+                CouponUsage::firstOrCreate(
+                    ['order_id' => $ord->id],
+                    [
+                        'coupon_id' => $welcomeCoupon->id,
+                        'user_id' => $ord->user_id,
+                        'discount_amount' => 20.00,
+                        'created_at' => now(),
+                    ]
+                );
+            }
+        }
     }
 }

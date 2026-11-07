@@ -25,19 +25,19 @@ class AdminProductController extends Controller
     public function accept(Product $product): RedirectResponse
     {
         $product->update([
-            'status' => 'active',
+            'status' => 'published',
         ]);
 
-        return redirect()->back()->with('status', 'Product accepted and published to storefront.');
+        return redirect()->back()->with('status', 'Product approved and published to storefront.');
     }
 
     public function decline(Product $product): RedirectResponse
     {
         $product->update([
-            'status' => 'archived',
+            'status' => 'declined',
         ]);
 
-        return redirect()->back()->with('status', 'Product declined and archived.');
+        return redirect()->back()->with('status', 'Product declined.');
     }
 
     public function destroy(Product $product): RedirectResponse

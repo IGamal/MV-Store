@@ -69,15 +69,58 @@ class VendorPanelTest extends TestCase
         $this->assertEquals($store->id, $product->store_id);
         $this->assertEquals('Smart Fitness Watch', $product->name['en']);
         $this->assertEquals('ساعة لياقة ذكية', $product->name['ar']);
+        // Status is always draft when added by vendor until approved by admin
+        $this->assertEquals('draft', $product->status);
     }
 
-    public function test_vendor_can_toggle_product_status_between_draft_and_published(): void
+    public function test_new_vendor_product_is_draft_until_admin_approves_and_then_shows_on_website(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $vendor = User::factory()->create(['role' => User::ROLE_VENDOR]);
+        $store = Store::create([
+            'user_id' => $vendor->id,
+            'name' => ['en' => 'Store V', 'ar' => 'متجر ف'],
+            'slug' => 'store-v-test',
+            'status' => 'approved',
+        ]);
+        $category = Category::create(['name' => ['en' => 'Audio', 'ar' => 'صوتيات'], 'slug' => 'audio-3']);
+
+        // 1. Vendor adds product
+        $this->actingAs($vendor)->post('/vendor/products', [
+            'name_en' => 'Noise Cancelling Headphones X',
+            'name_ar' => 'سماعات عازلة للضوضاء إكس',
+            'description_en' => 'High quality audio experience.',
+            'description_ar' => 'تجربة صوتية فائقة الجودة.',
+            'category_id' => $category->id,
+            'sku' => 'HDPH-999',
+            'price' => 199.99,
+            'stock_quantity' => 15,
+        ]);
+
+        $product = Product::where('sku', 'HDPH-999')->first();
+        $this->assertNotNull($product);
+        $this->assertEquals('draft', $product->status);
+
+        // 2. Public storefront guest cannot access draft product
+        $this->get("/products/{$product->slug}")->assertStatus(404);
+
+        // 3. Admin approves product
+        $this->actingAs($admin)->patch("/admin/products/{$product->id}/accept");
+        $product->refresh();
+        $this->assertEquals('published', $product->status);
+
+        // 4. Now product shows up on the website
+        $this->get("/products/{$product->slug}")->assertStatus(200);
+        $this->get('/')->assertSee('Noise Cancelling Headphones X');
+    }
+
+    public function test_vendor_can_unpublish_product_to_draft(): void
     {
         $vendor = User::factory()->create(['role' => User::ROLE_VENDOR]);
         $store = Store::create([
             'user_id' => $vendor->id,
             'name' => ['en' => 'Store V', 'ar' => 'متجر ف'],
-            'slug' => 'store-v',
+            'slug' => 'store-v-unpublish',
         ]);
         $category = Category::create(['name' => ['en' => 'Audio', 'ar' => 'صوتيات'], 'slug' => 'audio-2']);
 
@@ -89,16 +132,12 @@ class VendorPanelTest extends TestCase
             'description' => ['en' => 'True wireless earbuds', 'ar' => 'سماعات لاسلكية حقيقية'],
             'sku' => 'EAR-001',
             'price' => 39.99,
-            'status' => 'active',
+            'status' => 'published',
         ]);
 
         // Toggle to draft
         $this->actingAs($vendor)->patch("/vendor/products/{$product->id}/toggle-status");
         $this->assertEquals('draft', $product->fresh()->status);
-
-        // Toggle back to active
-        $this->actingAs($vendor)->patch("/vendor/products/{$product->id}/toggle-status");
-        $this->assertEquals('active', $product->fresh()->status);
     }
 
     public function test_vendor_can_accept_and_decline_order_items(): void

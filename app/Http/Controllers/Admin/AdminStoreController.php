@@ -26,7 +26,7 @@ class AdminStoreController extends Controller
     public function updateStatus(Request $request, Store $store): RedirectResponse
     {
         $validated = $request->validate([
-            'status' => 'required|in:approved,suspended,rejected,pending',
+            'status' => 'required|in:approved,suspended,blocked,rejected,pending',
         ]);
 
         $store->update([
@@ -35,7 +35,8 @@ class AdminStoreController extends Controller
 
         $statusMessages = [
             'approved' => 'Store approved successfully.',
-            'suspended' => 'Store blocked (suspended).',
+            'suspended' => 'Store suspended successfully.',
+            'blocked' => 'Store blocked successfully.',
             'rejected' => 'Store application rejected.',
             'pending' => 'Store returned to pending review.',
         ];

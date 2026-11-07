@@ -51,7 +51,7 @@ class VendorProductController extends Controller
             'price' => 'required|numeric|min:0.01',
             'compare_at_price' => 'nullable|numeric|min:0.01',
             'stock_quantity' => 'required|integer|min:0',
-            'status' => 'required|in:draft,active',
+            'status' => 'nullable|in:draft,published,active,declined,archived',
         ]);
 
         $slug = Str::slug($validated['name_en']);
@@ -83,10 +83,10 @@ class VendorProductController extends Controller
             'price' => $validated['price'],
             'compare_at_price' => $validated['compare_at_price'] ?? null,
             'stock_quantity' => $validated['stock_quantity'],
-            'status' => $validated['status'],
+            'status' => 'draft', // Newly created products by vendors are always draft until admin approves
         ]);
 
-        return redirect()->back()->with('status', 'Product created successfully.');
+        return redirect()->back()->with('status', 'Product created as draft. It will be published once approved by an administrator.');
     }
 
     public function update(Request $request, Product $product): RedirectResponse
@@ -111,7 +111,7 @@ class VendorProductController extends Controller
             'price' => 'required|numeric|min:0.01',
             'compare_at_price' => 'nullable|numeric|min:0.01',
             'stock_quantity' => 'required|integer|min:0',
-            'status' => 'required|in:draft,active',
+            'status' => 'nullable|in:draft,published,active,declined,archived',
         ]);
 
         $product->update([
@@ -133,10 +133,10 @@ class VendorProductController extends Controller
             'price' => $validated['price'],
             'compare_at_price' => $validated['compare_at_price'] ?? null,
             'stock_quantity' => $validated['stock_quantity'],
-            'status' => $validated['status'],
+            'status' => 'draft', // Updates require admin re-approval
         ]);
 
-        return redirect()->back()->with('status', 'Product updated successfully.');
+        return redirect()->back()->with('status', 'Product updated and submitted for administrator review.');
     }
 
     public function toggleStatus(Product $product, Request $request): RedirectResponse
@@ -147,12 +147,13 @@ class VendorProductController extends Controller
             abort(403);
         }
 
-        $newStatus = $product->status === 'active' ? 'draft' : 'active';
-        $product->update(['status' => $newStatus]);
+        // If product was published, vendor can unpublish to draft. Only admin can publish.
+        if ($product->status === 'published') {
+            $product->update(['status' => 'draft']);
+            return redirect()->back()->with('status', 'Product has been unpublished to draft.');
+        }
 
-        $label = $newStatus === 'active' ? 'Published' : 'Draft';
-
-        return redirect()->back()->with('status', "Product status changed to {$label}.");
+        return redirect()->back()->with('status', 'Product is currently in draft awaiting administrator approval.');
     }
 
     public function destroy(Product $product, Request $request): RedirectResponse

@@ -17,7 +17,7 @@ return new class extends Migration
             $table->decimal('amount', 10, 2);
             $table->string('payment_method', 50)->default('bank_transfer');
             $table->json('payout_details')->nullable();
-            $table->string('status', 25)->default('pending'); // pending, processing, completed, rejected
+            $table->enum('status', ['pending', 'processing', 'completed', 'rejected'])->default('pending');
             $table->text('notes')->nullable();
             $table->timestamps();
 

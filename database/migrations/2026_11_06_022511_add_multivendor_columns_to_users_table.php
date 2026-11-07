@@ -12,10 +12,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->string('role')->default('user')->after('avatar'); // admin, vendor, user
+            $table->enum('role', ['admin', 'vendor', 'user'])->default('user')->after('avatar');
             $table->string('phone', 30)->nullable()->after('email');
-            $table->string('preferred_locale', 10)->default('en')->after('role'); // en, ar
-            $table->string('preferred_theme', 15)->default('system')->after('preferred_locale'); // light, dark, system
+            $table->enum('preferred_locale', ['en', 'ar'])->default('en')->after('role');
+            $table->enum('preferred_theme', ['light', 'dark', 'system'])->default('system')->after('preferred_locale');
             $table->boolean('is_active')->default(true)->after('preferred_theme');
             $table->index('role');
         });

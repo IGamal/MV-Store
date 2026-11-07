@@ -65,7 +65,7 @@ class ProductFactory extends Factory
             'stock_quantity' => fake()->numberBetween(5, 150),
             'low_stock_threshold' => 5,
             'thumbnail' => null,
-            'status' => 'published',
+            'status' => 'draft',
             'is_featured' => fake()->boolean(20),
             'rating_cache' => fake()->randomFloat(2, 3.5, 5.0),
             'reviews_count' => fake()->numberBetween(0, 30),

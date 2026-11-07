@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('order_number', 50)->unique();
-            $table->string('status', 25)->default('pending'); // pending, processing, completed, cancelled
+            $table->enum('status', ['pending', 'processing', 'completed', 'cancelled'])->default('pending');
             $table->string('currency', 3)->default('USD');
             $table->decimal('subtotal', 10, 2);
             $table->decimal('tax', 10, 2)->default(0.00);
@@ -23,7 +23,7 @@ return new class extends Migration
             $table->decimal('discount', 10, 2)->default(0.00);
             $table->decimal('total', 10, 2);
             $table->string('payment_method', 50)->default('cash_on_delivery');
-            $table->string('payment_status', 25)->default('unpaid'); // unpaid, paid, refunded
+            $table->enum('payment_status', ['unpaid', 'paid', 'refunded'])->default('unpaid');
             $table->json('shipping_address');
             $table->text('notes')->nullable();
             $table->timestamps();
@@ -42,7 +42,7 @@ return new class extends Migration
             $table->integer('quantity')->default(1);
             $table->decimal('vendor_commission_rate', 5, 2)->default(10.00);
             $table->decimal('vendor_earning', 10, 2);
-            $table->string('fulfillment_status', 25)->default('pending'); // pending, processing, shipped, delivered, cancelled, refunded
+            $table->enum('fulfillment_status', ['pending', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'])->default('pending');
             $table->timestamps();
 
             $table->index(['store_id', 'fulfillment_status']);

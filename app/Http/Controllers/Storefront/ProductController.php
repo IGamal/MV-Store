@@ -16,14 +16,20 @@ class ProductController extends Controller
      */
     public function show(Request $request, string $slug): Response
     {
-        $product = Product::with([
+        $productQuery = Product::with([
             'store:id,name,slug,logo,status,balance,commission_rate',
             'category:id,name,slug,icon',
             'brand:id,name,slug,website',
             'images' => fn ($q) => $q->orderBy('order')->orderBy('is_primary', 'desc'),
-        ])
-        ->where('slug', $slug)
-        ->firstOrFail();
+        ])->where('slug', $slug);
+
+        $user = $request->user();
+        // Public guests, regular users, and non-admin vendors cannot view unapproved products
+        if (! $user || ! $user->isAdmin()) {
+            $productQuery->where('status', 'published');
+        }
+
+        $product = $productQuery->firstOrFail();
 
         // Approved reviews for everyone to see
         $approvedReviews = Review::with(['user:id,name,avatar'])
@@ -41,9 +47,9 @@ class ProductController extends Controller
                 ->first();
         }
 
-        // Related products in the same category or store
+        // Related products in the same category or store (only published)
         $relatedProducts = Product::with(['store:id,name,slug', 'category:id,name,slug'])
-            ->whereIn('status', ['published', 'active'])
+            ->where('status', 'published')
             ->where('id', '!=', $product->id)
             ->where(function ($q) use ($product) {
                 $q->where('category_id', $product->category_id)

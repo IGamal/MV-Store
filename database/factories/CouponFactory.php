@@ -45,6 +45,15 @@ class CouponFactory extends Factory
         ];
     }
 
+    public function active(): static
+    {
+        return $this->state(fn () => [
+            'is_active' => true,
+            'start_date' => now()->subDay(),
+            'end_date' => now()->addDays(30),
+        ]);
+    }
+
     public function expired(): static
     {
         return $this->state(fn () => [

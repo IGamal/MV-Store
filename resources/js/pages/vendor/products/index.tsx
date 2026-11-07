@@ -15,7 +15,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Package, ExternalLink } from 'lucide-react';
+import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Package, ExternalLink, Clock } from 'lucide-react';
 
 interface ProductItem {
     id: number;
@@ -27,7 +27,7 @@ interface ProductItem {
     price: string;
     compare_at_price?: string | null;
     stock_quantity: number;
-    status: 'draft' | 'active';
+    status: 'draft' | 'published' | 'declined' | 'active';
     category_id: number;
     brand_id?: number | null;
     category?: { id: number; name: { en: string; ar: string } };
@@ -69,7 +69,7 @@ export default function VendorProducts({ products = [], categories = [], brands 
         price: '',
         compare_at_price: '',
         stock_quantity: 10,
-        status: 'active',
+        status: 'draft',
     });
 
     const openCreate = () => {
@@ -88,7 +88,7 @@ export default function VendorProducts({ products = [], categories = [], brands 
             price: '',
             compare_at_price: '',
             stock_quantity: 10,
-            status: 'active',
+            status: 'draft',
         });
         setModalOpen(true);
     };
@@ -257,27 +257,32 @@ export default function VendorProducts({ products = [], categories = [], brands 
                                                 {p.stock_quantity}
                                             </td>
                                             <td className="py-3.5 px-4">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => toggleStatus(p.id)}
-                                                    className={`cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all ${
-                                                        p.status === 'active'
-                                                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20'
-                                                            : 'bg-muted text-muted-foreground border border-border hover:bg-muted/80'
+                                                <span
+                                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                                                        p.status === 'published' || p.status === 'active'
+                                                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                                                            : p.status === 'declined'
+                                                            ? 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20'
+                                                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
                                                     }`}
                                                 >
-                                                    {p.status === 'active' ? (
+                                                    {p.status === 'published' || p.status === 'active' ? (
                                                         <>
                                                             <CheckCircle2 className="size-3" />
-                                                            <span>{t('action.publish')}</span>
+                                                            <span>Published</span>
+                                                        </>
+                                                    ) : p.status === 'declined' ? (
+                                                        <>
+                                                            <XCircle className="size-3" />
+                                                            <span>Declined</span>
                                                         </>
                                                     ) : (
                                                         <>
-                                                            <XCircle className="size-3" />
-                                                            <span>{t('action.draft')}</span>
+                                                            <Clock className="size-3" />
+                                                            <span>Draft (Under Review)</span>
                                                         </>
                                                     )}
-                                                </button>
+                                                </span>
                                             </td>
                                             <td className="py-3.5 px-4 text-end">
                                                 <div className="flex items-center justify-end gap-1.5">
@@ -456,6 +461,12 @@ export default function VendorProducts({ products = [], categories = [], brands 
                                     required
                                 />
                             </div>
+                        </div>
+
+                        {/* Notice for vendor submission */}
+                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
+                            <Clock className="size-4 shrink-0" />
+                            <span>Submitted products are set to draft and will be published to the storefront once approved by an administrator.</span>
                         </div>
 
                         <DialogFooter className="pt-2">

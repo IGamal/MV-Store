@@ -28,10 +28,11 @@ return new class extends Migration
             $table->integer('stock_quantity')->default(0);
             $table->integer('low_stock_threshold')->default(5);
             $table->string('thumbnail')->nullable();
-            $table->string('status', 25)->default('active'); // draft, pending_review, active, archived
+            $table->enum('status', ['draft', 'published', 'active', 'declined', 'archived'])->default('draft');
             $table->boolean('is_featured')->default(false);
             $table->decimal('rating_cache', 3, 2)->default(0.00);
             $table->unsignedInteger('reviews_count')->default(0);
+            $table->json('variants')->nullable();
             $table->softDeletes();
             $table->timestamps();
 
