@@ -13,6 +13,7 @@ use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Customer\AddressController;
 use App\Http\Controllers\Customer\CustomerOrderController;
 use App\Http\Controllers\Customer\PaymentMethodController;
+use App\Http\Controllers\Storefront\CheckoutController;
 use App\Http\Controllers\Storefront\ProductController;
 use App\Http\Controllers\Storefront\ReviewController;
 use App\Http\Controllers\Storefront\SearchController;
@@ -84,6 +85,11 @@ Route::prefix('auth')->group(function () {
 // Live Autocomplete Suggestions & Full Search Results
 Route::get('search/suggestions', [SearchController::class, 'suggestions'])->name('search.suggestions');
 Route::get('search', [SearchController::class, 'index'])->name('search');
+
+// Storefront Checkout & Real-Time Calculations
+Route::get('checkout', [CheckoutController::class, 'index'])->name('checkout.index');
+Route::post('checkout/validate-coupon', [CheckoutController::class, 'validateCoupon'])->name('checkout.validate-coupon');
+Route::post('checkout', [CheckoutController::class, 'store'])->name('checkout.store');
 
 // Public Product Details Page
 Route::get('products/{slug}', [ProductController::class, 'show'])->name('products.show');

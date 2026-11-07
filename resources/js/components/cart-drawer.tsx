@@ -244,7 +244,7 @@ export default function CartDrawer() {
                                     size="lg"
                                     className="flex-1 font-bold gap-2 text-xs shadow-md"
                                 >
-                                    <Link href="/login" onClick={() => toggleCart(false)}>
+                                    <Link href="/checkout" onClick={() => toggleCart(false)}>
                                         <span>{t('store.checkout')}</span>
                                         <ArrowIcon className="size-4" />
                                     </Link>

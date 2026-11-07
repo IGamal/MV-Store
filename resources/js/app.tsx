@@ -15,6 +15,7 @@ void createInertiaApp({
         switch (true) {
             case name === 'welcome':
             case name === 'search':
+            case name === 'checkout':
             case name === 'wishlist' || name.startsWith('wishlist/'):
             case name.startsWith('products/'):
             case name.startsWith('customer/'):
