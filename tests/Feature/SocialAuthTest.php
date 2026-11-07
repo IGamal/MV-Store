@@ -35,7 +35,7 @@ class SocialAuthTest extends TestCase
     {
         $response = $this->get('/auth/google/redirect?dev_mock=1');
 
-        $response->assertRedirect(route('dashboard'));
+        $response->assertRedirect(route('home'));
         $this->assertAuthenticated();
 
         $user = User::where('email', 'google.user@mv-store.test')->first();
@@ -52,7 +52,7 @@ class SocialAuthTest extends TestCase
     {
         $response = $this->get('/auth/facebook/redirect?dev_mock=1');
 
-        $response->assertRedirect(route('dashboard'));
+        $response->assertRedirect(route('home'));
         $this->assertAuthenticated();
 
         $user = User::where('email', 'facebook.user@mv-store.test')->first();
@@ -68,7 +68,7 @@ class SocialAuthTest extends TestCase
     {
         $response = $this->get('/auth/x/redirect?dev_mock=1');
 
-        $response->assertRedirect(route('dashboard'));
+        $response->assertRedirect(route('home'));
         $this->assertAuthenticated();
 
         $user = User::where('email', 'x.user@mv-store.test')->first();
@@ -96,7 +96,7 @@ class SocialAuthTest extends TestCase
 
         $response = $this->get('/auth/google/callback');
 
-        $response->assertRedirect(route('dashboard'));
+        $response->assertRedirect(route('home'));
         $this->assertAuthenticated();
 
         $user = User::where('email', 'jane@example.com')->first();
@@ -130,7 +130,7 @@ class SocialAuthTest extends TestCase
 
         $response = $this->get('/auth/facebook/callback');
 
-        $response->assertRedirect(route('dashboard'));
+        $response->assertRedirect(route('home'));
         $this->assertAuthenticatedAs($existingUser);
 
         $this->assertDatabaseHas('social_accounts', [

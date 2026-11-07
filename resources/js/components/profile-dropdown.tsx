@@ -42,13 +42,13 @@ export default function ProfileDropdown() {
         return null;
     }
 
-    // Determine dashboard URL based on role
+    // Determine dashboard URL based on role (only for Admin and Vendor)
     const dashboardUrl =
         user.role === 'admin'
             ? '/admin/dashboard'
             : user.role === 'vendor'
             ? '/vendor/dashboard'
-            : '/dashboard';
+            : null;
 
     // Role badge styling & label
     const roleConfig = {
@@ -155,17 +155,20 @@ export default function ProfileDropdown() {
 
                 <DropdownMenuSeparator className="my-1.5" />
 
-                {/* Dashboard Shortcut */}
-                <DropdownMenuGroup>
-                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl py-2 px-2.5">
-                        <Link href={dashboardUrl} className="flex items-center gap-2.5 w-full">
-                            <LayoutDashboard className="size-4 text-primary" />
-                            <span className="text-xs font-semibold">{t('profile.dashboard')}</span>
-                        </Link>
-                    </DropdownMenuItem>
-                </DropdownMenuGroup>
-
-                <DropdownMenuSeparator className="my-1.5" />
+                {/* Dashboard Shortcut (Admins & Vendors only) */}
+                {dashboardUrl && (
+                    <>
+                        <DropdownMenuGroup>
+                            <DropdownMenuItem asChild className="cursor-pointer rounded-xl py-2 px-2.5">
+                                <Link href={dashboardUrl} className="flex items-center gap-2.5 w-full">
+                                    <LayoutDashboard className="size-4 text-primary" />
+                                    <span className="text-xs font-semibold">{t('profile.dashboard')}</span>
+                                </Link>
+                            </DropdownMenuItem>
+                        </DropdownMenuGroup>
+                        <DropdownMenuSeparator className="my-1.5" />
+                    </>
+                )}
 
                 {/* Account Navigation Group */}
                 <DropdownMenuGroup>

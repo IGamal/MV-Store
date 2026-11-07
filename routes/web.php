@@ -132,14 +132,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             return redirect()->route('vendor.dashboard');
         }
 
-        return Inertia::render('dashboard', [
-            'userRole' => $user->role,
-            'stats' => [
-                'totalStores' => Store::count(),
-                'totalProducts' => Product::where('status', 'active')->count(),
-                'totalOrders' => Order::where('user_id', $user->id)->count(),
-            ],
-        ]);
+        return redirect()->route('home');
     })->name('dashboard');
 });
 

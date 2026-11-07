@@ -168,7 +168,15 @@ class SocialAuthController extends Controller
         Auth::login($user, remember: true);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard'));
+        if ($user->isAdmin()) {
+            return redirect()->intended(route('admin.dashboard'));
+        }
+
+        if ($user->isVendor()) {
+            return redirect()->intended(route('vendor.dashboard'));
+        }
+
+        return redirect()->intended(route('home'));
     }
 
     /**
@@ -202,6 +210,10 @@ class SocialAuthController extends Controller
         Auth::login($user, remember: true);
         request()->session()->regenerate();
 
-        return redirect()->intended(route('dashboard'))->with('status', "Successfully signed in via {$providerName} (Demo Mode).");
+        $destination = $user->isAdmin()
+            ? route('admin.dashboard')
+            : ($user->isVendor() ? route('vendor.dashboard') : route('home'));
+
+        return redirect()->intended($destination)->with('status', "Successfully signed in via {$providerName} (Demo Mode).");
     }
 }

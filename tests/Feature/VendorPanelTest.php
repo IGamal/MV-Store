@@ -197,7 +197,7 @@ class VendorPanelTest extends TestCase
         // Vendor visiting /dashboard gets redirected to /vendor/dashboard
         $this->actingAs($vendor)->get('/dashboard')->assertRedirect(route('vendor.dashboard'));
 
-        // Customer visiting /dashboard stays on /dashboard
-        $this->actingAs($customer)->get('/dashboard')->assertStatus(200);
+        // Customer visiting /dashboard is redirected to home page
+        $this->actingAs($customer)->get('/dashboard')->assertRedirect(route('home'));
     }
 }

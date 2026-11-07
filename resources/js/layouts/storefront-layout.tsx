@@ -53,13 +53,6 @@ export default function StorefrontLayout({
         }
     };
 
-    const dashboardUrl =
-        auth?.user?.role === 'admin'
-            ? '/admin/dashboard'
-            : auth?.user?.role === 'vendor'
-            ? '/vendor/dashboard'
-            : '/dashboard';
-
     return (
         <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-primary selection:text-primary-foreground antialiased font-sans">
             {/* 1. Announcement Bar & Language / Theme Controls */}
