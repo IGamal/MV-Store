@@ -15,6 +15,7 @@ use App\Http\Controllers\Customer\CustomerOrderController;
 use App\Http\Controllers\Customer\PaymentMethodController;
 use App\Http\Controllers\Storefront\ProductController;
 use App\Http\Controllers\Storefront\ReviewController;
+use App\Http\Controllers\Storefront\SearchController;
 use App\Http\Controllers\Storefront\WishlistController;
 use App\Http\Controllers\Vendor\VendorDashboardController;
 use App\Http\Controllers\Vendor\VendorOrderController;
@@ -79,6 +80,10 @@ Route::prefix('auth')->group(function () {
     Route::get('{provider}/redirect', [SocialAuthController::class, 'redirect'])->name('social.redirect');
     Route::get('{provider}/callback', [SocialAuthController::class, 'callback'])->name('social.callback');
 });
+
+// Live Autocomplete Suggestions & Full Search Results
+Route::get('search/suggestions', [SearchController::class, 'suggestions'])->name('search.suggestions');
+Route::get('search', [SearchController::class, 'index'])->name('search');
 
 // Public Product Details Page
 Route::get('products/{slug}', [ProductController::class, 'show'])->name('products.show');

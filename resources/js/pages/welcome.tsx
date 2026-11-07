@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import StoreTopBar from '@/components/store-top-bar';
 import StoreLogo from '@/components/store-logo';
+import StoreSearchBar from '@/components/store-search-bar';
 import CartDrawer from '@/components/cart-drawer';
 import ProfileDropdown from '@/components/profile-dropdown';
 import { useCart } from '@/hooks/use-cart';
@@ -265,25 +266,7 @@ export default function Welcome({
 
                         {/* Search Bar with live search */}
                         <div className="flex-1 max-w-lg mx-2 hidden md:block">
-                            <div className="relative">
-                                <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                                <Input
-                                    type="text"
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder={t('store.search_placeholder')}
-                                    className="ps-10 pe-9 h-10 rounded-full border-border/80 bg-muted/40 focus:bg-card transition-colors text-xs"
-                                />
-                                {searchQuery && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setSearchQuery('')}
-                                        className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                                    >
-                                        <X className="size-3.5" />
-                                    </button>
-                                )}
-                            </div>
+                            <StoreSearchBar />
                         </div>
 
                         {/* Right Actions: Cart & Auth */}
@@ -355,25 +338,7 @@ export default function Welcome({
 
                     {/* Mobile Search Input */}
                     <div className="p-3 border-t border-border/60 md:hidden bg-card/60">
-                        <div className="relative">
-                            <Search className="absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder={t('store.search_placeholder')}
-                                className="ps-9 pe-9 h-9 text-xs rounded-full bg-muted/40"
-                            />
-                            {searchQuery && (
-                                <button
-                                    type="button"
-                                    onClick={() => setSearchQuery('')}
-                                    className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                                >
-                                    <X className="size-3.5" />
-                                </button>
-                            )}
-                        </div>
+                        <StoreSearchBar size="sm" />
                     </div>
                 </header>
 

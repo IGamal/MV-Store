@@ -1,21 +1,19 @@
 import React, { useState } from 'react';
-import { Link, usePage, router } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import StoreTopBar from '@/components/store-top-bar';
 import StoreLogo from '@/components/store-logo';
+import StoreSearchBar from '@/components/store-search-bar';
 import CartDrawer from '@/components/cart-drawer';
 import ProfileDropdown from '@/components/profile-dropdown';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { useLocale } from '@/hooks/use-locale';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
-    Search,
     ShoppingBag,
     Heart,
     ArrowRight,
     ArrowLeft,
-    X,
     ShieldCheck,
     Truck,
     Award,
@@ -43,15 +41,7 @@ export default function StorefrontLayout({
         } | null;
     } | undefined;
 
-    const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
     const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
-
-    const handleSearchSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (searchQuery.trim()) {
-            router.visit(`/?search=${encodeURIComponent(searchQuery.trim())}#all-products-section`);
-        }
-    };
 
     return (
         <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-primary selection:text-primary-foreground antialiased font-sans">
@@ -67,30 +57,9 @@ export default function StorefrontLayout({
                     </Link>
 
                     {/* Search Bar (Desktop) */}
-                    <form
-                        onSubmit={handleSearchSubmit}
-                        className="flex-1 max-w-lg mx-2 hidden md:block"
-                    >
-                        <div className="relative">
-                            <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder={t('store.search_placeholder')}
-                                className="ps-10 pe-9 h-10 rounded-full border-border/80 bg-muted/40 focus:bg-card transition-colors text-xs"
-                            />
-                            {searchQuery && (
-                                <button
-                                    type="button"
-                                    onClick={() => setSearchQuery('')}
-                                    className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                                >
-                                    <X className="size-3.5" />
-                                </button>
-                            )}
-                        </div>
-                    </form>
+                    <div className="flex-1 max-w-lg mx-2 hidden md:block">
+                        <StoreSearchBar initialQuery={initialSearchQuery} />
+                    </div>
 
                     {/* Right Actions: Cart & Auth */}
                     <div className="flex items-center gap-2.5 sm:gap-3">
@@ -161,25 +130,7 @@ export default function StorefrontLayout({
 
                 {/* Mobile Search Input */}
                 <div className="p-3 border-t border-border/60 md:hidden bg-card/60">
-                    <form onSubmit={handleSearchSubmit} className="relative">
-                        <Search className="absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                        <Input
-                            type="text"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder={t('store.search_placeholder')}
-                            className="ps-9 pe-9 h-9 text-xs rounded-full bg-muted/40"
-                        />
-                        {searchQuery && (
-                            <button
-                                type="button"
-                                onClick={() => setSearchQuery('')}
-                                className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground cursor-pointer"
-                            >
-                                <X className="size-3.5" />
-                            </button>
-                        )}
-                    </form>
+                    <StoreSearchBar initialQuery={initialSearchQuery} size="sm" />
                 </div>
             </header>
 
