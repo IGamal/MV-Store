@@ -253,6 +253,25 @@ class SearchTest extends TestCase
             ->where('products.data.0.slug', 'expensive-mic')
             ->where('products.data.1.slug', 'budget-mic')
         );
+
+        // Test explicit direction=asc and direction=desc
+        $responseDirectionDesc = $this->get('/search?q=Mic&sort=price_asc&direction=desc');
+        $responseDirectionDesc->assertStatus(200);
+        $responseDirectionDesc->assertInertia(fn (Assert $page) => $page
+            ->component('search')
+            ->where('products.data.0.slug', 'expensive-mic')
+            ->where('products.data.1.slug', 'budget-mic')
+            ->where('filters.direction', 'desc')
+        );
+
+        $responseDirectionAsc = $this->get('/search?q=Mic&sort=price_desc&direction=asc');
+        $responseDirectionAsc->assertStatus(200);
+        $responseDirectionAsc->assertInertia(fn (Assert $page) => $page
+            ->component('search')
+            ->where('products.data.0.slug', 'budget-mic')
+            ->where('products.data.1.slug', 'expensive-mic')
+            ->where('filters.direction', 'asc')
+        );
     }
 
     public function test_search_page_displays_accurate_category_and_brand_counts_matching_query(): void

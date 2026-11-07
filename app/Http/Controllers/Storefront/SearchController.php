@@ -82,6 +82,15 @@ class SearchController extends Controller
         $minPrice = $request->query('min_price');
         $maxPrice = $request->query('max_price');
         $sort = $request->query('sort', 'relevance');
+        $direction = strtolower($request->query('direction', ''));
+
+        if ($direction === '') {
+            if ($sort === 'price_asc' || $sort === 'rating_asc' || $sort === 'oldest' || $sort === 'name_asc') {
+                $direction = 'asc';
+            } else {
+                $direction = 'desc';
+            }
+        }
 
         // Base matching query: published products from approved stores
         $baseMatching = Product::query()
@@ -146,20 +155,51 @@ class SearchController extends Controller
         // Sorting
         switch ($sort) {
             case 'price_asc':
-                $query->orderBy('price', 'asc');
+                $query->orderBy('price', $direction === 'desc' ? 'desc' : 'asc');
                 break;
             case 'price_desc':
-                $query->orderBy('price', 'desc');
+                $query->orderBy('price', $direction === 'asc' ? 'asc' : 'desc');
+                break;
+            case 'price':
+                $query->orderBy('price', $direction === 'asc' ? 'asc' : 'desc');
+                break;
+            case 'rating_asc':
+                $orderDir = $direction === 'desc' ? 'desc' : 'asc';
+                $query->orderBy('rating_cache', $orderDir)->orderBy('reviews_count', $orderDir);
                 break;
             case 'rating':
-                $query->orderBy('rating_cache', 'desc')->orderBy('reviews_count', 'desc');
+            case 'rating_desc':
+                $orderDir = $direction === 'asc' ? 'asc' : 'desc';
+                $query->orderBy('rating_cache', $orderDir)->orderBy('reviews_count', $orderDir);
+                break;
+            case 'oldest':
+                if ($direction === 'desc') {
+                    $query->latest();
+                } else {
+                    $query->oldest();
+                }
                 break;
             case 'newest':
-                $query->latest();
+                if ($direction === 'asc') {
+                    $query->oldest();
+                } else {
+                    $query->latest();
+                }
+                break;
+            case 'name_asc':
+                $query->orderBy('name->en', $direction === 'desc' ? 'desc' : 'asc');
+                break;
+            case 'name_desc':
+            case 'name':
+                $query->orderBy('name->en', $direction === 'asc' ? 'asc' : 'desc');
                 break;
             case 'relevance':
             default:
-                $query->latest();
+                if ($direction === 'asc') {
+                    $query->oldest();
+                } else {
+                    $query->latest();
+                }
                 break;
         }
 
@@ -244,6 +284,7 @@ class SearchController extends Controller
                 'min_price' => $minPrice,
                 'max_price' => $maxPrice,
                 'sort' => $sort,
+                'direction' => $direction,
             ],
         ]);
     }

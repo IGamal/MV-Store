@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import StorefrontLayout from '@/layouts/storefront-layout';
 import StoreSearchBar from '@/components/store-search-bar';
@@ -102,6 +102,7 @@ interface SearchProps {
         min_price?: string | number;
         max_price?: string | number;
         sort?: string;
+        direction?: string;
     };
 }
 
@@ -139,6 +140,65 @@ export default function SearchPage({
         router.get('/search', queryParams, {
             preserveState: true,
             preserveScroll: true,
+        });
+    };
+
+    // Calculate current sort direction
+    const currentDirection: 'asc' | 'desc' = useMemo(() => {
+        if (filters.direction === 'asc' || filters.direction === 'desc') {
+            return filters.direction;
+        }
+        if (
+            filters.sort === 'price_asc' ||
+            filters.sort === 'rating_asc' ||
+            filters.sort === 'oldest' ||
+            filters.sort === 'name_asc'
+        ) {
+            return 'asc';
+        }
+        return 'desc';
+    }, [filters.direction, filters.sort]);
+
+    // Toggle sort direction between ASC and DESC
+    const toggleSortDirection = () => {
+        const nextDirection = currentDirection === 'asc' ? 'desc' : 'asc';
+        const currentSort = filters.sort || 'relevance';
+
+        let nextSort = currentSort;
+        if (currentSort === 'price_asc' && nextDirection === 'desc') {
+            nextSort = 'price_desc';
+        } else if (currentSort === 'price_desc' && nextDirection === 'asc') {
+            nextSort = 'price_asc';
+        } else if (currentSort === 'newest' && nextDirection === 'asc') {
+            nextSort = 'oldest';
+        } else if (currentSort === 'oldest' && nextDirection === 'desc') {
+            nextSort = 'newest';
+        } else if (currentSort === 'rating' && nextDirection === 'asc') {
+            nextSort = 'rating_asc';
+        } else if (currentSort === 'rating_asc' && nextDirection === 'desc') {
+            nextSort = 'rating';
+        } else if (currentSort === 'name_asc' && nextDirection === 'desc') {
+            nextSort = 'name_desc';
+        } else if (currentSort === 'name_desc' && nextDirection === 'asc') {
+            nextSort = 'name_asc';
+        }
+
+        updateFilter({
+            sort: nextSort,
+            direction: nextDirection,
+        });
+    };
+
+    const handleSortChange = (newSort: string) => {
+        let newDir = currentDirection;
+        if (newSort === 'price_asc' || newSort === 'oldest' || newSort === 'rating_asc' || newSort === 'name_asc') {
+            newDir = 'asc';
+        } else if (newSort === 'price_desc' || newSort === 'newest' || newSort === 'rating' || newSort === 'name_desc') {
+            newDir = 'desc';
+        }
+        updateFilter({
+            sort: newSort,
+            direction: newDir,
         });
     };
 
@@ -248,12 +308,11 @@ export default function SearchPage({
                                 />
                             </div>
 
-                            {/* Sort Selector */}
-                            <div className="flex items-center gap-2">
-                                <ArrowUpDown className="size-4 text-muted-foreground shrink-0" />
+                            {/* Sort Selector with Direction Toggle Button */}
+                            <div className="flex items-center gap-1.5">
                                 <select
                                     value={filters.sort || 'relevance'}
-                                    onChange={(e) => updateFilter({ sort: e.target.value })}
+                                    onChange={(e) => handleSortChange(e.target.value)}
                                     className="h-9 px-3 rounded-xl border border-border/80 bg-card text-foreground text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-2xs"
                                     aria-label="Sort products"
                                 >
@@ -261,8 +320,40 @@ export default function SearchPage({
                                     <option value="price_asc">{t('search.sort_price_low', 'Price: Low to High')}</option>
                                     <option value="price_desc">{t('search.sort_price_high', 'Price: High to Low')}</option>
                                     <option value="rating">{t('search.sort_rating', 'Top Rated')}</option>
+                                    <option value="rating_asc">{t('search.sort_rating_low', 'Lowest Rated')}</option>
                                     <option value="newest">{t('search.sort_newest', 'Newest Arrivals')}</option>
+                                    <option value="oldest">{t('search.sort_oldest', 'Oldest First')}</option>
                                 </select>
+
+                                {/* Direction Toggle Button */}
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={toggleSortDirection}
+                                    title={
+                                        currentDirection === 'asc'
+                                            ? t('search.sort_direction_desc', 'Sort Descending')
+                                            : t('search.sort_direction_asc', 'Sort Ascending')
+                                    }
+                                    aria-label={
+                                        currentDirection === 'asc'
+                                            ? 'Switch to descending sort'
+                                            : 'Switch to ascending sort'
+                                    }
+                                    className={`h-9 px-2.5 rounded-xl border border-border/80 bg-card text-foreground hover:bg-muted hover:text-primary transition-all shadow-2xs gap-1.5 cursor-pointer ${
+                                        currentDirection === 'asc' ? 'text-primary border-primary/40 bg-primary/5' : ''
+                                    }`}
+                                >
+                                    <ArrowUpDown
+                                        className={`size-4 transition-transform duration-200 ${
+                                            currentDirection === 'asc' ? 'text-primary rotate-180' : 'text-muted-foreground'
+                                        }`}
+                                    />
+                                    <span className="text-[11px] font-bold uppercase tracking-wider">
+                                        {currentDirection === 'asc' ? 'ASC' : 'DESC'}
+                                    </span>
+                                </Button>
 
                                 {/* Mobile Filter Toggle */}
                                 <Button
@@ -338,6 +429,21 @@ export default function SearchPage({
                                             setMaxPriceInput('');
                                             updateFilter({ min_price: '', max_price: '' });
                                         }}
+                                        className="hover:text-red-500 rounded-full p-0.5"
+                                    >
+                                        <X className="size-3" />
+                                    </button>
+                                </span>
+                            )}
+
+                            {filters.sort && filters.sort !== 'relevance' && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-card border border-border/80 text-foreground font-medium capitalize">
+                                    <span>
+                                        Sort: {filters.sort.replace(/_/g, ' ')} ({currentDirection.toUpperCase()})
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => updateFilter({ sort: 'relevance', direction: 'desc' })}
                                         className="hover:text-red-500 rounded-full p-0.5"
                                     >
                                         <X className="size-3" />
