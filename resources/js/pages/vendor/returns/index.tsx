@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
 import { useTableSort } from '@/hooks/use-table-sort';
@@ -21,6 +21,10 @@ import {
     DollarSign,
     Table as TableIcon,
     LayoutList,
+    ExternalLink,
+    Store as StoreIcon,
+    Eye,
+    Loader2,
 } from 'lucide-react';
 
 interface ReturnRequestItem {
@@ -33,6 +37,7 @@ interface ReturnRequestItem {
         product?: {
             id: number;
             name: Record<string, string>;
+            slug?: string;
             sku?: string;
             thumbnail?: string | null;
         };
@@ -65,6 +70,11 @@ interface VendorReturnData {
         total: string | number;
         created_at: string;
     };
+    store?: {
+        id: number;
+        name: Record<string, string>;
+        slug: string;
+    };
     items: ReturnRequestItem[];
 }
 
@@ -85,6 +95,7 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
         returnNumber: string;
     } | null>(null);
     const [vendorNote, setVendorNote] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const { sortedItems, sortKey, sortDirection, handleSort, resetSort, setSortDirection } =
         useTableSort<VendorReturnData>(returns, {
@@ -108,6 +119,8 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
     ];
 
     const handleApprove = (id: number) => {
+        if (isSubmitting) return;
+        setIsSubmitting(true);
         router.patch(`/vendor/returns/${id}/approve`, {
             vendor_notes: vendorNote || 'Return request approved. Please ship to our store address.',
         }, {
@@ -115,6 +128,7 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
                 setActionModal(null);
                 setVendorNote('');
             },
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
@@ -123,6 +137,8 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
             alert('Please provide a reason for rejecting the return.');
             return;
         }
+        if (isSubmitting) return;
+        setIsSubmitting(true);
         router.patch(`/vendor/returns/${id}/reject`, {
             vendor_notes: vendorNote,
         }, {
@@ -130,6 +146,7 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
                 setActionModal(null);
                 setVendorNote('');
             },
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
@@ -140,6 +157,8 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
     };
 
     const handleComplete = (id: number) => {
+        if (isSubmitting) return;
+        setIsSubmitting(true);
         router.patch(`/vendor/returns/${id}/complete`, {
             vendor_notes: vendorNote || 'Return accepted. Refund issued to customer.',
         }, {
@@ -147,6 +166,7 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
                 setActionModal(null);
                 setVendorNote('');
             },
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
@@ -289,11 +309,37 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
                                     ) : (
                                         sortedItems.map((item) => (
                                             <tr key={item.id} className="hover:bg-muted/20 transition-colors">
-                                                <td className="py-3 px-4 font-mono font-bold text-foreground">
-                                                    {item.return_number}
+                                                <td
+                                                    className="py-3 px-4 font-mono font-bold text-foreground cursor-pointer hover:bg-primary/5 transition-colors group/cell"
+                                                    onClick={() => router.visit(`/vendor/returns/${item.return_number}`)}
+                                                >
+                                                    <Link
+                                                        href={`/vendor/returns/${item.return_number}`}
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        className="inline-flex items-center gap-1.5 text-primary hover:underline group"
+                                                        title="View Return Details & Actions"
+                                                    >
+                                                        <span>{item.return_number}</span>
+                                                        <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary transition-colors" />
+                                                    </Link>
                                                 </td>
-                                                <td className="py-3 px-4 font-mono text-muted-foreground">
-                                                    #{item.order?.order_number}
+                                                <td
+                                                    className="py-3 px-4 font-mono cursor-pointer hover:bg-primary/5 transition-colors group/cell"
+                                                    onClick={() => item.order?.order_number && router.visit(`/vendor/orders/${item.order.order_number}`)}
+                                                >
+                                                    {item.order?.order_number ? (
+                                                        <Link
+                                                            href={`/vendor/orders/${item.order.order_number}`}
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            className="text-primary hover:underline inline-flex items-center gap-1"
+                                                            title="View Order Details & Actions"
+                                                        >
+                                                            <span>#{item.order.order_number}</span>
+                                                            <ExternalLink className="size-3 text-muted-foreground" />
+                                                        </Link>
+                                                    ) : (
+                                                        '—'
+                                                    )}
                                                 </td>
                                                 <td className="py-3 px-4">
                                                     <div className="font-semibold text-foreground">{item.user?.name}</div>
@@ -301,11 +347,17 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
                                                 </td>
                                                 <td className="py-3 px-4">
                                                     <div className="max-w-xs space-y-0.5">
-                                                        {item.items.map((it) => (
-                                                            <div key={it.id} className="truncate text-foreground font-medium">
-                                                                {it.quantity}x {it.order_item?.product?.name ? resolveBilingual(it.order_item.product.name, 'Product') : 'Product'}
-                                                            </div>
-                                                        ))}
+                                                        {item.items.map((it) => {
+                                                            const pName = it.order_item?.product?.name ? resolveBilingual(it.order_item.product.name, 'Product') : 'Product';
+                                                            return (
+                                                                <div key={it.id} className="truncate text-foreground font-medium">
+                                                                    {it.quantity}x{' '}
+                                                                    <Link href={`/vendor/returns/${item.return_number}`} className="hover:text-primary hover:underline">
+                                                                        {pName}
+                                                                    </Link>
+                                                                </div>
+                                                            );
+                                                        })}
                                                         <div className="text-[10px] text-muted-foreground capitalize">
                                                             Reason: {item.reason.replace(/_/g, ' ')}
                                                         </div>
@@ -322,6 +374,11 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
                                                 </td>
                                                 <td className="py-3 px-4 text-end">
                                                     <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                                        <Button size="sm" variant="ghost" asChild className="h-7 w-7 p-0" title="Inspect return details">
+                                                            <Link href={`/vendor/returns/${item.return_number}`}>
+                                                                <Eye className="size-3.5 text-muted-foreground" />
+                                                            </Link>
+                                                        </Button>
                                                         {item.status === 'pending' && (
                                                             <>
                                                                 <Button
@@ -386,13 +443,22 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
                                 <div key={item.id} className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs space-y-4">
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border/60">
                                         <div className="flex items-center gap-2.5">
-                                            <span className="font-mono font-bold text-base text-foreground">
-                                                {item.return_number}
-                                            </span>
+                                            <Link
+                                                href={`/vendor/returns/${item.return_number}`}
+                                                className="font-mono font-bold text-base text-foreground hover:text-primary transition-colors inline-flex items-center gap-1.5 group"
+                                            >
+                                                <span>{item.return_number}</span>
+                                                <ExternalLink className="size-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
+                                            </Link>
                                             {getStatusBadge(item.status)}
-                                            <span className="text-xs text-muted-foreground">
-                                                Order #{item.order?.order_number}
-                                            </span>
+                                            {item.order?.order_number && (
+                                                <Link
+                                                    href={`/vendor/orders/${item.order.order_number}`}
+                                                    className="text-xs text-primary hover:underline font-mono"
+                                                >
+                                                    Order #{item.order.order_number}
+                                                </Link>
+                                            )}
                                         </div>
                                         <div className="text-xs font-bold text-emerald-600">
                                             Refund: ${Number(item.refund_amount).toFixed(2)}
@@ -410,6 +476,12 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
                                     </div>
 
                                     <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/50">
+                                        <Button size="sm" variant="outline" asChild className="h-7 text-xs gap-1">
+                                            <Link href={`/vendor/returns/${item.return_number}`}>
+                                                <Eye className="size-3" />
+                                                <span>Details</span>
+                                            </Link>
+                                        </Button>
                                         {item.status === 'pending' && (
                                             <>
                                                 <Button
@@ -501,6 +573,7 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
                             <Button
                                 variant="outline"
                                 size="sm"
+                                disabled={isSubmitting}
                                 onClick={() => {
                                     setActionModal(null);
                                     setVendorNote('');
@@ -513,30 +586,55 @@ export default function VendorReturnsIndex({ returns = [], store }: VendorReturn
                             {actionModal.type === 'approve' && (
                                 <Button
                                     size="sm"
+                                    disabled={isSubmitting}
                                     onClick={() => handleApprove(actionModal.returnId)}
-                                    className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                                    className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold disabled:opacity-60 gap-1.5"
                                 >
-                                    Confirm Approval
+                                    {isSubmitting ? (
+                                        <>
+                                            <Loader2 className="size-3.5 animate-spin" />
+                                            <span>Approving...</span>
+                                        </>
+                                    ) : (
+                                        <span>Confirm Approval</span>
+                                    )}
                                 </Button>
                             )}
 
                             {actionModal.type === 'reject' && (
                                 <Button
                                     size="sm"
+                                    variant="destructive"
+                                    disabled={isSubmitting}
                                     onClick={() => handleReject(actionModal.returnId)}
-                                    className="rounded-xl text-xs bg-destructive text-destructive-foreground hover:bg-destructive/90 font-semibold"
+                                    className="rounded-xl text-xs bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-60 shadow-xs gap-1.5"
                                 >
-                                    Confirm Rejection
+                                    {isSubmitting ? (
+                                        <>
+                                            <Loader2 className="size-3.5 animate-spin" />
+                                            <span>Rejecting...</span>
+                                        </>
+                                    ) : (
+                                        <span>Confirm Rejection</span>
+                                    )}
                                 </Button>
                             )}
 
                             {actionModal.type === 'complete' && (
                                 <Button
                                     size="sm"
+                                    disabled={isSubmitting}
                                     onClick={() => handleComplete(actionModal.returnId)}
-                                    className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                                    className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold disabled:opacity-60 gap-1.5"
                                 >
-                                    Confirm & Process Refund
+                                    {isSubmitting ? (
+                                        <>
+                                            <Loader2 className="size-3.5 animate-spin" />
+                                            <span>Processing...</span>
+                                        </>
+                                    ) : (
+                                        <span>Confirm & Process Refund</span>
+                                    )}
                                 </Button>
                             )}
                         </div>

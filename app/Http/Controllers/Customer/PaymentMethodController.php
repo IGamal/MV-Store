@@ -23,6 +23,7 @@ class PaymentMethodController extends Controller
 
         return Inertia::render('customer/payment-methods/index', [
             'paymentMethods' => $paymentMethods,
+            'walletBalance' => (float) ($request->user()->wallet_balance ?? 0),
         ]);
     }
 

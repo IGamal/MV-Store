@@ -38,9 +38,37 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'flash' => [
+                'status' => fn () => $request->session()->get('status'),
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+                'toast' => fn () => $request->session()->get('toast') ?: (
+                    $request->session()->get('error')
+                        ? ['type' => 'error', 'message' => $request->session()->get('error')]
+                        : ($request->session()->get('status') || $request->session()->get('success')
+                            ? ['type' => 'success', 'message' => $request->session()->get('status') ?: $request->session()->get('success')]
+                            : null)
+                ),
+            ],
             'auth' => [
                 'user' => $request->user(),
             ],
+            'notifications' => fn () => $request->user() ? [
+                'unreadCount' => $request->user()->unreadNotifications()->count(),
+                'list' => $request->user()->notifications()
+                    ->latest()
+                    ->take(15)
+                    ->get()
+                    ->map(fn ($n) => [
+                        'id' => $n->id,
+                        'type' => $n->data['type'] ?? 'general',
+                        'title' => $n->data['title'] ?? 'Notification',
+                        'message' => $n->data['message'] ?? '',
+                        'url' => $n->data['url'] ?? '#',
+                        'read' => ! is_null($n->read_at),
+                        'created_at' => $n->created_at->diffForHumans(),
+                    ]),
+            ] : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'pendingReviewsCount' => $request->user()?->isAdmin() ? \App\Models\Review::where('is_approved', false)->count() : 0,
             'wishlistProductIds' => $request->user()

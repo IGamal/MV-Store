@@ -38,9 +38,10 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
     const [modalOpen, setModalOpen] = useState(false);
 
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<VendorItem>(vendors, {
-        defaultKey: 'name',
-        defaultDirection: 'asc',
+        defaultKey: 'created_at',
+        defaultDirection: 'desc',
         selectors: {
+            created_at: (v) => (v.created_at ? new Date(v.created_at).getTime() : v.id),
             'store.name': (v) => (v.store ? resolveBilingual(v.store.name) : ''),
             'store.balance': (v) => (v.store ? Number(v.store.balance) : 0),
             'store.status': (v) => v.store?.status ?? '',

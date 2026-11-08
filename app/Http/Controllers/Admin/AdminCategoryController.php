@@ -16,7 +16,6 @@ class AdminCategoryController extends Controller
     {
         $categories = Category::with('parent:id,name')
             ->withCount('products')
-            ->orderBy('order')
             ->latest()
             ->get();
 
@@ -26,6 +25,25 @@ class AdminCategoryController extends Controller
         return Inertia::render('admin/categories/index', [
             'categories' => $categories,
             'parentCategories' => $parentCategories,
+        ]);
+    }
+
+    public function show(Category $category): Response
+    {
+        $category->load('parent:id,name');
+
+        $products = $category->products()
+            ->with([
+                'store:id,name,slug,logo',
+                'brand:id,name',
+            ])
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        return Inertia::render('admin/categories/show', [
+            'category' => $category,
+            'products' => $products,
         ]);
     }
 

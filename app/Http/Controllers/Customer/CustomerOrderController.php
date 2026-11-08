@@ -27,6 +27,7 @@ class CustomerOrderController extends Controller
             ->paginate(10)
             ->through(function (Order $order) {
                 $order->is_eligible_for_return = $order->isEligibleForReturn();
+                $order->has_return_request = $order->hasReturnRequest();
                 $order->return_days_remaining = $order->returnDaysRemaining();
                 $order->delivery_date_formatted = $order->delivery_date?->toISOString();
                 return $order;
@@ -57,6 +58,7 @@ class CustomerOrderController extends Controller
             ->firstOrFail();
 
         $order->is_eligible_for_return = $order->isEligibleForReturn();
+        $order->has_return_request = $order->hasReturnRequest();
         $order->return_days_remaining = $order->returnDaysRemaining();
         $order->delivery_date_formatted = $order->delivery_date?->toISOString();
 

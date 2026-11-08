@@ -8,6 +8,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+    ProductVariantsManager,
+    type ProductVariantsState,
+    type GalleryImageItem,
+} from '@/components/product-variants-manager';
+import {
     Dialog,
     DialogContent,
     DialogDescription,
@@ -15,7 +20,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Package, ExternalLink, Clock } from 'lucide-react';
+import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Package, ExternalLink, Clock, Store, Palette, HardDrive, Ruler, Image as ImageIcon } from 'lucide-react';
 
 interface ProductItem {
     id: number;
@@ -29,27 +34,46 @@ interface ProductItem {
     stock_quantity: number;
     status: 'draft' | 'published' | 'declined' | 'active';
     created_at?: string;
+    store_id?: number;
+    store?: { id: number; name: { en: string; ar: string }; slug: string };
     category_id: number;
     brand_id?: number | null;
     category?: { id: number; name: { en: string; ar: string } };
     brand?: { id: number; name: { en: string; ar: string } };
+    images?: Array<{ id: number; image_path: string; variant_color?: string | null; is_primary: boolean; order?: number }>;
+    variants?: {
+        colors?: Array<{ name: { en: string; ar: string }; value: string; hex?: string; image?: string }>;
+        sizes?: Array<{ name: { en: string; ar: string }; value: string; price_diff?: number }>;
+        configurations?: Array<{ name: { en: string; ar: string }; value: string; price_diff?: number }>;
+    } | null;
 }
 
 interface VendorProductsProps {
     products: ProductItem[];
     categories: Array<{ id: number; name: { en: string; ar: string } }>;
     brands: Array<{ id: number; name: { en: string; ar: string } }>;
-    store: { id: number; name: { en: string; ar: string } };
+    stores?: Array<{ id: number; name: { en: string; ar: string }; slug: string; status: string; products_count?: number }>;
+    store?: { id: number; name: { en: string; ar: string }; slug?: string };
+    selectedStoreId?: number | null;
 }
 
-export default function VendorProducts({ products = [], categories = [], brands = [], store }: VendorProductsProps) {
+export default function VendorProducts({
+    products = [],
+    categories = [],
+    brands = [],
+    stores = [],
+    store,
+    selectedStoreId = null,
+}: VendorProductsProps) {
     const { t, resolveBilingual } = useLocale();
     const [modalOpen, setModalOpen] = useState(false);
     const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
 
+    const availableStores = stores && stores.length > 0 ? stores : (store ? [store] : []);
+
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<ProductItem>(products, {
         defaultKey: 'created_at',
-        defaultDirection: 'asc',
+        defaultDirection: 'desc',
         selectors: {
             created_at: (p) => (p.created_at ? new Date(p.created_at).getTime() : p.id),
             price: (p) => Number(p.price),
@@ -59,6 +83,7 @@ export default function VendorProducts({ products = [], categories = [], brands 
     });
 
     const form = useForm({
+        store_id: selectedStoreId ? String(selectedStoreId) : (availableStores.length > 0 ? String(availableStores[0].id) : ''),
         name_en: '',
         name_ar: '',
         description_en: '',
@@ -72,12 +97,19 @@ export default function VendorProducts({ products = [], categories = [], brands 
         compare_at_price: '',
         stock_quantity: 10,
         status: 'draft',
+        gallery_images: [] as GalleryImageItem[],
+        variants: {
+            colors: [],
+            sizes: [],
+            configurations: [],
+        } as ProductVariantsState,
     });
 
     const openCreate = () => {
         setEditingProduct(null);
-        form.reset();
+        form.clearErrors();
         form.setData({
+            store_id: selectedStoreId ? String(selectedStoreId) : (availableStores.length > 0 ? String(availableStores[0].id) : ''),
             name_en: '',
             name_ar: '',
             description_en: '',
@@ -91,13 +123,49 @@ export default function VendorProducts({ products = [], categories = [], brands 
             compare_at_price: '',
             stock_quantity: 10,
             status: 'draft',
+            gallery_images: [],
+            variants: {
+                colors: [],
+                sizes: [],
+                configurations: [],
+            },
         });
         setModalOpen(true);
     };
 
     const openEdit = (product: ProductItem) => {
         setEditingProduct(product);
+        const rawImages: GalleryImageItem[] = (product.images || []).map((img) => ({
+            id: img.id,
+            image_path: img.image_path,
+            variant_color: img.variant_color || '',
+            is_primary: !!img.is_primary,
+        }));
+
+        const rawColors = (product.variants?.colors || []).map((c) => ({
+            name_en: c.name?.en || c.value,
+            name_ar: c.name?.ar || c.name?.en || c.value,
+            value: c.value,
+            hex: c.hex || '#111827',
+            image: c.image || '',
+        }));
+
+        const rawSizes = (product.variants?.sizes || []).map((s) => ({
+            name_en: s.name?.en || s.value,
+            name_ar: s.name?.ar || s.name?.en || s.value,
+            value: s.value,
+            price_diff: s.price_diff ?? 0,
+        }));
+
+        const rawConfigs = (product.variants?.configurations || []).map((cfg) => ({
+            name_en: cfg.name?.en || cfg.value,
+            name_ar: cfg.name?.ar || cfg.name?.en || cfg.value,
+            value: cfg.value,
+            price_diff: cfg.price_diff ?? 0,
+        }));
+
         form.setData({
+            store_id: product.store_id ? String(product.store_id) : (product.store?.id ? String(product.store.id) : (availableStores[0] ? String(availableStores[0].id) : '')),
             name_en: product.name?.en || '',
             name_ar: product.name?.ar || '',
             description_en: product.description?.en || '',
@@ -111,6 +179,12 @@ export default function VendorProducts({ products = [], categories = [], brands 
             compare_at_price: product.compare_at_price ? String(product.compare_at_price) : '',
             stock_quantity: product.stock_quantity,
             status: product.status,
+            gallery_images: rawImages,
+            variants: {
+                colors: rawColors,
+                sizes: rawSizes,
+                configurations: rawConfigs,
+            },
         });
         setModalOpen(true);
     };
@@ -154,15 +228,65 @@ export default function VendorProducts({ products = [], categories = [], brands 
                             <span>{t('panel.products')}</span>
                         </h1>
                         <p className="text-sm text-muted-foreground mt-0.5">
-                            Create, update, and manage products for {resolveBilingual(store?.name, 'your store')}.
+                            Create, update, and manage products across your storefronts. Assign products to any of your stores.
                         </p>
                     </div>
 
-                    <Button onClick={openCreate} className="gap-1.5 font-semibold shadow-xs">
-                        <Plus className="size-4" />
-                        <span>{t('action.add_product')}</span>
-                    </Button>
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <Button variant="outline" size="sm" asChild className="h-9 gap-1.5 font-semibold">
+                            <Link href="/vendor/stores">
+                                <Store className="size-4" />
+                                <span>{t('panel.my_stores', 'My Stores')}</span>
+                            </Link>
+                        </Button>
+
+                        <Button onClick={openCreate} className="h-9 gap-1.5 font-semibold shadow-xs">
+                            <Plus className="size-4" />
+                            <span>{t('action.add_product')}</span>
+                        </Button>
+                    </div>
                 </div>
+
+                {/* Multi-Storefront Filter Pills */}
+                {availableStores.length > 1 && (
+                    <div className="flex items-center gap-2 flex-wrap bg-card border border-border/70 p-3 rounded-2xl shadow-xs">
+                        <span className="text-xs font-semibold text-muted-foreground px-2">
+                            Filter by Storefront:
+                        </span>
+                        <Button
+                            size="sm"
+                            variant={!selectedStoreId ? 'default' : 'outline'}
+                            asChild
+                            className="h-8 text-xs rounded-xl"
+                        >
+                            <Link href="/vendor/products">
+                                <span>All Stores</span>
+                                <span className="ms-1.5 text-[10px] opacity-80">({products.length})</span>
+                            </Link>
+                        </Button>
+                        {availableStores.map((s) => {
+                            const isSelected = selectedStoreId === s.id;
+                            const title = resolveBilingual(s.name);
+                            return (
+                                <Button
+                                    key={s.id}
+                                    size="sm"
+                                    variant={isSelected ? 'default' : 'outline'}
+                                    asChild
+                                    className="h-8 text-xs rounded-xl gap-1.5"
+                                >
+                                    <Link href={`/vendor/products?store_id=${s.id}`}>
+                                        <Store className="size-3" />
+                                        <span>{title}</span>
+                                        {s.products_count !== undefined && (
+                                            <span className="ms-1 text-[10px] opacity-80">({s.products_count})</span>
+                                        )}
+                                    </Link>
+                                </Button>
+                            );
+                        })}
+                    </div>
+                )}
 
                 {/* Table */}
                 <div className="rounded-2xl border border-border/70 bg-card overflow-hidden shadow-xs">
@@ -186,6 +310,7 @@ export default function VendorProducts({ products = [], categories = [], brands 
                                     >
                                         {t('field.title_ar')}
                                     </SortableHeader>
+                                    <th className="py-3.5 px-4 text-start font-semibold text-muted-foreground uppercase tracking-wider">Storefront</th>
                                     <SortableHeader
                                         sortKey="category.name"
                                         currentKey={sortKey}
@@ -232,30 +357,84 @@ export default function VendorProducts({ products = [], categories = [], brands 
                             <tbody className="divide-y divide-border/60">
                                 {sortedItems.length === 0 ? (
                                     <tr>
-                                        <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                                        <td colSpan={9} className="py-8 text-center text-muted-foreground">
                                             No products in your store yet. Click Add Product to create your first item!
                                         </td>
                                     </tr>
                                 ) : (
-                                    sortedItems.map((p) => (
+                                    sortedItems.map((p) => {
+                                        const thumb = p.images?.find((img) => img.is_primary)?.image_path || p.images?.[0]?.image_path;
+                                        return (
                                         <tr key={p.id} className="hover:bg-muted/30 transition-colors">
                                             <td className="py-3.5 px-4 font-semibold text-foreground">
-                                                <div>
-                                                    <Link
-                                                        href={`/products/${p.slug}`}
-                                                        className="inline-flex items-center gap-1.5 hover:text-primary transition-colors group"
-                                                        title="View product storefront"
-                                                    >
-                                                        <span>{p.name?.en}</span>
-                                                        <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
-                                                    </Link>
-                                                </div>
-                                                <div className="text-[10px] text-muted-foreground font-normal">
-                                                    SKU: {p.sku}
+                                                <div className="flex items-center gap-3">
+                                                    {thumb ? (
+                                                        <img
+                                                            src={thumb}
+                                                            alt={p.name?.en}
+                                                            className="size-10 rounded-xl object-cover border border-border/60 shrink-0 shadow-xs"
+                                                            onError={(e) => {
+                                                                (e.target as HTMLImageElement).style.display = 'none';
+                                                            }}
+                                                        />
+                                                    ) : (
+                                                        <div className="size-10 rounded-xl bg-muted/60 border border-border/60 flex items-center justify-center shrink-0 text-muted-foreground/50">
+                                                            <Package className="size-5" />
+                                                        </div>
+                                                    )}
+                                                    <div className="min-w-0">
+                                                        <Link
+                                                            href={`/products/${p.slug}`}
+                                                            className="inline-flex items-center gap-1.5 hover:text-primary transition-colors group truncate max-w-xs"
+                                                            title="View product storefront"
+                                                        >
+                                                            <span className="truncate">{p.name?.en}</span>
+                                                            <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                                                        </Link>
+                                                        <div className="text-[10px] text-muted-foreground font-normal">
+                                                            SKU: {p.sku}
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                                                            {p.variants?.colors && p.variants.colors.length > 0 && (
+                                                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                                                                    {p.variants.colors.length} colors
+                                                                </span>
+                                                            )}
+                                                            {p.variants?.configurations && p.variants.configurations.length > 0 && (
+                                                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                                                                    {p.variants.configurations.length} specs
+                                                                </span>
+                                                            )}
+                                                            {p.variants?.sizes && p.variants.sizes.length > 0 && (
+                                                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                                                    {p.variants.sizes.length} sizes
+                                                                </span>
+                                                            )}
+                                                            {p.images && p.images.length > 1 && (
+                                                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
+                                                                    {p.images.length} photos
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </td>
                                             <td className="py-3.5 px-4 font-arabic font-medium">
                                                 {p.name?.ar}
+                                            </td>
+                                            <td className="py-3.5 px-4 font-medium text-foreground">
+                                                {p.store ? (
+                                                    <Link
+                                                        href={`/stores/${p.store.slug}`}
+                                                        className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline font-semibold"
+                                                        title="View storefront"
+                                                    >
+                                                        <Store className="size-3 text-muted-foreground" />
+                                                        <span>{resolveBilingual(p.store.name)}</span>
+                                                    </Link>
+                                                ) : (
+                                                    <span className="text-muted-foreground">—</span>
+                                                )}
                                             </td>
                                             <td className="py-3.5 px-4 text-muted-foreground font-medium">
                                                 {p.category ? resolveBilingual(p.category.name) : '—'}
@@ -318,7 +497,7 @@ export default function VendorProducts({ products = [], categories = [], brands 
                                                 </div>
                                             </td>
                                         </tr>
-                                    ))
+                                    ); })
                                 )}
                             </tbody>
                         </table>
@@ -328,17 +507,64 @@ export default function VendorProducts({ products = [], categories = [], brands 
 
             {/* Bilingual Product Dialog */}
             <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>
                             {editingProduct ? t('action.edit') : t('action.add_product')}
                         </DialogTitle>
                         <DialogDescription>
-                            Provide both English and Arabic titles and descriptions for full marketplace bilingual coverage.
+                            Provide both English and Arabic titles, specifications, multiple gallery photos, and interactive variant options.
                         </DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+                        {/* Storefront Selector & Multi-Store Assignment */}
+                        {availableStores.length > 0 && (
+                            <div className="space-y-2 p-3.5 rounded-xl border border-primary/20 bg-primary/5">
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="p_store" className="font-bold flex items-center gap-1.5 text-foreground text-xs">
+                                        <Store className="size-3.5 text-primary" />
+                                        <span>Target Storefront / المتجر المنشور فيه *</span>
+                                    </Label>
+                                    <Link
+                                        href="/vendor/stores?action=create"
+                                        className="text-[11px] text-primary hover:underline font-semibold flex items-center gap-1"
+                                        target="_blank"
+                                    >
+                                        <Plus className="size-3" />
+                                        <span>Create New Storefront</span>
+                                    </Link>
+                                </div>
+                                <select
+                                    id="p_store"
+                                    className="w-full rounded-md border border-input bg-background p-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring font-medium"
+                                    value={form.data.store_id}
+                                    onChange={(e) => form.setData('store_id', e.target.value)}
+                                    required
+                                >
+                                    {availableStores.map((s) => (
+                                        <option key={s.id} value={s.id}>
+                                            {resolveBilingual(s.name)} ({s.slug})
+                                        </option>
+                                    ))}
+                                </select>
+                                <p className="text-[10px] text-muted-foreground">
+                                    Select which storefront catalog will display and sell this product.
+                                </p>
+                                {form.errors.store_id && (
+                                    <p className="text-[11px] text-destructive">{form.errors.store_id}</p>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Multiple Photos Gallery & Variant Options Manager */}
+                        <ProductVariantsManager
+                            variants={form.data.variants}
+                            galleryImages={form.data.gallery_images}
+                            onChangeVariants={(v) => form.setData('variants', v)}
+                            onChangeGalleryImages={(imgs) => form.setData('gallery_images', imgs)}
+                        />
+
                         {/* 2 Title Fields: English & Arabic */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="space-y-1.5">

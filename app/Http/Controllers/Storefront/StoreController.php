@@ -61,14 +61,16 @@ class StoreController extends Controller
      */
     public function show(Request $request, string $slug): Response
     {
-        $storeQuery = Store::with(['user:id,name,email,created_at'])->where('slug', $slug);
+        $store = Store::with(['user:id,name,email,created_at'])
+            ->where('slug', $slug)
+            ->firstOrFail();
 
         $user = $request->user();
-        if (! $user || (! $user->isAdmin() && $user->id !== $storeQuery->first()?->user_id)) {
-            $storeQuery->where('status', 'approved');
-        }
+        $isOwnerOrAdmin = $user && ($user->isAdmin() || $user->id === $store->user_id);
 
-        $store = $storeQuery->firstOrFail();
+        if (! $isOwnerOrAdmin && $store->status !== 'approved') {
+            abort(404, 'Store is not active or awaiting administrator approval.');
+        }
 
         // 1. Categories for products in this store
         $storeCategories = Category::whereHas('products', function ($q) use ($store) {

@@ -72,7 +72,7 @@ class VendorOrderCreatedNotification extends Notification implements ShouldQueue
         $mail->line('---')
             ->line("**Total Earnings for this Order:** $" . number_format($totalEarnings, 2))
             ->line("Please prepare and dispatch the shipment to maintain high store ratings.")
-            ->action('View Order in Vendor Portal', url('/vendor/orders'))
+            ->action('View Order in Vendor Portal', url('/vendor/orders/' . $this->order->order_number))
             ->line('Thank you for selling with MV-Store!');
 
         return $mail;
@@ -103,7 +103,7 @@ class VendorOrderCreatedNotification extends Notification implements ShouldQueue
             'customer_name' => $this->order->user->name ?? 'Customer',
             'title' => "New Order #{$this->order->order_number}",
             'message' => "New order received with {$itemsCount} item(s). Your earnings: $" . number_format($totalEarnings, 2) . '.',
-            'url' => '/vendor/orders',
+            'url' => "/vendor/orders/{$this->order->order_number}",
         ];
     }
 }

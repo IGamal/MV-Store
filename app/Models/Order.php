@@ -21,6 +21,7 @@ class Order extends Model
         'tax',
         'shipping_fee',
         'discount',
+        'wallet_balance_applied',
         'total',
         'payment_method',
         'payment_status',
@@ -37,6 +38,7 @@ class Order extends Model
             'tax' => 'decimal:2',
             'shipping_fee' => 'decimal:2',
             'discount' => 'decimal:2',
+            'wallet_balance_applied' => 'decimal:2',
             'total' => 'decimal:2',
         ];
     }
@@ -83,6 +85,14 @@ class Order extends Model
     public function isDelivered(): bool
     {
         return $this->status === 'delivered';
+    }
+
+    /**
+     * Check if this order already has any active or past return request.
+     */
+    public function hasReturnRequest(): bool
+    {
+        return $this->returnRequests()->whereNotIn('status', ['cancelled'])->exists();
     }
 
     /**

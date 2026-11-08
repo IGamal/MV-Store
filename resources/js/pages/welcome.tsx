@@ -267,6 +267,13 @@ export default function Welcome({
                             <Link href="/" className="transition-opacity hover:opacity-90 shrink-0">
                                 <StoreLogo />
                             </Link>
+                            <Link
+                                href="/stores"
+                                className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
+                            >
+                                <StoreIcon className="size-3.5 text-primary" />
+                                <span>{t('nav.stores', 'Stores')}</span>
+                            </Link>
                         </div>
 
                         {/* Search Bar with live search */}
@@ -746,12 +753,20 @@ export default function Welcome({
                                         </p>
                                     </div>
 
-                                    <Button variant="outline" size="sm" asChild className="text-xs font-semibold">
-                                        <Link href="/register">
-                                            <span>{t('nav.become_vendor')}</span>
-                                            <ArrowIcon className="size-3.5 ms-1" />
-                                        </Link>
-                                    </Button>
+                                    <div className="flex items-center gap-2">
+                                        <Button variant="outline" size="sm" asChild className="text-xs font-semibold">
+                                            <Link href="/stores">
+                                                <span>{t('store.view_all_stores', 'Browse All Stores')}</span>
+                                                <ArrowIcon className="size-3.5 ms-1" />
+                                            </Link>
+                                        </Button>
+                                        <Button size="sm" asChild className="text-xs font-semibold">
+                                            <Link href="/register">
+                                                <span>{t('nav.become_vendor')}</span>
+                                                <ArrowIcon className="size-3.5 ms-1" />
+                                            </Link>
+                                        </Button>
+                                    </div>
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">

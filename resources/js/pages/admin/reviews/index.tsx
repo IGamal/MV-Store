@@ -1,26 +1,15 @@
 import { useState } from 'react';
-import { Head, router, useForm, Link } from '@inertiajs/react';
+import { Head, router, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { SortableHeader } from '@/components/ui/sortable-header';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import {
     Star,
     CheckCircle2,
     Clock,
     Trash2,
-    Edit2,
     ExternalLink,
     Filter,
 } from 'lucide-react';
@@ -55,7 +44,6 @@ interface AdminReviewsProps {
 export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminReviewsProps) {
     const { t, resolveBilingual } = useLocale();
     const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'approved'>('all');
-    const [editingReview, setEditingReview] = useState<ReviewItem | null>(null);
 
     // Filter reviews first
     const filteredReviews = reviews.filter((r) => {
@@ -76,30 +64,6 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
             },
         }
     );
-
-    const editForm = useForm({
-        rating: 5,
-        comment: '',
-        is_approved: true,
-    });
-
-    const openEdit = (review: ReviewItem) => {
-        setEditingReview(review);
-        editForm.setData({
-            rating: review.rating,
-            comment: review.comment,
-            is_approved: review.is_approved,
-        });
-    };
-
-    const handleUpdate = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!editingReview) return;
-
-        editForm.put(`/admin/reviews/${editingReview.id}`, {
-            onSuccess: () => setEditingReview(null),
-        });
-    };
 
     const toggleApproval = (id: number) => {
         router.patch(`/admin/reviews/${id}/toggle-approval`);
@@ -237,7 +201,7 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                             <td className="py-3 px-4 font-semibold text-foreground">
                                                 {r.product ? (
                                                     <Link
-                                                        href={`/products/${r.product.slug}`}
+                                                        href={`/admin/products/${r.product.id}`}
                                                         className="hover:underline text-primary inline-flex items-center gap-1.5"
                                                     >
                                                         <span>{resolveBilingual(r.product.name, 'Product')}</span>
@@ -279,11 +243,9 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                                 </div>
                                             </td>
 
-                                            {/* Comment */}
-                                            <td className="py-3 px-4 text-muted-foreground max-w-xs sm:max-w-md">
-                                                <p className="line-clamp-2 text-foreground font-normal">
-                                                    "{r.comment}"
-                                                </p>
+                                            {/* Comment (Full Comment displayed without truncation) */}
+                                            <td className="py-3 px-4 text-foreground text-xs whitespace-pre-wrap leading-relaxed max-w-xl">
+                                                "{r.comment}"
                                             </td>
 
                                             {/* Status Badge */}
@@ -321,23 +283,13 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                                         size="sm"
                                                         variant="outline"
                                                         onClick={() => toggleApproval(r.id)}
-                                                        className={`h-7 text-xs ${
+                                                        className={`h-7 text-xs font-semibold ${
                                                             r.is_approved
                                                                 ? 'border-amber-500/40 text-amber-600 hover:bg-amber-500/10'
                                                                 : 'border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10'
                                                         }`}
                                                     >
                                                         {r.is_approved ? t('review.unapprove') : t('review.approve')}
-                                                    </Button>
-
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        onClick={() => openEdit(r)}
-                                                        className="h-7 w-7 p-0"
-                                                        title="Edit Review"
-                                                    >
-                                                        <Edit2 className="size-3.5 text-muted-foreground" />
                                                     </Button>
 
                                                     <Button
@@ -359,71 +311,6 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                     </div>
                 </div>
             </div>
-
-            {/* Edit Review Dialog */}
-            <Dialog open={!!editingReview} onOpenChange={(open) => !open && setEditingReview(null)}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Edit Review Moderation</DialogTitle>
-                        <DialogDescription>
-                            Edit customer feedback content or update approval status.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <form onSubmit={handleUpdate} className="space-y-4 py-2">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="edit-rating">Star Rating (1 - 5)</Label>
-                            <Input
-                                id="edit-rating"
-                                type="number"
-                                min={1}
-                                max={5}
-                                value={editForm.data.rating}
-                                onChange={(e) => editForm.setData('rating', Number(e.target.value))}
-                                required
-                            />
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="edit-comment">Comment</Label>
-                            <textarea
-                                id="edit-comment"
-                                rows={4}
-                                value={editForm.data.comment}
-                                onChange={(e) => editForm.setData('comment', e.target.value)}
-                                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                required
-                            />
-                        </div>
-
-                        <div className="flex items-center gap-2 pt-2">
-                            <input
-                                id="edit-approved"
-                                type="checkbox"
-                                checked={editForm.data.is_approved}
-                                onChange={(e) => editForm.setData('is_approved', e.target.checked)}
-                                className="rounded border-input text-primary focus:ring-primary"
-                            />
-                            <Label htmlFor="edit-approved" className="cursor-pointer">
-                                Mark as Approved (Visible to the public)
-                            </Label>
-                        </div>
-
-                        <DialogFooter className="pt-4">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setEditingReview(null)}
-                            >
-                                {t('action.cancel')}
-                            </Button>
-                            <Button type="submit" disabled={editForm.processing}>
-                                {t('action.save')}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
         </PanelLayout>
     );
 }

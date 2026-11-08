@@ -26,6 +26,7 @@ import {
     ChevronRight,
     ChevronLeft,
     Sparkles,
+    Wallet,
 } from 'lucide-react';
 
 interface PaymentMethodData {
@@ -44,9 +45,10 @@ interface PaymentMethodData {
 
 interface PaymentMethodsProps {
     paymentMethods: PaymentMethodData[];
+    walletBalance?: number;
 }
 
-export default function PaymentMethodsIndex({ paymentMethods = [] }: PaymentMethodsProps) {
+export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance = 0 }: PaymentMethodsProps) {
     const { t, isRtl } = useLocale();
     const ArrowIcon = isRtl ? ChevronLeft : ChevronRight;
 
@@ -173,6 +175,34 @@ export default function PaymentMethodsIndex({ paymentMethods = [] }: PaymentMeth
                         <Plus className="size-4" />
                         <span>{t('payment.add_new')}</span>
                     </Button>
+                </div>
+
+                {/* Account Wallet / Refund Balance Card */}
+                <div className="mt-6 rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent p-6 shadow-xs relative overflow-hidden">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-4">
+                            <div className="size-14 rounded-2xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-inner">
+                                <Wallet className="size-7" />
+                            </div>
+                            <div>
+                                <span className="text-xs uppercase tracking-wider font-bold text-muted-foreground">Store Wallet & Refund Credit</span>
+                                <div className="text-3xl font-extrabold text-foreground font-mono mt-0.5">
+                                    ${Number(walletBalance).toFixed(2)}
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1 max-w-lg">
+                                    Refunds from approved returns and store credits are deposited here. You can use this balance seamlessly at checkout to pay for new purchases.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="shrink-0 flex items-center gap-2">
+                            <Button variant="outline" size="sm" asChild className="rounded-full text-xs font-semibold gap-1.5">
+                                <Link href="/#all-products-section">
+                                    <Sparkles className="size-3.5 text-emerald-500" />
+                                    <span>Shop with Balance</span>
+                                </Link>
+                            </Button>
+                        </div>
+                    </div>
                 </div>
 
                 {/* Security Note Banner */}

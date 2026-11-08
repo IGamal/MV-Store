@@ -204,6 +204,14 @@ export default function OrderShow({ order }: OrderDetailsProps) {
                                 {order.order_number}
                             </h1>
                             {statusBadge(order.status)}
+                            {order.return_requests && order.return_requests.length > 0 && (
+                                <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 gap-1.5 px-3 py-1 text-xs font-bold">
+                                    <RotateCcw className="size-3.5" />
+                                    <span>
+                                        {order.return_requests.some(r => r.status === 'completed') ? 'Returned' : 'Return Requested'}
+                                    </span>
+                                </Badge>
+                            )}
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">
                             {t('orders.date')}: {createdDate}
@@ -253,8 +261,8 @@ export default function OrderShow({ order }: OrderDetailsProps) {
                     </div>
                 )}
 
-                {/* 30-Day Return Eligibility Banner */}
-                {order.status === 'delivered' && order.is_eligible_for_return && (
+                {/* 30-Day Return Eligibility Banner (Hidden if return already requested) */}
+                {order.status === 'delivered' && order.is_eligible_for_return && (!order.return_requests || order.return_requests.length === 0) && (
                     <div className="my-6 rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-start gap-3.5">
                             <div className="size-10 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">

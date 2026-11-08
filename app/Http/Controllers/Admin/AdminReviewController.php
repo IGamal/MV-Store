@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\CustomerReviewStatusMail;
 use App\Models\Product;
 use App\Models\Review;
+use App\Notifications\VendorAlertNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,11 +41,39 @@ class AdminReviewController extends Controller
      */
     public function toggleApproval(Review $review): RedirectResponse
     {
+        $review->loadMissing(['user', 'product.store.user']);
+
         $review->update([
             'is_approved' => ! $review->is_approved,
         ]);
 
         $this->updateProductRatingCache($review->product);
+
+        // Notify customer when their review is approved
+        if ($review->is_approved && $review->user && ! empty($review->user->email)) {
+            try {
+                Mail::to($review->user->email)->send(new CustomerReviewStatusMail($review, 'approved'));
+            } catch (\Throwable $e) {
+                Log::error("Failed to send review approval email: " . $e->getMessage());
+            }
+        }
+
+        // Notify vendor when a review on their product is approved
+        if ($review->is_approved && $review->product) {
+            $vendor = $review->product->store?->user;
+            if ($vendor) {
+                $prodName = is_array($review->product->name)
+                    ? ($review->product->name['en'] ?? reset($review->product->name))
+                    : (string) $review->product->name;
+                $vendor->notify(new VendorAlertNotification(
+                    type: 'review_approved',
+                    title: "New Review on {$prodName}",
+                    message: "Customer " . ($review->user->name ?? 'Verified Buyer') . " left a {$review->rating}-star review on '{$prodName}'.",
+                    url: '/vendor/products',
+                    meta: ['review_id' => $review->id, 'product_id' => $review->product_id, 'rating' => $review->rating]
+                ));
+            }
+        }
 
         return back()->with('success', $review->is_approved ? 'Review approved and published.' : 'Review marked as pending moderation.');
     }
@@ -68,7 +100,19 @@ class AdminReviewController extends Controller
      */
     public function destroy(Review $review): RedirectResponse
     {
+        $review->loadMissing(['user', 'product']);
         $product = $review->product;
+        $user = $review->user;
+
+        // Notify customer when their review is deleted
+        if ($user && ! empty($user->email)) {
+            try {
+                Mail::to($user->email)->send(new CustomerReviewStatusMail($review, 'deleted'));
+            } catch (\Throwable $e) {
+                Log::error("Failed to send review deletion email: " . $e->getMessage());
+            }
+        }
+
         $review->delete();
 
         $this->updateProductRatingCache($product);

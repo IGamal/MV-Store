@@ -277,6 +277,14 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
                                                 {order.order_number}
                                             </span>
                                             {statusBadge(order.status)}
+                                            {order.return_requests && order.return_requests.length > 0 && (
+                                                <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 gap-1 px-2.5 py-0.5 text-xs font-semibold">
+                                                    <RotateCcw className="size-3" />
+                                                    <span>
+                                                        {order.return_requests.some(r => r.status === 'completed') ? 'Returned' : 'Return Requested'}
+                                                    </span>
+                                                </Badge>
+                                            )}
                                             {paymentBadge(order.payment_status)}
                                         </div>
 
@@ -334,8 +342,8 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
 
                                         {/* Actions */}
                                         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                                            {/* Return Action if Delivered & Eligible */}
-                                            {order.status === 'delivered' && order.is_eligible_for_return && (
+                                            {/* Return Action if Delivered & Eligible (Hidden if return already requested) */}
+                                            {order.status === 'delivered' && order.is_eligible_for_return && (!order.return_requests || order.return_requests.length === 0) && (
                                                 <Button
                                                     variant="secondary"
                                                     size="sm"

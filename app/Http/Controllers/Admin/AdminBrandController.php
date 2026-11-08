@@ -23,6 +23,23 @@ class AdminBrandController extends Controller
         ]);
     }
 
+    public function show(Brand $brand): Response
+    {
+        $products = $brand->products()
+            ->with([
+                'store:id,name,slug,logo',
+                'category:id,name',
+            ])
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        return Inertia::render('admin/brands/show', [
+            'brand' => $brand,
+            'products' => $products,
+        ]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([

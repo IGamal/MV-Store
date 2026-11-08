@@ -1,20 +1,23 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { SortableHeader } from '@/components/ui/sortable-header';
 import { Button } from '@/components/ui/button';
-import { Store as StoreIcon, CheckCircle2, Ban, ShieldCheck, Mail, Phone } from 'lucide-react';
+import { Store as StoreIcon, CheckCircle2, Ban, ShieldCheck, Mail, Phone, RotateCcw, Eye } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface StoreItem {
     id: number;
     name: { en: string; ar: string };
     slug: string;
     description?: { en: string; ar: string };
-    status: 'pending' | 'approved' | 'suspended' | 'rejected';
+    status: 'pending' | 'approved' | 'suspended' | 'rejected' | 'deleted';
     balance: string;
     commission_rate: string;
     products_count: number;
+    created_at?: string;
+    deleted_at?: string | null;
     user: {
         id: number;
         name: string;
@@ -27,9 +30,10 @@ export default function AdminStores({ stores = [] }: { stores: StoreItem[] }) {
     const { t, resolveBilingual } = useLocale();
 
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<StoreItem>(stores, {
-        defaultKey: 'name.en',
-        defaultDirection: 'asc',
+        defaultKey: 'created_at',
+        defaultDirection: 'desc',
         selectors: {
+            created_at: (st) => (st.created_at ? new Date(st.created_at).getTime() : st.id),
             commission_rate: (st) => Number(st.commission_rate),
             products_count: (st) => Number(st.products_count),
         },
@@ -37,6 +41,13 @@ export default function AdminStores({ stores = [] }: { stores: StoreItem[] }) {
 
     const updateStatus = (id: number, status: string) => {
         router.patch(`/admin/stores/${id}/status`, { status });
+    };
+
+    const handleRestore = (id: number) => {
+        router.post(`/admin/stores/${id}/restore`, {}, {
+            preserveScroll: true,
+            onSuccess: () => toast.success('Storefront and products restored successfully.'),
+        });
     };
 
     return (
@@ -125,10 +136,23 @@ export default function AdminStores({ stores = [] }: { stores: StoreItem[] }) {
                                     sortedItems.map((st) => (
                                         <tr key={st.id} className="hover:bg-muted/30 transition-colors">
                                             <td className="py-3.5 px-4 font-semibold text-foreground">
-                                                {st.name?.en}
+                                                <Link
+                                                    href={`/admin/stores/${st.id}`}
+                                                    className="inline-flex items-center gap-1.5 text-foreground hover:text-primary hover:underline group font-bold"
+                                                    title="View Store Details"
+                                                >
+                                                    <span>{st.name?.en}</span>
+                                                    <Eye className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                </Link>
                                             </td>
                                             <td className="py-3.5 px-4 font-arabic font-medium">
-                                                {st.name?.ar}
+                                                <Link
+                                                    href={`/admin/stores/${st.id}`}
+                                                    className="hover:text-primary hover:underline"
+                                                    title="View Store Details"
+                                                >
+                                                    {st.name?.ar}
+                                                </Link>
                                             </td>
                                             <td className="py-3.5 px-4">
                                                 <div>
@@ -147,6 +171,8 @@ export default function AdminStores({ stores = [] }: { stores: StoreItem[] }) {
                                                     className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
                                                         st.status === 'approved'
                                                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                                                            : st.status === 'deleted'
+                                                            ? 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-500/30'
                                                             : st.status === 'suspended'
                                                             ? 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20'
                                                             : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
@@ -156,29 +182,55 @@ export default function AdminStores({ stores = [] }: { stores: StoreItem[] }) {
                                                 </span>
                                             </td>
                                             <td className="py-3.5 px-4 text-end">
-                                                <div className="flex items-center justify-end gap-2">
-                                                    {st.status !== 'approved' && (
+                                                <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                                    <Link href={`/admin/stores/${st.id}`}>
                                                         <Button
                                                             size="sm"
-                                                            variant="outline"
-                                                            onClick={() => updateStatus(st.id, 'approved')}
-                                                            className="h-7 text-xs border-emerald-500/50 text-emerald-600 hover:bg-emerald-500/10"
+                                                            variant="ghost"
+                                                            className="h-7 px-2 text-xs text-muted-foreground hover:text-primary gap-1 font-medium cursor-pointer"
+                                                            title="Inspect Storefront Details"
                                                         >
-                                                            <CheckCircle2 className="size-3.5 me-1 text-emerald-600" />
-                                                            <span>{t('action.approve')}</span>
+                                                            <Eye className="size-3.5" />
+                                                            <span>Details</span>
                                                         </Button>
-                                                    )}
+                                                    </Link>
 
-                                                    {st.status !== 'suspended' && (
+                                                    {st.status === 'deleted' ? (
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
-                                                            onClick={() => updateStatus(st.id, 'suspended')}
-                                                            className="h-7 text-xs border-red-500/50 text-red-600 hover:bg-red-500/10"
+                                                            onClick={() => handleRestore(st.id)}
+                                                            className="h-7 text-xs border-primary/50 text-primary hover:bg-primary/10 gap-1 font-semibold cursor-pointer"
                                                         >
-                                                            <Ban className="size-3.5 me-1 text-red-600" />
-                                                            <span>{t('action.block')}</span>
+                                                            <RotateCcw className="size-3.5" />
+                                                            <span>Restore Store</span>
                                                         </Button>
+                                                    ) : (
+                                                        <>
+                                                            {st.status !== 'approved' && (
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    onClick={() => updateStatus(st.id, 'approved')}
+                                                                    className="h-7 text-xs border-emerald-500/50 text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
+                                                                >
+                                                                    <CheckCircle2 className="size-3.5 me-1 text-emerald-600" />
+                                                                    <span>{t('action.approve')}</span>
+                                                                </Button>
+                                                            )}
+
+                                                            {st.status !== 'suspended' && (
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    onClick={() => updateStatus(st.id, 'suspended')}
+                                                                    className="h-7 text-xs border-red-500/50 text-red-600 hover:bg-red-500/10 cursor-pointer"
+                                                                >
+                                                                    <Ban className="size-3.5 me-1 text-red-600" />
+                                                                    <span>{t('action.block')}</span>
+                                                                </Button>
+                                                            )}
+                                                        </>
                                                     )}
                                                 </div>
                                             </td>

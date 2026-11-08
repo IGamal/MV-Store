@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AdminCouponController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminProductController;
+use App\Http\Controllers\Admin\AdminReturnController;
 use App\Http\Controllers\Admin\AdminReviewController;
 use App\Http\Controllers\Admin\AdminStoreController;
 use App\Http\Controllers\Admin\AdminVendorController;
@@ -17,6 +18,8 @@ use App\Http\Controllers\Customer\PaymentMethodController;
 use App\Http\Controllers\CustomerService\CSChatController;
 use App\Http\Controllers\CustomerService\CSDashboardController;
 use App\Http\Controllers\CustomerService\CSOrderController;
+use App\Http\Controllers\MediaUploadController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Storefront\CheckoutController;
 use App\Http\Controllers\Storefront\HelpCenterController;
 use App\Http\Controllers\Storefront\ProductController;
@@ -103,7 +106,8 @@ Route::get('checkout', [CheckoutController::class, 'index'])->name('checkout.ind
 Route::post('checkout/validate-coupon', [CheckoutController::class, 'validateCoupon'])->name('checkout.validate-coupon');
 Route::post('checkout', [CheckoutController::class, 'store'])->name('checkout.store');
 
-// Public Product Details Page
+// Public Product Details & Catalog
+Route::get('products', fn () => redirect('/#all-products-section'))->name('products.index');
 Route::get('products/{slug}', [ProductController::class, 'show'])->name('products.show');
 
 // Public Storefront Merchant Pages
@@ -124,6 +128,12 @@ Route::patch('help/chats/{chat}/resolve', [HelpCenterController::class, 'resolve
 
 // Customer Reviews, Orders, Addresses, Payment Methods
 Route::middleware(['auth'])->group(function () {
+    // In-app Notifications
+    Route::get('notifications/unread', [NotificationController::class, 'realtimeUnread'])->name('notifications.unread');
+    Route::get('notifications/{id}/go', [NotificationController::class, 'go'])->name('notifications.go');
+    Route::patch('notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
+    Route::post('notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('notifications.mark-all-read');
+
     Route::post('products/{product}/reviews', [ReviewController::class, 'store'])->name('reviews.store');
     Route::put('reviews/{review}', [ReviewController::class, 'update'])->name('reviews.update');
     Route::delete('reviews/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy');
@@ -191,6 +201,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
 
     // 1. Categories (CRUD & switch draft/publish)
     Route::get('categories', [AdminCategoryController::class, 'index'])->name('categories.index');
+    Route::get('categories/{category}', [AdminCategoryController::class, 'show'])->name('categories.show');
     Route::post('categories', [AdminCategoryController::class, 'store'])->name('categories.store');
     Route::put('categories/{category}', [AdminCategoryController::class, 'update'])->name('categories.update');
     Route::patch('categories/{category}/toggle-status', [AdminCategoryController::class, 'toggleStatus'])->name('categories.toggle-status');
@@ -198,6 +209,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
 
     // 2. Brands (CRUD & switch draft/publish)
     Route::get('brands', [AdminBrandController::class, 'index'])->name('brands.index');
+    Route::get('brands/{brand}', [AdminBrandController::class, 'show'])->name('brands.show');
     Route::post('brands', [AdminBrandController::class, 'store'])->name('brands.store');
     Route::put('brands/{brand}', [AdminBrandController::class, 'update'])->name('brands.update');
     Route::patch('brands/{brand}/toggle-status', [AdminBrandController::class, 'toggleStatus'])->name('brands.toggle-status');
@@ -207,26 +219,35 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::get('vendors', [AdminVendorController::class, 'index'])->name('vendors.index');
     Route::post('vendors', [AdminVendorController::class, 'store'])->name('vendors.store');
 
-    // 4. Stores (Approve or block stores)
+    // 4. Stores (Approve, block, or restore stores)
     Route::get('stores', [AdminStoreController::class, 'index'])->name('stores.index');
-    Route::patch('stores/{store}/status', [AdminStoreController::class, 'updateStatus'])->name('stores.status');
+    Route::get('stores/{store}', [AdminStoreController::class, 'show'])->withTrashed()->name('stores.show');
+    Route::patch('stores/{store}/status', [AdminStoreController::class, 'updateStatus'])->withTrashed()->name('stores.status');
+    Route::post('stores/{store}/restore', [AdminStoreController::class, 'restore'])->withTrashed()->name('stores.restore');
 
     // 5. Products (Accept or delete/decline)
     Route::get('products', [AdminProductController::class, 'index'])->name('products.index');
+    Route::get('products/{product}', [AdminProductController::class, 'show'])->name('products.show');
     Route::patch('products/{product}/accept', [AdminProductController::class, 'accept'])->name('products.accept');
     Route::patch('products/{product}/decline', [AdminProductController::class, 'decline'])->name('products.decline');
+    Route::patch('products/{product}/toggle-featured', [AdminProductController::class, 'toggleFeatured'])->name('products.toggle-featured');
     Route::delete('products/{product}', [AdminProductController::class, 'destroy'])->name('products.destroy');
 
-    // 6. Orders (See orders created by users)
+    // 6. Orders (See orders created by users - Admin has read-only visibility)
     Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
+    Route::get('orders/{orderNumber}', [AdminOrderController::class, 'show'])->name('orders.show');
 
-    // 7. Reviews (Customer reviews moderation CRUD)
+    // 7. Returns (Customer return requests - Admin has read-only inspection)
+    Route::get('returns', [AdminReturnController::class, 'index'])->name('returns.index');
+    Route::get('returns/{returnNumber}', [AdminReturnController::class, 'show'])->name('returns.show');
+
+    // 8. Reviews (Customer reviews moderation CRUD)
     Route::get('reviews', [AdminReviewController::class, 'index'])->name('reviews.index');
     Route::patch('reviews/{review}/toggle-approval', [AdminReviewController::class, 'toggleApproval'])->name('reviews.toggle-approval');
     Route::put('reviews/{review}', [AdminReviewController::class, 'update'])->name('reviews.update');
     Route::delete('reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');
 
-    // 8. Coupons (Admin Coupon CRUD)
+    // 9. Coupons (Admin Coupon CRUD)
     Route::get('coupons', [AdminCouponController::class, 'index'])->name('coupons.index');
     Route::post('coupons', [AdminCouponController::class, 'store'])->name('coupons.store');
     Route::put('coupons/{coupon}', [AdminCouponController::class, 'update'])->name('coupons.update');
@@ -251,18 +272,24 @@ Route::middleware(['auth', 'verified', 'vendor'])->prefix('vendor')->name('vendo
 
     // 2. Orders (See order details, accept or decline, ship)
     Route::get('orders', [VendorOrderController::class, 'index'])->name('orders.index');
+    Route::get('orders/{orderNumber}', [VendorOrderController::class, 'show'])->name('orders.show');
     Route::patch('orders/{orderItem}/status', [VendorOrderController::class, 'updateStatus'])->name('orders.status');
     Route::patch('orders/{orderItem}/accept', [VendorOrderController::class, 'accept'])->name('orders.accept');
     Route::patch('orders/{orderItem}/decline', [VendorOrderController::class, 'decline'])->name('orders.decline');
     Route::patch('orders/{orderItem}/ship', [VendorOrderController::class, 'ship'])->name('orders.ship');
     Route::patch('orders/{orderItem}/deliver', [VendorOrderController::class, 'deliver'])->name('orders.deliver');
 
-    // 3. Store (Manage his store CRUD)
+    // 3. Store CRUD (Manage storefronts)
+    Route::get('stores', [VendorStoreController::class, 'index'])->name('stores.index');
+    Route::post('stores', [VendorStoreController::class, 'store'])->name('stores.store');
+    Route::put('stores/{store}', [VendorStoreController::class, 'update'])->name('stores.update');
+    Route::delete('stores/{store}', [VendorStoreController::class, 'destroy'])->name('stores.destroy');
     Route::get('store', [VendorStoreController::class, 'index'])->name('store.index');
     Route::put('store', [VendorStoreController::class, 'update'])->name('store.update');
 
     // 4. Returns (Review return requests, approve, reject, mark received, complete refund)
     Route::get('returns', [VendorReturnController::class, 'index'])->name('returns.index');
+    Route::get('returns/{returnNumber}', [VendorReturnController::class, 'show'])->name('returns.show');
     Route::patch('returns/{returnRequest}/approve', [VendorReturnController::class, 'approve'])->name('returns.approve');
     Route::patch('returns/{returnRequest}/reject', [VendorReturnController::class, 'reject'])->name('returns.reject');
     Route::patch('returns/{returnRequest}/receive', [VendorReturnController::class, 'receive'])->name('returns.receive');
@@ -271,6 +298,9 @@ Route::middleware(['auth', 'verified', 'vendor'])->prefix('vendor')->name('vendo
     // Top Corner: Edit Profile
     Route::get('profile', [VendorProfileController::class, 'edit'])->name('profile.edit');
     Route::put('profile', [VendorProfileController::class, 'update'])->name('profile.update');
+
+    // Async Image Upload for Stores & Products
+    Route::post('upload-image', [MediaUploadController::class, 'upload'])->name('upload-image');
 });
 
 /*

@@ -19,6 +19,11 @@ class LoginResponse implements LoginResponseContract
         /** @var User $user */
         $user = $request->user();
 
+        $redirect = $request->input('redirect') ?: $request->query('redirect');
+        if ($redirect && is_string($redirect) && str_starts_with($redirect, '/')) {
+            return redirect($redirect);
+        }
+
         if ($user->isAdmin()) {
             return redirect()->intended(route('admin.dashboard'));
         }

@@ -211,9 +211,10 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<CouponItem>(
         filteredCoupons,
         {
-            defaultKey: 'code',
-            defaultDirection: 'asc',
+            defaultKey: 'created_at',
+            defaultDirection: 'desc',
             selectors: {
+                created_at: (c) => (c.created_at ? new Date(c.created_at).getTime() : c.id),
                 discount_value: (c) => Number(c.discount_value),
                 min_order_amount: (c) => Number(c.min_order_amount),
                 times_used: (c) => c.times_used,

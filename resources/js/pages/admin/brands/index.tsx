@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Head, useForm, router } from '@inertiajs/react';
+import { Head, useForm, router, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
 import { useTableSort } from '@/hooks/use-table-sort';
@@ -25,6 +25,7 @@ interface BrandItem {
     is_featured: boolean;
     is_active: boolean;
     products_count: number;
+    created_at?: string;
 }
 
 export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
@@ -33,9 +34,10 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
     const [editingBrand, setEditingBrand] = useState<BrandItem | null>(null);
 
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<BrandItem>(brands, {
-        defaultKey: 'name.en',
-        defaultDirection: 'asc',
+        defaultKey: 'created_at',
+        defaultDirection: 'desc',
         selectors: {
+            created_at: (b) => (b.created_at ? new Date(b.created_at).getTime() : b.id),
             is_active: (b) => (b.is_active ? 1 : 0),
         },
     });
@@ -185,7 +187,12 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
                                     sortedItems.map((b) => (
                                         <tr key={b.id} className="hover:bg-muted/30 transition-colors">
                                             <td className="py-3 px-4 font-semibold text-foreground">
-                                                {b.name?.en}
+                                                <Link
+                                                    href={`/admin/brands/${b.id}`}
+                                                    className="hover:text-primary hover:underline transition-colors font-semibold inline-flex items-center gap-1"
+                                                >
+                                                    {b.name?.en}
+                                                </Link>
                                             </td>
                                             <td className="py-3 px-4 font-arabic font-medium">
                                                 {b.name?.ar}

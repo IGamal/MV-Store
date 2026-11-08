@@ -359,4 +359,45 @@ class ReturnTest extends TestCase
         $this->orderItem->refresh();
         $this->assertEquals('refunded', $this->orderItem->fulfillment_status);
     }
+
+    public function test_admin_and_vendor_can_view_return_details_page(): void
+    {
+        $returnRequest = ReturnRequest::create([
+            'return_number' => 'RET-SHOW-TEST',
+            'user_id' => $this->customer->id,
+            'order_id' => $this->deliveredOrder->id,
+            'store_id' => $this->store->id,
+            'status' => ReturnRequest::STATUS_PENDING,
+            'reason' => 'damaged_or_defective',
+            'preferred_resolution' => 'refund',
+            'refund_amount' => 120.00,
+            'requested_at' => now(),
+        ]);
+
+        ReturnItem::create([
+            'return_request_id' => $returnRequest->id,
+            'order_item_id' => $this->orderItem->id,
+            'quantity' => 1,
+            'price' => 120.00,
+            'subtotal' => 120.00,
+            'condition' => 'opened_like_new',
+        ]);
+
+        // Admin view
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $adminRes = $this->actingAs($admin)->get("/admin/returns/{$returnRequest->return_number}");
+        $adminRes->assertOk();
+        $adminRes->assertInertia(fn (Assert $page) => $page
+            ->component('admin/returns/show')
+            ->where('returnRequest.return_number', 'RET-SHOW-TEST')
+        );
+
+        // Vendor view
+        $vendorRes = $this->actingAs($this->vendor)->get("/vendor/returns/{$returnRequest->return_number}");
+        $vendorRes->assertOk();
+        $vendorRes->assertInertia(fn (Assert $page) => $page
+            ->component('vendor/returns/show')
+            ->where('returnRequest.return_number', 'RET-SHOW-TEST')
+        );
+    }
 }

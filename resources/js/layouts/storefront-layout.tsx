@@ -20,6 +20,7 @@ import {
     Award,
     Lock,
     HelpCircle,
+    Store as StoreIcon,
 } from 'lucide-react';
 
 interface StorefrontLayoutProps {
@@ -58,6 +59,13 @@ export default function StorefrontLayout({
                         <CatalogMenuDropdown />
                         <Link href="/" className="transition-opacity hover:opacity-90 shrink-0">
                             <StoreLogo />
+                        </Link>
+                        <Link
+                            href="/stores"
+                            className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
+                        >
+                            <StoreIcon className="size-3.5 text-primary" />
+                            <span>{t('nav.stores', 'Stores')}</span>
                         </Link>
                     </div>
 

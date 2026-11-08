@@ -1,5 +1,7 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, usePage, router } from '@inertiajs/react';
 import { useLocale } from '@/hooks/use-locale';
+import { useRealtimeNotifications } from '@/hooks/use-realtime-notifications';
+import { Toaster } from '@/components/ui/sonner';
 import LanguageThemeControls from '@/components/language-theme-controls';
 import StoreLogo from '@/components/store-logo';
 import { Button } from '@/components/ui/button';
@@ -31,8 +33,29 @@ import {
     Search,
     Headphones,
     RotateCcw,
+    CheckCheck,
 } from 'lucide-react';
 import { useState } from 'react';
+
+interface NotificationItem {
+    id: string;
+    type: string;
+    title: string;
+    message: string;
+    url: string;
+    read: boolean;
+    created_at: string;
+}
+
+interface SharedPageProps {
+    auth: { user: { name: string; email: string; role: string; avatar?: string } };
+    pendingReviewsCount?: number;
+    notifications?: {
+        unreadCount: number;
+        list: NotificationItem[];
+    };
+    [key: string]: unknown;
+}
 
 interface PanelLayoutProps {
     variant: 'admin' | 'vendor' | 'cs';
@@ -56,10 +79,21 @@ export default function PanelLayout({
     openChatsCount = 0,
     children,
 }: PanelLayoutProps) {
-    const { auth, pendingReviewsCount = 0 } = usePage<{
-        auth: { user: { name: string; email: string; role: string; avatar?: string } };
-        pendingReviewsCount?: number;
-    }>().props;
+    const pageProps = usePage<SharedPageProps>().props as any;
+    const { auth, pendingReviewsCount = 0, notifications: initialNotifications } = pageProps;
+    const currentStore = pageProps.store || (pageProps.stores && pageProps.stores[0]);
+    const storefrontUrl = currentStore?.slug ? `/stores/${currentStore.slug}` : (variant === 'vendor' ? '/vendor/stores' : '/');
+
+    // Realtime Notifications Hook
+    const {
+        notifications: liveNotifications,
+        unreadCount: realtimeUnreadCount,
+        hasPulse,
+        markAsRead,
+        markAllAsRead,
+    } = useRealtimeNotifications(initialNotifications);
+
+    const unreadCount = realtimeUnreadCount ?? 0;
     const { url } = usePage();
     const { t, isRtl } = useLocale();
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -72,6 +106,7 @@ export default function PanelLayout({
         { label: t('panel.stores'), href: '/admin/stores', icon: Store },
         { label: t('panel.products'), href: '/admin/products', icon: Package },
         { label: t('panel.orders'), href: '/admin/orders', icon: ShoppingCart },
+        { label: t('panel.returns', 'Returns'), href: '/admin/returns', icon: RotateCcw },
         {
             label: t('panel.reviews'),
             href: '/admin/reviews',
@@ -87,6 +122,7 @@ export default function PanelLayout({
 
     const vendorNav: PanelNavItem[] = [
         { label: t('panel.dashboard'), href: '/vendor/dashboard', icon: LayoutDashboard },
+        { label: t('panel.my_stores', 'My Stores'), href: '/vendor/stores', icon: Store },
         { label: t('panel.products'), href: '/vendor/products', icon: Package },
         {
             label: t('panel.orders'),
@@ -95,7 +131,6 @@ export default function PanelLayout({
             badge: newOrdersCount > 0 ? newOrdersCount : undefined,
         },
         { label: t('panel.returns'), href: '/vendor/returns', icon: RotateCcw },
-        { label: t('panel.my_store'), href: '/vendor/store', icon: Store },
     ];
 
     const csNav: PanelNavItem[] = [
@@ -157,7 +192,7 @@ export default function PanelLayout({
                 <div className="flex items-center gap-2 sm:gap-3">
                     {/* View Storefront */}
                     <Button variant="ghost" size="sm" asChild className="hidden md:inline-flex text-xs font-medium">
-                        <Link href="/" target="_blank">
+                        <Link href={storefrontUrl} target={storefrontUrl.startsWith('/stores/') ? '_blank' : undefined}>
                             <ExternalLink className="size-3.5 me-1.5" />
                             <span>{t('panel.view_storefront')}</span>
                         </Link>
@@ -173,40 +208,187 @@ export default function PanelLayout({
                         </Button>
                     )}
 
-                    {/* Vendor Notifications Bell */}
-                    {variant === 'vendor' && (
+                    {/* Real-time Notifications Bell (Admin & Vendor) */}
+                    {(variant === 'vendor' || variant === 'admin') && (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="outline" size="sm" className="relative h-8 w-8 p-0 border-border/80 bg-card">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className={`relative h-8 w-8 p-0 border-border/80 bg-card transition-all ${
+                                        hasPulse ? 'animate-bounce ring-2 ring-primary' : ''
+                                    }`}
+                                >
                                     <Bell className="size-4" />
-                                    {newOrdersCount > 0 && (
+                                    {unreadCount > 0 && (
                                         <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white animate-pulse">
-                                            {newOrdersCount}
+                                            {unreadCount > 99 ? '99+' : unreadCount}
                                         </span>
                                     )}
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align={isRtl ? 'start' : 'end'} className="w-64 p-2">
-                                <DropdownMenuLabel className="text-xs font-semibold">
-                                    {t('panel.notifications')}
-                                </DropdownMenuLabel>
-                                <DropdownMenuSeparator />
-                                {newOrdersCount > 0 ? (
-                                    <DropdownMenuItem asChild className="p-2 cursor-pointer">
-                                        <Link href="/vendor/orders" className="flex flex-col gap-1">
-                                            <span className="font-semibold text-xs text-primary">
-                                                {newOrdersCount} {t('panel.new_orders_alert')}
+                            <DropdownMenuContent align={isRtl ? 'start' : 'end'} className="w-80 p-0 rounded-2xl shadow-xl overflow-hidden border border-border">
+                                <div className="flex items-center justify-between p-3 border-b border-border/60 bg-muted/40">
+                                    <div className="flex items-center gap-1.5">
+                                        <Bell className="size-3.5 text-primary" />
+                                        <span className="text-xs font-bold text-foreground">{t('panel.notifications')}</span>
+                                        {unreadCount > 0 && (
+                                            <span className="rounded-full bg-red-500/10 text-red-600 dark:text-red-400 text-[10px] font-semibold px-1.5 py-0.5">
+                                                {unreadCount}
                                             </span>
-                                            <span className="text-[11px] text-muted-foreground">
-                                                Click to view and accept customer orders.
-                                            </span>
-                                        </Link>
-                                    </DropdownMenuItem>
-                                ) : (
-                                    <div className="py-3 text-center text-xs text-muted-foreground">
-                                        {t('panel.no_notifications')}
+                                        )}
                                     </div>
-                                )}
+                                    {unreadCount > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                markAllAsRead();
+                                            }}
+                                            className="text-[11px] text-muted-foreground hover:text-primary transition-colors flex items-center gap-1 cursor-pointer"
+                                        >
+                                            <CheckCheck className="size-3" />
+                                            <span>Mark all read</span>
+                                        </button>
+                                    )}
+                                </div>
+
+                                <div className="max-h-80 overflow-y-auto divide-y divide-border/40">
+                                    {liveNotifications && liveNotifications.length > 0 ? (
+                                        liveNotifications.map((item) => {
+                                            const getIconBox = () => {
+                                                switch (item.type) {
+                                                    case 'store_created':
+                                                    case 'store_updated':
+                                                    case 'store_deleted':
+                                                    case 'store_status_updated':
+                                                        return (
+                                                            <div className="size-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                                                                <Store className="size-3.5" />
+                                                            </div>
+                                                        );
+                                                    case 'product_created':
+                                                    case 'product_updated':
+                                                    case 'product_deleted':
+                                                    case 'product_approved':
+                                                    case 'product_declined':
+                                                        return (
+                                                            <div className="size-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                                                <Package className="size-3.5" />
+                                                            </div>
+                                                        );
+                                                    case 'review_created':
+                                                    case 'review_updated':
+                                                    case 'review_approved':
+                                                        return (
+                                                            <div className="size-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                                                                <Star className="size-3.5 fill-amber-500" />
+                                                            </div>
+                                                        );
+                                                    case 'order_created':
+                                                        return (
+                                                            <div className="size-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+                                                                <ShoppingCart className="size-3.5" />
+                                                            </div>
+                                                        );
+                                                    case 'return_requested':
+                                                    case 'return_request_created':
+                                                        return (
+                                                            <div className="size-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                                                                <RotateCcw className="size-3.5" />
+                                                            </div>
+                                                        );
+                                                    default:
+                                                        return (
+                                                            <div className="size-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-primary/10 text-primary">
+                                                                <Bell className="size-3.5" />
+                                                            </div>
+                                                        );
+                                                }
+                                            };
+
+                                            return (
+                                                <DropdownMenuItem
+                                                    asChild
+                                                    key={item.id}
+                                                    className="p-0 cursor-pointer focus:bg-muted/60"
+                                                >
+                                                    <Link
+                                                        href={!item.read ? `/notifications/${item.id}/go` : item.url}
+                                                        className={`w-full p-3 text-start transition-colors flex items-start gap-2.5 ${
+                                                            !item.read ? 'bg-primary/5 dark:bg-primary/10' : ''
+                                                        }`}
+                                                    >
+                                                        {getIconBox()}
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="flex items-center justify-between gap-1">
+                                                                <span className={`text-xs truncate ${!item.read ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'}`}>
+                                                                    {item.title}
+                                                                </span>
+                                                                {!item.read && (
+                                                                    <span className="size-1.5 rounded-full bg-red-600 shrink-0" />
+                                                                )}
+                                                            </div>
+                                                            <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
+                                                                {item.message}
+                                                            </p>
+                                                            <span className="text-[10px] text-muted-foreground/70 block mt-1">
+                                                                {item.created_at}
+                                                            </span>
+                                                        </div>
+                                                    </Link>
+                                                </DropdownMenuItem>
+                                            );
+                                        })
+                                    ) : newOrdersCount > 0 ? (
+                                        <DropdownMenuItem asChild className="p-3 cursor-pointer">
+                                            <Link href="/vendor/orders" className="flex flex-col gap-1">
+                                                <span className="font-semibold text-xs text-primary">
+                                                    {newOrdersCount} {t('panel.new_orders_alert')}
+                                                </span>
+                                                <span className="text-[11px] text-muted-foreground">
+                                                    Click to view and accept customer orders.
+                                                </span>
+                                            </Link>
+                                        </DropdownMenuItem>
+                                    ) : (
+                                        <div className="py-8 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-1.5">
+                                            <Bell className="size-5 text-muted-foreground/40 stroke-1" />
+                                            <span>{t('panel.no_notifications')}</span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="p-2 border-t border-border/60 bg-muted/20 text-center flex items-center justify-between text-[11px]">
+                                    {variant === 'admin' ? (
+                                        <>
+                                            <Link href="/admin/stores" className="text-primary hover:underline px-1.5 py-0.5 font-medium">
+                                                Stores
+                                            </Link>
+                                            <Link href="/admin/products" className="text-primary hover:underline px-1.5 py-0.5 font-medium">
+                                                Products
+                                            </Link>
+                                            <Link href="/admin/reviews" className="text-primary hover:underline px-1.5 py-0.5 font-medium">
+                                                Reviews
+                                            </Link>
+                                            <Link href="/admin/orders" className="text-primary hover:underline px-1.5 py-0.5 font-medium">
+                                                Orders
+                                            </Link>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Link href="/vendor/orders" className="text-primary hover:underline px-2 py-0.5 font-medium">
+                                                All Orders
+                                            </Link>
+                                            <Link href="/vendor/returns" className="text-primary hover:underline px-2 py-0.5 font-medium">
+                                                All Returns
+                                            </Link>
+                                            <Link href="/vendor/products" className="text-primary hover:underline px-2 py-0.5 font-medium">
+                                                All Products
+                                            </Link>
+                                        </>
+                                    )}
+                                </div>
                             </DropdownMenuContent>
                         </DropdownMenu>
                     )}
@@ -260,7 +442,9 @@ export default function PanelLayout({
                     <nav className="flex flex-col gap-1 flex-1">
                         {navItems.map((item) => {
                             const Icon = item.icon;
-                            const isActive = currentPath === item.href || currentPath.startsWith(item.href + '/');
+                            const isActive = currentPath === item.href ||
+                                currentPath.startsWith(item.href + '/') ||
+                                (item.href === '/vendor/stores' && currentPath === '/vendor/store');
 
                             return (
                                 <Link
@@ -313,7 +497,9 @@ export default function PanelLayout({
                             <nav className="flex flex-col gap-1.5 flex-1">
                                 {navItems.map((item) => {
                                     const Icon = item.icon;
-                                    const isActive = currentPath === item.href;
+                                    const isActive = currentPath === item.href ||
+                                        currentPath.startsWith(item.href + '/') ||
+                                        (item.href === '/vendor/stores' && currentPath === '/vendor/store');
                                     return (
                                         <Link
                                             key={item.href}
@@ -349,6 +535,9 @@ export default function PanelLayout({
                     {children}
                 </main>
             </div>
+
+            {/* In-app Toast Notifications */}
+            <Toaster />
         </div>
     );
 }

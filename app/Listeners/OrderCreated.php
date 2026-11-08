@@ -5,6 +5,7 @@ namespace App\Listeners;
 use App\Events\OrderCreated as OrderCreatedEvent;
 use App\Mail\OrderConfirmationMail;
 use App\Notifications\VendorOrderCreatedNotification;
+use App\Services\AdminNotificationService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Log;
@@ -30,10 +31,10 @@ class OrderCreated implements ShouldQueue
             }
         }
 
-        // 2. Notify Each Vendor Whose Products Were Ordered
-        $itemsByStore = $order->items->groupBy('store_id');
+        // 2. Notify Each Vendor Whose Products Were Ordered (Single notification per vendor per order)
+        $itemsByVendor = $order->items->groupBy(fn ($item) => $item->store?->user_id);
 
-        foreach ($itemsByStore as $storeId => $items) {
+        foreach ($itemsByVendor as $vendorUserId => $items) {
             $store = $items->first()?->store;
             $vendor = $store?->user;
 
@@ -45,5 +46,14 @@ class OrderCreated implements ShouldQueue
                 }
             }
         }
+
+        // 3. Notify All Administrators
+        AdminNotificationService::notifyAllAdmins(
+            type: 'order_created',
+            title: "New Customer Order #{$order->order_number}",
+            message: "Customer " . ($order->user->name ?? 'Customer') . " placed order #{$order->order_number} totaling $" . number_format((float) $order->total, 2) . ".",
+            url: "/admin/orders/{$order->order_number}",
+            meta: ['order_id' => $order->id, 'order_number' => $order->order_number]
+        );
     }
 }

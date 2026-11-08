@@ -28,6 +28,10 @@ class CheckoutController extends Controller
     {
         $user = $request->user();
 
+        if (! $user) {
+            $request->session()->put('url.intended', route('checkout.index'));
+        }
+
         $addresses = [];
         $paymentMethods = [];
 
@@ -89,6 +93,7 @@ class CheckoutController extends Controller
             'addresses' => $addresses,
             'paymentMethods' => $paymentMethods,
             'shippingOptions' => $shippingOptions,
+            'walletBalance' => (float) ($user?->wallet_balance ?? 0),
         ]);
     }
 
@@ -174,6 +179,7 @@ class CheckoutController extends Controller
             'shipping_address.district' => ['nullable', 'string', 'max:100'],
             'shipping_address.postal_code' => ['nullable', 'string', 'max:20'],
             'coupon_code' => ['nullable', 'string'],
+            'use_wallet_balance' => ['nullable', 'boolean'],
             'payment_method' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -241,11 +247,28 @@ class CheckoutController extends Controller
             $taxableAmount = max(0, $subtotal - $discount);
             $tax = round($taxableAmount * 0.05, 2);
 
-            // 5. Total
-            $total = round($taxableAmount + $shippingFee + $tax, 2);
+            // 5. Grand total before wallet balance
+            $totalBeforeWallet = round($taxableAmount + $shippingFee + $tax, 2);
 
-            // 6. Create Order record
+            // 6. Apply wallet balance if chosen
+            $walletApplied = 0.00;
+            if (! empty($validated['use_wallet_balance']) && $user->wallet_balance > 0) {
+                $walletApplied = min((float) $user->wallet_balance, $totalBeforeWallet);
+                $user->decrement('wallet_balance', $walletApplied);
+            }
+
+            $total = round(max(0, $totalBeforeWallet - $walletApplied), 2);
+
+            // 7. Create Order record
             $orderNumber = 'ORD-' . date('Ymd') . '-' . strtoupper(Str::random(5));
+
+            $paymentMethod = $validated['payment_method'] ?? 'cash_on_delivery';
+            $paymentStatus = 'unpaid';
+
+            if ($total <= 0.00 && $walletApplied > 0) {
+                $paymentMethod = 'wallet';
+                $paymentStatus = 'paid';
+            }
 
             $order = Order::create([
                 'user_id' => $user->id,
@@ -256,9 +279,10 @@ class CheckoutController extends Controller
                 'tax' => $tax,
                 'shipping_fee' => $shippingFee,
                 'discount' => $discount,
+                'wallet_balance_applied' => $walletApplied,
                 'total' => $total,
-                'payment_method' => $validated['payment_method'] ?? 'cash_on_delivery',
-                'payment_status' => 'unpaid',
+                'payment_method' => $paymentMethod,
+                'payment_status' => $paymentStatus,
                 'shipping_address' => $validated['shipping_address'],
                 'notes' => $validated['notes'] ?? null,
             ]);

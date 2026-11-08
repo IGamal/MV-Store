@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Vendor;
 
 use App\Events\OrderStatusUpdated;
 use App\Http\Controllers\Controller;
+use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,24 +15,46 @@ class VendorOrderController extends Controller
 {
     public function index(Request $request): Response
     {
-        $store = $request->user()->store;
+        $user = $request->user();
+        $storeIds = $user->stores()->pluck('id');
 
-        $orderItems = OrderItem::where('store_id', $store->id)
-            ->with(['order.user:id,name,email,phone', 'product:id,name,price,sku'])
+        $orderItems = OrderItem::whereIn('store_id', $storeIds)
+            ->with(['order.user:id,name,email,phone', 'product:id,name,slug,price,sku', 'store:id,name,slug'])
             ->latest()
             ->get();
 
         return Inertia::render('vendor/orders/index', [
             'orderItems' => $orderItems,
-            'store' => $store,
+            'stores' => $user->stores()->get(['id', 'name', 'slug']),
+            'store' => $user->store,
+        ]);
+    }
+
+    public function show(Request $request, string $orderNumber): Response
+    {
+        $user = $request->user();
+        $storeIds = $user->stores()->pluck('id')->toArray();
+
+        $order = Order::with([
+            'user:id,name,email,phone',
+            'items' => fn ($q) => $q->whereIn('store_id', $storeIds)->with(['product:id,name,slug,sku,price,thumbnail', 'store:id,name,slug']),
+            'returnRequests' => fn ($q) => $q->whereIn('store_id', $storeIds)->with('items.orderItem.product:id,name,slug'),
+        ])
+        ->where('order_number', $orderNumber)
+        ->whereHas('items', fn ($q) => $q->whereIn('store_id', $storeIds))
+        ->firstOrFail();
+
+        return Inertia::render('vendor/orders/show', [
+            'order' => $order,
         ]);
     }
 
     public function updateStatus(Request $request, OrderItem $orderItem): RedirectResponse
     {
-        $store = $request->user()->store;
+        $user = $request->user();
+        $storeIds = $user->stores()->pluck('id')->toArray();
 
-        if ($orderItem->store_id !== $store->id) {
+        if (! in_array((int) $orderItem->store_id, $storeIds, true)) {
             abort(403);
         }
 
@@ -42,11 +65,17 @@ class VendorOrderController extends Controller
         $status = $validated['status'];
         $fulfillmentStatus = ($status === 'declined') ? 'cancelled' : $status;
 
+        // Idempotency guard: prevent duplicate processing and duplicate email notifications
+        if ($orderItem->fulfillment_status === $fulfillmentStatus) {
+            return redirect()->back();
+        }
+
         $orderItem->update([
             'fulfillment_status' => $fulfillmentStatus,
         ]);
 
         $order = $orderItem->order;
+        $store = $orderItem->store;
 
         // Sync parent order status
         if ($status === 'shipped') {
@@ -87,24 +116,28 @@ class VendorOrderController extends Controller
     public function accept(Request $request, OrderItem $orderItem): RedirectResponse
     {
         $request->merge(['status' => 'processing']);
+
         return $this->updateStatus($request, $orderItem);
     }
 
     public function decline(Request $request, OrderItem $orderItem): RedirectResponse
     {
         $request->merge(['status' => 'declined']);
+
         return $this->updateStatus($request, $orderItem);
     }
 
     public function ship(Request $request, OrderItem $orderItem): RedirectResponse
     {
         $request->merge(['status' => 'shipped']);
+
         return $this->updateStatus($request, $orderItem);
     }
 
     public function deliver(Request $request, OrderItem $orderItem): RedirectResponse
     {
         $request->merge(['status' => 'delivered']);
+
         return $this->updateStatus($request, $orderItem);
     }
 }

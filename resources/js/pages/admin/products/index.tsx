@@ -25,7 +25,7 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
 
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<ProductItem>(products, {
         defaultKey: 'created_at',
-        defaultDirection: 'asc',
+        defaultDirection: 'desc',
         selectors: {
             created_at: (p) => (p.created_at ? new Date(p.created_at).getTime() : p.id),
             price: (p) => Number(p.price),
@@ -144,9 +144,9 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                                             <td className="py-3.5 px-4 font-semibold text-foreground">
                                                 <div>
                                                     <Link
-                                                        href={`/products/${p.slug}`}
+                                                        href={`/admin/products/${p.id}`}
                                                         className="inline-flex items-center gap-1.5 hover:text-primary transition-colors group"
-                                                        title="View product storefront"
+                                                        title="View product details"
                                                     >
                                                         <span>{p.name?.en}</span>
                                                         <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity" />

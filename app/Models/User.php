@@ -35,8 +35,9 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property string $wallet_balance
  */
-#[Fillable(['name', 'email', 'phone', 'avatar', 'password', 'role', 'preferred_locale', 'preferred_theme', 'is_active'])]
+#[Fillable(['name', 'email', 'phone', 'avatar', 'password', 'role', 'preferred_locale', 'preferred_theme', 'is_active', 'wallet_balance'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -60,6 +61,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'is_active' => 'boolean',
+            'wallet_balance' => 'decimal:2',
         ];
     }
 
@@ -84,11 +86,19 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * The vendor store owned by this user (if vendor).
+     * The primary vendor store owned by this user (if vendor).
      */
     public function store(): HasOne
     {
         return $this->hasOne(Store::class);
+    }
+
+    /**
+     * All vendor stores owned by this user (if vendor).
+     */
+    public function stores(): HasMany
+    {
+        return $this->hasMany(Store::class);
     }
 
     /**

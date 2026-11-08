@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Storefront;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Review;
+use App\Services\AdminNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -37,6 +38,15 @@ class ReviewController extends Controller
 
         $this->updateProductRatingCache($product);
 
+        $prodName = is_array($product->name) ? ($product->name['en'] ?? reset($product->name)) : $product->name;
+        AdminNotificationService::notifyAllAdmins(
+            type: 'review_created',
+            title: "New Review Pending Moderation",
+            message: "Customer {$request->user()->name} submitted a {$validated['rating']}-star review for '{$prodName}'.",
+            url: '/admin/reviews',
+            meta: ['review_id' => $review->id, 'product_id' => $product->id, 'rating' => $validated['rating']]
+        );
+
         return back()->with('success', 'Your review has been submitted and is pending administrator approval.');
     }
 
@@ -61,6 +71,17 @@ class ReviewController extends Controller
         ]);
 
         $this->updateProductRatingCache($review->product);
+
+        $prodName = is_array($review->product?->name)
+            ? ($review->product->name['en'] ?? reset($review->product->name))
+            : ($review->product?->name ?? 'Product');
+        AdminNotificationService::notifyAllAdmins(
+            type: 'review_updated',
+            title: "Review Edited Pending Moderation",
+            message: "Customer {$request->user()->name} updated their review for '{$prodName}'.",
+            url: '/admin/reviews',
+            meta: ['review_id' => $review->id, 'product_id' => $review->product_id]
+        );
 
         return back()->with('success', 'Review updated and submitted for moderation.');
     }

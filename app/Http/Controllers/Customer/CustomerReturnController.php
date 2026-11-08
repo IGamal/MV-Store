@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Customer;
 
+use App\Events\ReturnRequestCreated;
+use App\Events\ReturnRequestStatusUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -238,6 +240,9 @@ class CustomerReturnController extends Controller
             return $returnReq;
         });
 
+        // Fire event: notify vendor and send confirmation email to customer
+        ReturnRequestCreated::dispatch($returnRequest);
+
         return redirect()->route('returns.show', $returnRequest->return_number)
             ->with('status', 'Your return request has been submitted successfully! The merchant has been notified.');
     }
@@ -292,6 +297,8 @@ class CustomerReturnController extends Controller
             'shipped_at' => now(),
         ]);
 
+        ReturnRequestStatusUpdated::dispatch($returnRequest, ReturnRequest::STATUS_IN_TRANSIT);
+
         return back()->with('status', 'Tracking information updated. Return is now marked as In Transit.');
     }
 
@@ -313,6 +320,8 @@ class CustomerReturnController extends Controller
         $returnRequest->update([
             'status' => ReturnRequest::STATUS_CANCELLED,
         ]);
+
+        ReturnRequestStatusUpdated::dispatch($returnRequest, ReturnRequest::STATUS_CANCELLED);
 
         return back()->with('status', 'Return request has been cancelled.');
     }

@@ -69,6 +69,7 @@ export default function StoreSearchBar({
     const containerRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const abortControllerRef = useRef<AbortController | null>(null);
+    const userHasTypedRef = useRef<boolean>(false);
 
     const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
@@ -131,6 +132,8 @@ export default function StoreSearchBar({
     // Sync if initialQuery changes from outside
     useEffect(() => {
         setQuery(initialQuery);
+        userHasTypedRef.current = false;
+        setIsOpen(false);
     }, [initialQuery]);
 
     // Close on click outside
@@ -138,6 +141,7 @@ export default function StoreSearchBar({
         const handleClickOutside = (e: MouseEvent) => {
             if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
                 setIsOpen(false);
+                userHasTypedRef.current = false;
             }
         };
 
@@ -177,7 +181,13 @@ export default function StoreSearchBar({
                 if (res.ok) {
                     const data: SuggestedProduct[] = await res.json();
                     setSuggestions(data);
-                    setIsOpen(true);
+                    // Only open the dropdown if the user has actively typed or input is actively focused
+                    const isInputFocused = typeof document !== 'undefined' && document.activeElement === inputRef.current;
+                    if (userHasTypedRef.current || isInputFocused) {
+                        setIsOpen(true);
+                    } else {
+                        setIsOpen(false);
+                    }
                 }
             } catch (err: any) {
                 if (err?.name !== 'AbortError') {
@@ -198,7 +208,9 @@ export default function StoreSearchBar({
     const submitSearch = useCallback(
         (targetQuery?: string) => {
             const finalQuery = (targetQuery !== undefined ? targetQuery : query).trim();
+            userHasTypedRef.current = false;
             setIsOpen(false);
+            inputRef.current?.blur();
             if (finalQuery) {
                 saveToHistory(finalQuery);
             }
@@ -218,7 +230,9 @@ export default function StoreSearchBar({
     // Navigate to a specific suggested product
     const navigateToProduct = useCallback(
         (product: SuggestedProduct) => {
+            userHasTypedRef.current = false;
             setIsOpen(false);
+            inputRef.current?.blur();
             if (query.trim()) {
                 saveToHistory(query.trim());
             }
@@ -290,6 +304,7 @@ export default function StoreSearchBar({
                     type="text"
                     value={query}
                     onChange={(e) => {
+                        userHasTypedRef.current = true;
                         setQuery(e.target.value);
                         setIsOpen(true);
                     }}

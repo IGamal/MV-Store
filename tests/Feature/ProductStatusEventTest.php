@@ -118,7 +118,7 @@ class ProductStatusEventTest extends TestCase
         });
     }
 
-    public function test_admin_products_index_defaults_to_creation_date_asc(): void
+    public function test_admin_products_index_defaults_to_creation_date_desc(): void
     {
         $older = Product::factory()->create([
             'store_id' => $this->store->id,
@@ -140,12 +140,12 @@ class ProductStatusEventTest extends TestCase
         $response->assertInertia(fn (Assert $page) => $page
             ->component('admin/products/index')
             ->has('products', 2)
-            ->where('products.0.id', $older->id)
-            ->where('products.1.id', $newer->id)
+            ->where('products.0.id', $newer->id)
+            ->where('products.1.id', $older->id)
         );
     }
 
-    public function test_vendor_products_index_defaults_to_creation_date_asc(): void
+    public function test_vendor_products_index_defaults_to_creation_date_desc(): void
     {
         $older = Product::factory()->create([
             'store_id' => $this->store->id,
@@ -167,8 +167,8 @@ class ProductStatusEventTest extends TestCase
         $response->assertInertia(fn (Assert $page) => $page
             ->component('vendor/products/index')
             ->has('products', 2)
-            ->where('products.0.id', $older->id)
-            ->where('products.1.id', $newer->id)
+            ->where('products.0.id', $newer->id)
+            ->where('products.1.id', $older->id)
         );
     }
 }

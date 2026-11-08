@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { SortableHeader } from '@/components/ui/sortable-header';
 import { SortControlToolbar } from '@/components/ui/sort-control-toolbar';
 import { Button } from '@/components/ui/button';
-import { ShoppingCart, User, Store, MapPin, LayoutList, Table as TableIcon } from 'lucide-react';
+import { ShoppingCart, User, Store, MapPin, LayoutList, Table as TableIcon, ExternalLink } from 'lucide-react';
 
 interface OrderItem {
     id: number;
@@ -37,7 +37,8 @@ interface OrderItem {
         price: string;
         quantity: number;
         fulfillment_status: string;
-        store?: { name: { en: string; ar: string } };
+        product?: { slug?: string };
+        store?: { name: { en: string; ar: string }; slug?: string };
     }>;
 }
 
@@ -195,7 +196,13 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                         sortedItems.map((ord) => (
                                             <tr key={ord.id} className="hover:bg-muted/30 transition-colors">
                                                 <td className="py-3 px-4 font-bold text-foreground">
-                                                    {ord.order_number}
+                                                    <Link
+                                                        href={`/admin/orders/${ord.order_number}`}
+                                                        className="inline-flex items-center gap-1.5 text-primary hover:underline group"
+                                                    >
+                                                        <span>{ord.order_number}</span>
+                                                        <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary transition-colors" />
+                                                    </Link>
                                                 </td>
                                                 <td className="py-3 px-4">
                                                     <div>
@@ -249,9 +256,13 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border/60">
                                         <div>
                                             <div className="flex items-center gap-2.5">
-                                                <span className="font-bold text-base text-foreground">
-                                                    {ord.order_number}
-                                                </span>
+                                                <Link
+                                                    href={`/admin/orders/${ord.order_number}`}
+                                                    className="font-bold text-base text-foreground hover:text-primary inline-flex items-center gap-1.5 group transition-colors"
+                                                >
+                                                    <span>{ord.order_number}</span>
+                                                    <ExternalLink className="size-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
+                                                </Link>
                                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 uppercase">
                                                     {ord.status}
                                                 </span>
@@ -308,7 +319,14 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                                             </span>
                                                             <div className="text-[11px] text-muted-foreground flex items-center gap-1">
                                                                 <Store className="size-3 text-primary" />
-                                                                <span>Vendor: {resolveBilingual(item.store?.name, 'Store')}</span>
+                                                                <span>Vendor:</span>
+                                                                {item.store?.slug ? (
+                                                                    <Link href={`/stores/${item.store.slug}`} className="hover:text-primary hover:underline">
+                                                                        {resolveBilingual(item.store.name, 'Store')}
+                                                                    </Link>
+                                                                ) : (
+                                                                    <span>{resolveBilingual(item.store?.name, 'Store')}</span>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     </div>

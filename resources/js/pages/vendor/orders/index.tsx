@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
 import { useTableSort } from '@/hooks/use-table-sort';
@@ -16,6 +16,10 @@ import {
     MapPin,
     LayoutList,
     Table as TableIcon,
+    ExternalLink,
+    Store as StoreIcon,
+    Eye,
+    Loader2,
 } from 'lucide-react';
 
 interface OrderItemData {
@@ -26,7 +30,8 @@ interface OrderItemData {
     fulfillment_status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
     created_at: string;
     product_name: { en: string; ar: string };
-    product?: { sku: string };
+    product?: { id?: number; sku?: string; slug?: string };
+    store?: { id: number; name: { en: string; ar: string }; slug: string };
     order: {
         order_number: string;
         created_at: string;
@@ -68,8 +73,15 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
         { key: 'fulfillment_status', label: t('sort.status') },
     ];
 
+    const [processingItem, setProcessingItem] = useState<{ id: number; status: string } | null>(null);
+
     const updateStatus = (id: number, status: string) => {
-        router.patch(`/vendor/orders/${id}/status`, { status });
+        if (processingItem) return;
+        setProcessingItem({ id, status });
+        router.patch(`/vendor/orders/${id}/status`, { status }, {
+            preserveScroll: true,
+            onFinish: () => setProcessingItem(null),
+        });
     };
 
     return (
@@ -195,15 +207,38 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                     ) : (
                                         sortedItems.map((item) => (
                                             <tr key={item.id} className="hover:bg-muted/30 transition-colors">
-                                                <td className="py-3 px-4 font-bold text-foreground">
-                                                    #{item.order?.order_number}
+                                                <td
+                                                    className="py-3 px-4 font-bold text-foreground cursor-pointer hover:bg-primary/5 transition-colors group/cell"
+                                                    onClick={() => item.order?.order_number && router.visit(`/vendor/orders/${item.order.order_number}`)}
+                                                >
+                                                    <Link
+                                                        href={`/vendor/orders/${item.order?.order_number}`}
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        className="inline-flex items-center gap-1.5 text-primary hover:underline group"
+                                                        title="View Order Details & Actions"
+                                                    >
+                                                        <span>#{item.order?.order_number}</span>
+                                                        <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary transition-colors" />
+                                                    </Link>
                                                 </td>
                                                 <td className="py-3 px-4">
                                                     <div className="font-semibold text-foreground">
-                                                        {resolveBilingual(item.product_name, 'Product')}
+                                                        <Link
+                                                            href={`/vendor/orders/${item.order?.order_number}`}
+                                                            className="hover:text-primary hover:underline inline-flex items-center gap-1 group"
+                                                        >
+                                                            <span>{resolveBilingual(item.product_name, 'Product')}</span>
+                                                            <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary transition-colors" />
+                                                        </Link>
                                                     </div>
-                                                    <div className="text-[11px] text-muted-foreground">
-                                                        Customer: {item.order?.user?.name}
+                                                    <div className="text-[11px] text-muted-foreground flex items-center gap-2 mt-0.5">
+                                                        <span>Customer: {item.order?.user?.name}</span>
+                                                        {item.store && (
+                                                            <Link href={`/stores/${item.store.slug}`} className="inline-flex items-center gap-1 hover:text-primary hover:underline">
+                                                                • <StoreIcon className="size-3 text-primary" />
+                                                                <span>{resolveBilingual(item.store.name)}</span>
+                                                            </Link>
+                                                        )}
                                                     </div>
                                                 </td>
                                                 <td className="py-3 px-4 font-medium">
@@ -234,23 +269,38 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                 </td>
                                                 <td className="py-3 px-4 text-end">
                                                     <div className="flex items-center justify-end gap-1.5">
+                                                        <Button size="sm" variant="ghost" asChild className="h-7 w-7 p-0" title="Inspect order details">
+                                                            <Link href={`/vendor/orders/${item.order?.order_number}`}>
+                                                                <Eye className="size-3.5 text-muted-foreground" />
+                                                            </Link>
+                                                        </Button>
                                                         {item.fulfillment_status === 'pending' && (
                                                             <>
                                                                 <Button
                                                                     size="sm"
+                                                                    disabled={processingItem !== null}
                                                                     onClick={() => updateStatus(item.id, 'processing')}
-                                                                    className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                                                    className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-60"
                                                                 >
-                                                                    <CheckCircle2 className="size-3" />
+                                                                    {processingItem?.id === item.id && processingItem?.status === 'processing' ? (
+                                                                        <Loader2 className="size-3 animate-spin" />
+                                                                    ) : (
+                                                                        <CheckCircle2 className="size-3" />
+                                                                    )}
                                                                     <span>Accept</span>
                                                                 </Button>
                                                                 <Button
                                                                     size="sm"
                                                                     variant="outline"
+                                                                    disabled={processingItem !== null}
                                                                     onClick={() => updateStatus(item.id, 'cancelled')}
-                                                                    className="h-7 text-xs gap-1 text-destructive border-destructive/30 hover:bg-destructive/10"
+                                                                    className="h-7 text-xs gap-1 text-destructive border-destructive/30 hover:bg-destructive/10 disabled:opacity-60"
                                                                 >
-                                                                    <XCircle className="size-3" />
+                                                                    {processingItem?.id === item.id && processingItem?.status === 'cancelled' ? (
+                                                                        <Loader2 className="size-3 animate-spin" />
+                                                                    ) : (
+                                                                        <XCircle className="size-3" />
+                                                                    )}
                                                                     <span>Decline</span>
                                                                 </Button>
                                                             </>
@@ -259,10 +309,15 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                         {item.fulfillment_status === 'processing' && (
                                                             <Button
                                                                 size="sm"
+                                                                disabled={processingItem !== null}
                                                                 onClick={() => updateStatus(item.id, 'shipped')}
-                                                                className="h-7 text-xs gap-1"
+                                                                className="h-7 text-xs gap-1 disabled:opacity-60"
                                                             >
-                                                                <Truck className="size-3" />
+                                                                {processingItem?.id === item.id && processingItem?.status === 'shipped' ? (
+                                                                    <Loader2 className="size-3 animate-spin" />
+                                                                ) : (
+                                                                    <Truck className="size-3" />
+                                                                )}
                                                                 <span>Ship</span>
                                                             </Button>
                                                         )}
@@ -270,10 +325,15 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                         {item.fulfillment_status === 'shipped' && (
                                                             <Button
                                                                 size="sm"
+                                                                disabled={processingItem !== null}
                                                                 onClick={() => updateStatus(item.id, 'delivered')}
-                                                                className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                                                className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-60"
                                                             >
-                                                                <PackageCheck className="size-3" />
+                                                                {processingItem?.id === item.id && processingItem?.status === 'delivered' ? (
+                                                                    <Loader2 className="size-3 animate-spin" />
+                                                                ) : (
+                                                                    <PackageCheck className="size-3" />
+                                                                )}
                                                                 <span>Deliver</span>
                                                             </Button>
                                                         )}
@@ -302,9 +362,13 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border/60">
                                         <div>
                                             <div className="flex items-center gap-2.5">
-                                                <span className="font-bold text-base text-foreground">
-                                                    Order #{item.order?.order_number}
-                                                </span>
+                                                <Link
+                                                    href={`/vendor/orders/${item.order?.order_number}`}
+                                                    className="font-bold text-base text-foreground hover:text-primary transition-colors inline-flex items-center gap-1.5 group"
+                                                >
+                                                    <span>Order #{item.order?.order_number}</span>
+                                                    <ExternalLink className="size-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
+                                                </Link>
                                                 <span
                                                     className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${
                                                         item.fulfillment_status === 'pending'
@@ -340,33 +404,63 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                     <div className="p-3.5 rounded-xl bg-muted/40 border border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                                         <div>
                                             <div className="font-bold text-sm text-foreground">
-                                                {resolveBilingual(item.product_name, 'Product')}
+                                                <Link
+                                                    href={`/vendor/orders/${item.order?.order_number}`}
+                                                    className="hover:text-primary hover:underline inline-flex items-center gap-1 group"
+                                                >
+                                                    <span>{resolveBilingual(item.product_name, 'Product')}</span>
+                                                    <ExternalLink className="size-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
+                                                </Link>
                                             </div>
                                             <div className="text-muted-foreground mt-0.5">
                                                 Qty: <span className="font-semibold text-foreground">{item.quantity}</span> • Unit Price: ${Number(item.price).toFixed(2)}
+                                                {item.store && (
+                                                    <span className="ms-2">
+                                                        • Store:{' '}
+                                                        <Link href={`/stores/${item.store.slug}`} className="text-primary hover:underline font-medium">
+                                                            {resolveBilingual(item.store.name)}
+                                                        </Link>
+                                                    </span>
+                                                )}
                                             </div>
                                         </div>
 
-                                        {/* Action Buttons to Accept or Decline */}
+                                        {/* Action Buttons to Accept or Decline & View Details */}
                                         <div className="flex flex-wrap items-center gap-2 pt-2 sm:pt-0">
+                                            <Button size="sm" variant="outline" asChild className="h-8 gap-1.5 font-semibold">
+                                                <Link href={`/vendor/orders/${item.order?.order_number}`}>
+                                                    <Eye className="size-3.5" />
+                                                    <span>View Details</span>
+                                                </Link>
+                                            </Button>
                                             {item.fulfillment_status === 'pending' && (
                                                 <>
                                                     <Button
                                                         size="sm"
+                                                        disabled={processingItem !== null}
                                                         onClick={() => updateStatus(item.id, 'processing')}
-                                                        className="h-8 gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                                                        className="h-8 gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-60"
                                                     >
-                                                        <CheckCircle2 className="size-3.5" />
+                                                        {processingItem?.id === item.id && processingItem?.status === 'processing' ? (
+                                                            <Loader2 className="size-3.5 animate-spin" />
+                                                        ) : (
+                                                            <CheckCircle2 className="size-3.5" />
+                                                        )}
                                                         <span>Accept Order</span>
                                                     </Button>
 
                                                     <Button
                                                         size="sm"
                                                         variant="outline"
+                                                        disabled={processingItem !== null}
                                                         onClick={() => updateStatus(item.id, 'cancelled')}
-                                                        className="h-8 gap-1.5 font-semibold text-destructive border-destructive/30 hover:bg-destructive/10"
+                                                        className="h-8 gap-1.5 font-semibold text-destructive border-destructive/30 hover:bg-destructive/10 disabled:opacity-60"
                                                     >
-                                                        <XCircle className="size-3.5" />
+                                                        {processingItem?.id === item.id && processingItem?.status === 'cancelled' ? (
+                                                            <Loader2 className="size-3.5 animate-spin" />
+                                                        ) : (
+                                                            <XCircle className="size-3.5" />
+                                                        )}
                                                         <span>Decline</span>
                                                     </Button>
                                                 </>
@@ -375,10 +469,15 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                             {item.fulfillment_status === 'processing' && (
                                                 <Button
                                                     size="sm"
+                                                    disabled={processingItem !== null}
                                                     onClick={() => updateStatus(item.id, 'shipped')}
-                                                    className="h-8 gap-1.5 font-semibold"
+                                                    className="h-8 gap-1.5 font-semibold disabled:opacity-60"
                                                 >
-                                                    <Truck className="size-3.5" />
+                                                    {processingItem?.id === item.id && processingItem?.status === 'shipped' ? (
+                                                        <Loader2 className="size-3.5 animate-spin" />
+                                                    ) : (
+                                                        <Truck className="size-3.5" />
+                                                    )}
                                                     <span>Mark as Shipped</span>
                                                 </Button>
                                             )}
@@ -386,10 +485,15 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                             {item.fulfillment_status === 'shipped' && (
                                                 <Button
                                                     size="sm"
+                                                    disabled={processingItem !== null}
                                                     onClick={() => updateStatus(item.id, 'delivered')}
-                                                    className="h-8 gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                                                    className="h-8 gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-60"
                                                 >
-                                                    <PackageCheck className="size-3.5" />
+                                                    {processingItem?.id === item.id && processingItem?.status === 'delivered' ? (
+                                                        <Loader2 className="size-3.5 animate-spin" />
+                                                    ) : (
+                                                        <PackageCheck className="size-3.5" />
+                                                    )}
                                                     <span>Mark as Delivered</span>
                                                 </Button>
                                             )}

@@ -31,6 +31,7 @@ import {
     ChevronRight,
     ChevronLeft,
     Sparkles,
+    Wallet,
 } from 'lucide-react';
 
 interface SavedAddress {
@@ -82,12 +83,14 @@ interface CheckoutProps {
     addresses?: SavedAddress[];
     paymentMethods?: SavedPaymentMethod[];
     shippingOptions?: ShippingOption[];
+    walletBalance?: number;
 }
 
 export default function CheckoutPage({
     addresses = [],
     paymentMethods = [],
     shippingOptions = [],
+    walletBalance = 0,
 }: CheckoutProps) {
     const { items, updateQuantity, removeItem, clearCart, subtotal } = useCart();
     const { t, isRtl, resolveBilingual } = useLocale();
@@ -237,10 +240,15 @@ export default function CheckoutPage({
         setCouponError(null);
     };
 
-    // --- 4. Grand Totals ---
+    // --- 4. Wallet & Grand Totals ---
+    const [useWalletBalance, setUseWalletBalance] = useState(false);
     const taxableAmount = Math.max(0, subtotal - discountAmount);
     const estimatedTax = subtotal > 0 ? Math.round(taxableAmount * 0.05 * 100) / 100 : 0;
-    const grandTotal = Math.max(0, taxableAmount + shippingFee + estimatedTax);
+    const totalBeforeWallet = Math.max(0, taxableAmount + shippingFee + estimatedTax);
+    const appliedWalletAmount = useWalletBalance && walletBalance > 0
+        ? Math.min(walletBalance, totalBeforeWallet)
+        : 0;
+    const grandTotal = Math.max(0, totalBeforeWallet - appliedWalletAmount);
 
     // --- 5. Payment Method State ---
     const [paymentMethod, setPaymentMethod] = useState<'cash_on_delivery' | 'credit_card' | 'apple_pay'>(
@@ -254,6 +262,12 @@ export default function CheckoutPage({
     const handlePlaceOrder = (e: React.FormEvent) => {
         e.preventDefault();
         if (items.length === 0) return;
+
+        // If guest is not logged in, preserve cart and redirect to login
+        if (!auth?.user) {
+            router.visit('/login?redirect=/checkout');
+            return;
+        }
 
         // Validation for address
         if (
@@ -290,12 +304,16 @@ export default function CheckoutPage({
                     postal_code: activeAddress.postal_code || '',
                 },
                 coupon_code: appliedCoupon?.code || null,
-                payment_method: paymentMethod,
+                use_wallet_balance: useWalletBalance,
+                payment_method: grandTotal === 0 && useWalletBalance ? 'wallet' : paymentMethod,
                 notes: orderNotes || null,
             },
             {
-                onSuccess: () => {
-                    clearCart();
+                onSuccess: (page: any) => {
+                    // Only clear cart when order was genuinely created and redirected to order details
+                    if (page?.url?.includes('/orders/')) {
+                        clearCart();
+                    }
                 },
                 onError: (errors) => {
                     setIsSubmitting(false);
@@ -347,6 +365,37 @@ export default function CheckoutPage({
                         <div className="mb-6 p-4 rounded-2xl bg-destructive/10 border border-destructive/30 text-destructive text-xs font-semibold flex items-center gap-2.5">
                             <AlertCircle className="size-4.5 shrink-0" />
                             <span>{submitError}</span>
+                        </div>
+                    )}
+
+                    {/* Guest Checkout Notice */}
+                    {!auth?.user && items.length > 0 && (
+                        <div className="mb-8 p-4.5 rounded-3xl bg-primary/10 border border-primary/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs shadow-xs">
+                            <div className="flex items-center gap-3">
+                                <div className="size-10 rounded-2xl bg-primary/20 text-primary flex items-center justify-center shrink-0">
+                                    <ShieldCheck className="size-5" />
+                                </div>
+                                <div>
+                                    <p className="font-extrabold text-sm text-foreground">
+                                        {t('checkout.guest_banner_title', 'Checkout as Guest or Sign In')}
+                                    </p>
+                                    <p className="text-muted-foreground text-xs mt-0.5">
+                                        {t('checkout.guest_banner_sub', 'Please sign in or create an account to finalize your order. Your cart items will remain saved in your browser.')}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                                <Button asChild size="sm" variant="outline" className="rounded-full text-xs font-bold bg-card">
+                                    <Link href="/login?redirect=/checkout">
+                                        <span>{t('nav.signin', 'Sign In')}</span>
+                                    </Link>
+                                </Button>
+                                <Button asChild size="sm" className="rounded-full text-xs font-bold shadow-xs">
+                                    <Link href="/register?redirect=/checkout">
+                                        <span>{t('nav.signup', 'Create Account')}</span>
+                                    </Link>
+                                </Button>
+                            </div>
                         </div>
                     )}
 
@@ -832,6 +881,40 @@ export default function CheckoutPage({
                                             </h2>
                                         </div>
 
+                                        {/* Wallet / Refund Balance Option */}
+                                        {walletBalance > 0 && (
+                                            <div className={`p-4 rounded-2xl border-2 transition-all mb-4 ${
+                                                useWalletBalance
+                                                    ? 'border-emerald-500 bg-emerald-500/10 shadow-xs'
+                                                    : 'border-border/70 bg-card hover:border-emerald-500/50'
+                                            }`}>
+                                                <label className="flex items-center justify-between cursor-pointer gap-3">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="size-9 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                                            <Wallet className="size-5" />
+                                                        </div>
+                                                        <div>
+                                                            <div className="font-bold text-xs text-foreground flex items-center gap-2 flex-wrap">
+                                                                <span>Use Account Wallet Balance</span>
+                                                                <span className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                                                                    ${Number(walletBalance).toFixed(2)} Available
+                                                                </span>
+                                                            </div>
+                                                            <div className="text-[10px] text-muted-foreground mt-0.5">
+                                                                Apply refund money and store credit to pay for this order.
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={useWalletBalance}
+                                                        onChange={(e) => setUseWalletBalance(e.target.checked)}
+                                                        className="size-5 rounded border-input text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                                                    />
+                                                </label>
+                                            </div>
+                                        )}
+
                                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                             <div
                                                 onClick={() => setPaymentMethod('cash_on_delivery')}
@@ -1025,6 +1108,17 @@ export default function CheckoutPage({
                                                 </span>
                                             </div>
 
+                                            {/* Wallet Balance Applied */}
+                                            {appliedWalletAmount > 0 && (
+                                                <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-semibold animate-in fade-in-50">
+                                                    <span className="flex items-center gap-1">
+                                                        <Wallet className="size-3" />
+                                                        <span>Wallet Balance Applied</span>
+                                                    </span>
+                                                    <span>-${appliedWalletAmount.toFixed(2)}</span>
+                                                </div>
+                                            )}
+
                                             {/* Grand Total */}
                                             <div className="pt-3 border-t-2 border-border/80 flex items-center justify-between">
                                                 <div>
@@ -1048,7 +1142,14 @@ export default function CheckoutPage({
                                             disabled={isSubmitting || items.length === 0}
                                             className="w-full h-12 rounded-2xl font-extrabold text-sm shadow-md gap-2 cursor-pointer"
                                         >
-                                            {isSubmitting ? (
+                                            {!auth?.user ? (
+                                                <>
+                                                    <Lock className="size-4" />
+                                                    <span>
+                                                        {t('checkout.signin_to_place_order', 'Sign In to Place Order')} • ${grandTotal.toFixed(2)}
+                                                    </span>
+                                                </>
+                                            ) : isSubmitting ? (
                                                 <>
                                                     <Loader2 className="size-4 animate-spin" />
                                                     <span>Processing Order...</span>

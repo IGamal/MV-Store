@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Head, useForm, router } from '@inertiajs/react';
+import { Head, useForm, router, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
 import { useTableSort } from '@/hooks/use-table-sort';
@@ -27,6 +27,7 @@ interface CategoryItem {
     order: number;
     is_active: boolean;
     products_count: number;
+    created_at?: string;
     parent?: { id: number; name: { en: string; ar: string } };
 }
 
@@ -41,9 +42,10 @@ export default function AdminCategories({ categories = [], parentCategories = []
     const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
 
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<CategoryItem>(categories, {
-        defaultKey: 'name.en',
-        defaultDirection: 'asc',
+        defaultKey: 'created_at',
+        defaultDirection: 'desc',
         selectors: {
+            created_at: (cat) => (cat.created_at ? new Date(cat.created_at).getTime() : cat.id),
             'parent.name': (cat) => cat.parent ? resolveBilingual(cat.parent.name) : '',
             'is_active': (cat) => (cat.is_active ? 1 : 0),
         },
@@ -203,7 +205,12 @@ export default function AdminCategories({ categories = [], parentCategories = []
                                     sortedItems.map((cat) => (
                                         <tr key={cat.id} className="hover:bg-muted/30 transition-colors">
                                             <td className="py-3 px-4 font-semibold text-foreground">
-                                                {cat.name?.en}
+                                                <Link
+                                                    href={`/admin/categories/${cat.id}`}
+                                                    className="hover:text-primary hover:underline transition-colors font-semibold inline-flex items-center gap-1"
+                                                >
+                                                    {cat.name?.en}
+                                                </Link>
                                             </td>
                                             <td className="py-3 px-4 font-arabic font-medium">
                                                 {cat.name?.ar}

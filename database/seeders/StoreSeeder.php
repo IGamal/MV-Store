@@ -110,6 +110,29 @@ class StoreSeeder extends Seeder
             ]
         );
 
+        // Second Demo Store for Multi-Storefront demonstration
+        $secondStore = Store::firstOrCreate(
+            ['slug' => 'apex-audio-labs'],
+            [
+                'user_id' => $vendorUser->id,
+                'name' => [
+                    'en' => 'Apex Audio Labs',
+                    'ar' => 'معامل أبيكس للصوتيات',
+                ],
+                'description' => [
+                    'en' => 'High-fidelity audio equipment, studio monitoring headphones, and pro microphones.',
+                    'ar' => 'أجهزة صوتية فائقة الدقة وسماعات استوديو وميكروفونات احترافية.',
+                ],
+                'email' => 'audio@apex-audio.com',
+                'phone' => '+966500000099',
+                'address' => 'Jeddah, Audio Tech Zone',
+                'status' => 'approved',
+                'is_featured' => true,
+                'commission_rate' => 10.00,
+                'balance' => 450.00,
+            ]
+        );
+
         // Customer Demo Accounts
         $customer = User::firstOrCreate(
             ['email' => 'user@mv-store.com'],
