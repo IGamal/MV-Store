@@ -20,7 +20,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Package, ExternalLink, Clock, Store, Palette, HardDrive, Ruler, Image as ImageIcon } from 'lucide-react';
+import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Package, ExternalLink, Clock, Store, Palette, HardDrive, Ruler, Image as ImageIcon, Download, Upload, FileSpreadsheet } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface ProductItem {
     id: number;
@@ -68,6 +69,9 @@ export default function VendorProducts({
     const { t, resolveBilingual } = useLocale();
     const [modalOpen, setModalOpen] = useState(false);
     const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
+    const [importModalOpen, setImportModalOpen] = useState(false);
+    const [importFile, setImportFile] = useState<File | null>(null);
+    const [isImporting, setIsImporting] = useState(false);
 
     const availableStores = stores && stores.length > 0 ? stores : (store ? [store] : []);
 
@@ -233,6 +237,25 @@ export default function VendorProducts({
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
+                        <a
+                            href="/vendor/products-export-csv"
+                            className="inline-flex items-center justify-center h-9 px-3 text-xs font-semibold rounded-md border border-input bg-card hover:bg-accent hover:text-accent-foreground gap-1.5 transition-colors shadow-xs"
+                            title="Export Catalog to CSV"
+                        >
+                            <Download className="size-4 text-emerald-600 dark:text-emerald-400" />
+                            <span>Export CSV</span>
+                        </a>
+
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-9 gap-1.5 font-semibold text-xs"
+                            onClick={() => setImportModalOpen(true)}
+                        >
+                            <Upload className="size-4 text-primary" />
+                            <span>Import CSV</span>
+                        </Button>
+
                         <Button variant="outline" size="sm" asChild className="h-9 gap-1.5 font-semibold">
                             <Link href="/vendor/stores">
                                 <Store className="size-4" />
@@ -714,6 +737,72 @@ export default function VendorProducts({
                             </Button>
                             <Button type="submit" disabled={form.processing}>
                                 {t('action.save')}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+            {/* Import CSV Modal */}
+            <Dialog open={importModalOpen} onOpenChange={setImportModalOpen}>
+                <DialogContent className="max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <FileSpreadsheet className="size-5 text-primary" />
+                            <span>Bulk Product Import</span>
+                        </DialogTitle>
+                        <DialogDescription>
+                            Upload a UTF-8 CSV file containing products. Expected columns: name_en, name_ar, description_en, description_ar, price, sku, stock_quantity.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            if (!importFile) {
+                                toast.error('Please select a CSV file to upload.');
+                                return;
+                            }
+                            setIsImporting(true);
+                            const formData = new FormData();
+                            formData.append('csv_file', importFile);
+                            if (selectedStoreId) {
+                                formData.append('store_id', String(selectedStoreId));
+                            }
+                            router.post('/vendor/products-import-csv', formData, {
+                                preserveScroll: true,
+                                onSuccess: () => {
+                                    setImportModalOpen(false);
+                                    setImportFile(null);
+                                    toast.success('Products imported successfully.');
+                                },
+                                onError: () => {
+                                    toast.error('Failed to import CSV. Please ensure valid file format.');
+                                },
+                                onFinish: () => setIsImporting(false),
+                            });
+                        }}
+                        className="space-y-4 pt-2"
+                    >
+                        <div className="space-y-2">
+                            <Label htmlFor="csv_file">CSV Spreadsheet (.csv)</Label>
+                            <Input
+                                id="csv_file"
+                                type="file"
+                                accept=".csv,text/csv"
+                                onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+                                required
+                            />
+                        </div>
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={isImporting}
+                                onClick={() => setImportModalOpen(false)}
+                            >
+                                {t('action.cancel')}
+                            </Button>
+                            <Button type="submit" disabled={!importFile || isImporting}>
+                                {isImporting ? 'Importing...' : 'Upload & Import'}
                             </Button>
                         </DialogFooter>
                     </form>

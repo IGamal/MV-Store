@@ -190,13 +190,15 @@ class CheckoutController extends Controller
             $orderItemsData = [];
 
             foreach ($validated['items'] as $cartItem) {
-                $product = Product::with('store')->findOrFail($cartItem['id']);
+                $product = Product::with(['store', 'category'])->findOrFail($cartItem['id']);
                 $qty = (int) $cartItem['quantity'];
                 $unitPrice = (float) $product->price;
                 $lineTotal = $unitPrice * $qty;
                 $subtotal += $lineTotal;
 
-                $commissionRate = (float) ($product->store->commission_rate ?? 10.00);
+                // Feature 2: Custom Commission Rules (Category override -> Store rate -> 10% default)
+                $categoryCommission = $product->category?->commission_rate;
+                $commissionRate = $categoryCommission !== null ? (float) $categoryCommission : (float) ($product->store->commission_rate ?? 10.00);
                 $vendorEarning = round($lineTotal * (1 - ($commissionRate / 100)), 2);
 
                 $orderItemsData[] = [

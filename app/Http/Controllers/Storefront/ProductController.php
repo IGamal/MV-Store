@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Storefront;
 
 use App\Http\Controllers\Controller;
+use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\ProductQuestion;
 use App\Models\Review;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -58,11 +60,45 @@ class ProductController extends Controller
             ->take(4)
             ->get(['id', 'store_id', 'category_id', 'name', 'slug', 'price', 'compare_at_price', 'rating_cache', 'reviews_count', 'stock_quantity', 'thumbnail']);
 
+        // Product Public Q&A
+        $questions = ProductQuestion::with(['user:id,name', 'answers.user:id,name,role'])
+            ->where('product_id', $product->id)
+            ->where('is_approved', true)
+            ->latest()
+            ->get();
+
+        // Frequently Bought Together (Smart Bundling)
+        $coOrderIds = OrderItem::where('product_id', $product->id)
+            ->pluck('order_id')
+            ->unique();
+
+        $frequentlyBoughtTogether = Product::with(['images:id,product_id,image_path,is_primary'])
+            ->where('status', 'published')
+            ->where('id', '!=', $product->id)
+            ->whereIn('id', function ($query) use ($coOrderIds) {
+                $query->select('product_id')
+                    ->from('order_items')
+                    ->whereIn('order_id', $coOrderIds);
+            })
+            ->take(2)
+            ->get(['id', 'name', 'slug', 'price', 'thumbnail']);
+
+        if ($frequentlyBoughtTogether->isEmpty()) {
+            $frequentlyBoughtTogether = Product::with(['images:id,product_id,image_path,is_primary'])
+                ->where('status', 'published')
+                ->where('category_id', $product->category_id)
+                ->where('id', '!=', $product->id)
+                ->take(2)
+                ->get(['id', 'name', 'slug', 'price', 'thumbnail']);
+        }
+
         return Inertia::render('products/show', [
             'product' => $product,
             'reviews' => $approvedReviews,
             'userReview' => $userReview,
             'relatedProducts' => $relatedProducts,
+            'questions' => $questions,
+            'frequentlyBoughtTogether' => $frequentlyBoughtTogether,
         ]);
     }
 }

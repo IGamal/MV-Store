@@ -6,6 +6,17 @@ import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { toast } from 'sonner';
 import {
     Store as StoreIcon,
     ShieldCheck,
@@ -121,6 +132,14 @@ interface StoreShowProps {
         rating?: string;
         tab?: 'products' | 'reviews' | 'about';
     };
+    sellerReviews?: Array<{
+        id: number;
+        rating: number;
+        comment?: string | null;
+        vendor_reply?: string | null;
+        created_at: string;
+        user?: { name: string } | null;
+    }>;
 }
 
 export default function StoreShow({
@@ -130,6 +149,7 @@ export default function StoreShow({
     reviews,
     stats,
     filters,
+    sellerReviews = [],
 }: StoreShowProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
     const { addItem } = useCart();
@@ -143,11 +163,67 @@ export default function StoreShow({
     const [sortBy, setSortBy] = useState(filters.sort || 'featured');
     const [selectedRating, setSelectedRating] = useState(filters.rating || '');
 
+    const [chatModalOpen, setChatModalOpen] = useState(false);
+    const [chatMessage, setChatMessage] = useState('');
+    const [sellerRating, setSellerRating] = useState(5);
+    const [sellerComment, setSellerComment] = useState('');
+    const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+
     const storeName = resolveBilingual(store.name, 'Store');
     const storeDesc = resolveBilingual(
         store.description,
         'Verified independent merchant offering guaranteed quality with platform escrow security.'
     );
+
+    const { auth } = usePage<{ auth?: { user?: any } }>().props;
+    const [isSendingChat, setIsSendingChat] = useState(false);
+
+    const handleSendMessage = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!chatMessage.trim()) return;
+        setIsSendingChat(true);
+        router.post(
+            `/stores/${store.id}/chat`,
+            { message: chatMessage },
+            {
+                onSuccess: () => {
+                    setChatModalOpen(false);
+                    setChatMessage('');
+                    toast.success('Your message has been sent to the store owner.');
+                },
+                onError: () => {
+                    toast.error('Failed to send message.');
+                },
+                onFinish: () => setIsSendingChat(false),
+            }
+        );
+    };
+
+    const handleSubmitSellerReview = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!auth?.user) {
+            router.get('/login');
+            return;
+        }
+        setIsSubmittingReview(true);
+        router.post(
+            `/stores/${store.id}/reviews`,
+            {
+                rating: sellerRating,
+                comment: sellerComment,
+            },
+            {
+                onSuccess: () => {
+                    setSellerComment('');
+                    toast.success('Thank you! Your seller rating has been submitted.');
+                },
+                onError: () => {
+                    toast.error('Failed to submit review.');
+                },
+                onFinish: () => setIsSubmittingReview(false),
+            }
+        );
+    };
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
@@ -294,11 +370,21 @@ export default function StoreShow({
 
                         {/* Store Actions */}
                         <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 shrink-0">
-                            <Button asChild variant="outline" size="sm" className="rounded-xl text-xs font-bold gap-1.5">
-                                <Link href="/help">
-                                    <MessageSquare className="size-3.5 text-primary" />
-                                    <span>{t('store.ask_question')}</span>
-                                </Link>
+                            <Button
+                                type="button"
+                                onClick={() => {
+                                    if (!auth?.user) {
+                                        router.get('/login');
+                                        return;
+                                    }
+                                    setChatModalOpen(true);
+                                }}
+                                variant="default"
+                                size="sm"
+                                className="rounded-xl text-xs font-bold gap-1.5 shadow-xs"
+                            >
+                                <MessageSquare className="size-3.5" />
+                                <span>Message Merchant</span>
                             </Button>
                         </div>
                     </div>
@@ -645,6 +731,138 @@ export default function StoreShow({
                             </div>
                         </div>
 
+                        {/* Seller Reviews (Feature 14) */}
+                        <div className="bg-card border border-border/80 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-5">
+                                <div>
+                                    <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                                        <ShieldCheck className="size-5 text-primary" />
+                                        <span>Seller Ratings & Experience</span>
+                                    </h3>
+                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                        Customer ratings evaluating seller communication, shipping speed, and packaging.
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Submit Seller Review Form */}
+                            <form onSubmit={handleSubmitSellerReview} className="p-4 sm:p-5 rounded-2xl bg-muted/20 border border-border/60 space-y-4">
+                                <h4 className="text-xs font-bold text-foreground">
+                                    {auth?.user ? 'Rate & Review This Seller' : 'Sign in to rate this seller'}
+                                </h4>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xs text-muted-foreground">Rating:</span>
+                                    <div className="flex items-center gap-1">
+                                        {[1, 2, 3, 4, 5].map((star) => (
+                                            <button
+                                                key={star}
+                                                type="button"
+                                                onClick={() => setSellerRating(star)}
+                                                className="p-1 hover:scale-110 transition-transform cursor-pointer"
+                                            >
+                                                <Star
+                                                    className={`size-5 ${
+                                                        star <= sellerRating
+                                                            ? 'fill-amber-400 text-amber-400'
+                                                            : 'text-muted-foreground/30'
+                                                    }`}
+                                                />
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <span className="text-xs font-bold text-amber-500 ms-1">
+                                        {sellerRating} / 5 Stars
+                                    </span>
+                                </div>
+
+                                <Textarea
+                                    value={sellerComment}
+                                    onChange={(e) => setSellerComment(e.target.value)}
+                                    placeholder="Share your experience with this vendor (e.g. fast dispatch, responsive communication, authentic packaging)..."
+                                    rows={3}
+                                    className="text-xs resize-none"
+                                    disabled={!auth?.user}
+                                />
+
+                                <div className="flex justify-end">
+                                    {auth?.user ? (
+                                        <Button
+                                            type="submit"
+                                            size="sm"
+                                            disabled={isSubmittingReview || !sellerComment.trim()}
+                                            className="rounded-xl text-xs font-bold"
+                                        >
+                                            {isSubmittingReview ? 'Submitting...' : 'Submit Seller Review'}
+                                        </Button>
+                                    ) : (
+                                        <Button asChild size="sm" variant="outline" className="rounded-xl text-xs font-bold">
+                                            <Link href="/login">Sign in to Review</Link>
+                                        </Button>
+                                    )}
+                                </div>
+                            </form>
+
+                            {/* Seller Reviews List */}
+                            {sellerReviews.length === 0 ? (
+                                <p className="text-xs text-muted-foreground italic text-center py-4">
+                                    No seller-specific ratings yet. Be the first customer to leave feedback!
+                                </p>
+                            ) : (
+                                <div className="space-y-4">
+                                    {sellerReviews.map((sr) => (
+                                        <div key={sr.id} className="p-4 rounded-2xl bg-muted/15 border border-border/50 space-y-2.5">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-2.5">
+                                                    <div className="size-7 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center">
+                                                        {sr.user?.name?.charAt(0) || 'U'}
+                                                    </div>
+                                                    <div>
+                                                        <span className="font-bold text-xs text-foreground block">
+                                                            {sr.user?.name || 'Verified Buyer'}
+                                                        </span>
+                                                        <span className="text-[10px] text-muted-foreground">
+                                                            {new Date(sr.created_at).toLocaleDateString([], {
+                                                                year: 'numeric',
+                                                                month: 'short',
+                                                                day: 'numeric',
+                                                            })}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                {renderStars(sr.rating, 'size-3.5')}
+                                            </div>
+
+                                            {sr.comment && (
+                                                <p className="text-xs text-foreground leading-relaxed ps-9">
+                                                    {sr.comment}
+                                                </p>
+                                            )}
+
+                                            {/* Vendor Reply */}
+                                            {sr.vendor_reply && (
+                                                <div className="ms-9 mt-2 p-3 rounded-xl bg-primary/5 border border-primary/20 space-y-1">
+                                                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-primary">
+                                                        <StoreIcon className="size-3" />
+                                                        <span>Merchant Response</span>
+                                                    </div>
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {sr.vendor_reply}
+                                                    </p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Product Reviews Heading */}
+                        <div className="pt-4 border-t border-border/60">
+                            <h3 className="text-base font-bold text-foreground mb-4">
+                                Product Reviews from this Store
+                            </h3>
+                        </div>
+
                         {/* Reviews Filter Active Pill */}
                         {selectedRating && (
                             <div className="flex items-center gap-2 text-xs">
@@ -822,6 +1040,59 @@ export default function StoreShow({
                     </div>
                 )}
             </div>
+
+            {/* Direct Message Merchant Modal (Feature 11) */}
+            <Dialog open={chatModalOpen} onOpenChange={setChatModalOpen}>
+                <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-base font-bold">
+                            <MessageSquare className="size-4 text-primary" />
+                            <span>Message {storeName}</span>
+                        </DialogTitle>
+                        <DialogDescription className="text-xs">
+                            Send a direct inquiry to the verified merchant. They will reply directly to your customer inbox.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={handleSendMessage} className="space-y-4 py-2">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="store-chat-message" className="text-xs font-semibold">
+                                Your Message
+                            </Label>
+                            <Textarea
+                                id="store-chat-message"
+                                value={chatMessage}
+                                onChange={(e) => setChatMessage(e.target.value)}
+                                placeholder="Ask about shipping, product availability, bulk discounts, or order support..."
+                                rows={4}
+                                required
+                                className="text-xs resize-none"
+                            />
+                        </div>
+
+                        <DialogFooter className="gap-2 sm:gap-0">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setChatModalOpen(false)}
+                                disabled={isSendingChat}
+                                className="text-xs"
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                size="sm"
+                                disabled={isSendingChat || !chatMessage.trim()}
+                                className="text-xs font-bold gap-1.5"
+                            >
+                                {isSendingChat ? 'Sending...' : 'Send Message'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </StorefrontLayout>
     );
 }

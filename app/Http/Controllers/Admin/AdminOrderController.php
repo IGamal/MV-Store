@@ -39,6 +39,7 @@ class AdminOrderController extends Controller
             'items.store.user:id,name,email,phone',
             'items.product:id,name,slug,sku,price,thumbnail',
             'returnRequests.items.orderItem.product:id,name,slug',
+            'disputes.store:id,name,slug',
         ])
         ->where('order_number', $orderNumber)
         ->firstOrFail();

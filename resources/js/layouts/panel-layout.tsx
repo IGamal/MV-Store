@@ -34,6 +34,12 @@ import {
     Headphones,
     RotateCcw,
     CheckCheck,
+    DollarSign,
+    BarChart3,
+    ShieldAlert,
+    Flame,
+    Image as ImageIcon,
+    Activity,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -118,6 +124,31 @@ export default function PanelLayout({
             href: '/admin/coupons',
             icon: Ticket,
         },
+        {
+            label: t('panel.payouts', 'Payouts'),
+            href: '/admin/payouts',
+            icon: DollarSign,
+        },
+        {
+            label: t('panel.disputes', 'Disputes'),
+            href: '/admin/disputes',
+            icon: ShieldAlert,
+        },
+        {
+            label: 'Flash Deals',
+            href: '/admin/flash-deals',
+            icon: Flame,
+        },
+        {
+            label: 'Banners CMS',
+            href: '/admin/banners',
+            icon: ImageIcon,
+        },
+        {
+            label: 'Audit Logs',
+            href: '/admin/audit-logs',
+            icon: Activity,
+        },
     ];
 
     const vendorNav: PanelNavItem[] = [
@@ -131,6 +162,10 @@ export default function PanelLayout({
             badge: newOrdersCount > 0 ? newOrdersCount : undefined,
         },
         { label: t('panel.returns'), href: '/vendor/returns', icon: RotateCcw },
+        { label: t('panel.payouts', 'Payouts'), href: '/vendor/payouts', icon: DollarSign },
+        { label: t('panel.analytics', 'Analytics'), href: '/vendor/analytics', icon: BarChart3 },
+        { label: t('panel.messages', 'Messages'), href: '/vendor/messages', icon: MessageSquare },
+        { label: t('panel.disputes', 'Disputes'), href: '/vendor/disputes', icon: ShieldAlert },
     ];
 
     const csNav: PanelNavItem[] = [

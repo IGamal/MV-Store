@@ -63,6 +63,11 @@ class Order extends Model
         return $this->hasMany(ReturnRequest::class);
     }
 
+    public function disputes(): HasMany
+    {
+        return $this->hasMany(OrderDispute::class);
+    }
+
     /**
      * Get the delivery date (or updated_at if status is delivered without explicit delivered_at).
      */

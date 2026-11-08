@@ -78,6 +78,11 @@ class Product extends Model
         return $this->hasMany(Review::class)->where('is_approved', true);
     }
 
+    public function questions(): HasMany
+    {
+        return $this->hasMany(ProductQuestion::class)->where('is_approved', true)->with('answers.user');
+    }
+
     public function cartItems(): HasMany
     {
         return $this->hasMany(CartItem::class);

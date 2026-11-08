@@ -17,6 +17,7 @@ class SupportChat extends Model
         'user_id',
         'assigned_to',
         'order_id',
+        'store_id',
         'subject',
         'category',
         'status',
@@ -46,6 +47,11 @@ class SupportChat extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function store(): BelongsTo
+    {
+        return $this->belongsTo(Store::class);
     }
 
     public function messages(): HasMany

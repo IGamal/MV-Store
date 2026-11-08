@@ -59,6 +59,7 @@ class AdminCategoryController extends Controller
             'icon' => 'nullable|string|max:100',
             'order' => 'nullable|integer',
             'is_active' => 'boolean',
+            'commission_rate' => 'nullable|numeric|min:0|max:100',
         ]);
 
         $slug = ! empty($validated['slug'])
@@ -87,6 +88,7 @@ class AdminCategoryController extends Controller
             'icon' => $validated['icon'] ?? 'Folder',
             'order' => $validated['order'] ?? 0,
             'is_active' => $request->boolean('is_active', true),
+            'commission_rate' => isset($validated['commission_rate']) && $validated['commission_rate'] !== '' ? (float) $validated['commission_rate'] : null,
         ]);
 
         return redirect()->back()->with('status', 'Category created successfully.');
@@ -104,6 +106,7 @@ class AdminCategoryController extends Controller
             'icon' => 'nullable|string|max:100',
             'order' => 'nullable|integer',
             'is_active' => 'boolean',
+            'commission_rate' => 'nullable|numeric|min:0|max:100',
         ]);
 
         $slug = ! empty($validated['slug'])
@@ -124,6 +127,7 @@ class AdminCategoryController extends Controller
             'icon' => $validated['icon'] ?? $category->icon,
             'order' => $validated['order'] ?? $category->order,
             'is_active' => $request->boolean('is_active', true),
+            'commission_rate' => array_key_exists('commission_rate', $validated) && $validated['commission_rate'] !== null && $validated['commission_rate'] !== '' ? (float) $validated['commission_rate'] : null,
         ]);
 
         return redirect()->back()->with('status', 'Category updated successfully.');

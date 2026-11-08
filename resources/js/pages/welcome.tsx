@@ -120,6 +120,21 @@ interface WelcomeProps {
     categories?: CategoryItem[];
     featuredStores?: StoreItem[];
     brands?: BrandItem[];
+    banners?: Array<{
+        id: number;
+        title: { en: string; ar: string } | string;
+        image: string;
+        link?: string | null;
+        position: string;
+    }>;
+    flashDeals?: Array<{
+        id: number;
+        title: { en: string; ar: string } | string;
+        slug: string;
+        discount_percentage: string | number;
+        ends_at: string;
+        products: ProductItem[];
+    }>;
 }
 
 export default function Welcome({
@@ -127,6 +142,8 @@ export default function Welcome({
     categories = [],
     featuredStores = [],
     brands = [],
+    banners = [],
+    flashDeals = [],
 }: WelcomeProps) {
     const { auth } = usePage<{ auth: { user?: { name: string; email: string; role?: string } } }>().props;
     const { t, isRtl, resolveBilingual } = useLocale();
@@ -514,6 +531,35 @@ export default function Welcome({
                             </div>
                         </div>
                     </section>
+
+                    {/* Dynamic CMS Promotional Banners */}
+                    {banners.length > 0 && (
+                        <section className="py-6 bg-background border-b border-border/60">
+                            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {banners.map((b) => {
+                                        const bTitle = typeof b.title === 'object' ? resolveBilingual(b.title) : b.title;
+                                        return (
+                                            <a
+                                                key={b.id}
+                                                href={b.link || '#'}
+                                                className="group relative rounded-2xl overflow-hidden aspect-21/9 border border-border/70 shadow-xs block"
+                                            >
+                                                <img
+                                                    src={b.image}
+                                                    alt={bTitle}
+                                                    className="size-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                />
+                                                <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/20 to-transparent p-4 flex flex-col justify-end text-white">
+                                                    <span className="font-bold text-sm leading-tight drop-shadow-xs">{bTitle}</span>
+                                                </div>
+                                            </a>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </section>
+                    )}
 
                     {/* 4. Super Flash Deals / On Sale Products Section */}
                     {flashSaleProducts.length > 0 && (

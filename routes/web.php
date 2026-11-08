@@ -1,10 +1,15 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminAuditLogController;
+use App\Http\Controllers\Admin\AdminBannerController;
 use App\Http\Controllers\Admin\AdminBrandController;
 use App\Http\Controllers\Admin\AdminCategoryController;
 use App\Http\Controllers\Admin\AdminCouponController;
 use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminDisputeController;
+use App\Http\Controllers\Admin\AdminFlashDealController;
 use App\Http\Controllers\Admin\AdminOrderController;
+use App\Http\Controllers\Admin\AdminPayoutController;
 use App\Http\Controllers\Admin\AdminProductController;
 use App\Http\Controllers\Admin\AdminReturnController;
 use App\Http\Controllers\Admin\AdminReviewController;
@@ -12,23 +17,38 @@ use App\Http\Controllers\Admin\AdminStoreController;
 use App\Http\Controllers\Admin\AdminVendorController;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Customer\AddressController;
+use App\Http\Controllers\Customer\CustomerDisputeController;
 use App\Http\Controllers\Customer\CustomerOrderController;
 use App\Http\Controllers\Customer\CustomerReturnController;
+use App\Http\Controllers\Customer\LoyaltyController;
 use App\Http\Controllers\Customer\PaymentMethodController;
+use App\Http\Controllers\Customer\WalletController;
 use App\Http\Controllers\CustomerService\CSChatController;
 use App\Http\Controllers\CustomerService\CSDashboardController;
 use App\Http\Controllers\CustomerService\CSOrderController;
 use App\Http\Controllers\MediaUploadController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Storefront\CartTrackingController;
 use App\Http\Controllers\Storefront\CheckoutController;
+use App\Http\Controllers\Storefront\CurrencyController;
+use App\Http\Controllers\Storefront\CustomerVendorChatController;
+use App\Http\Controllers\Storefront\FlashDealController;
 use App\Http\Controllers\Storefront\HelpCenterController;
+use App\Http\Controllers\Storefront\InvoiceController;
 use App\Http\Controllers\Storefront\ProductController;
+use App\Http\Controllers\Storefront\ProductQaController;
 use App\Http\Controllers\Storefront\ReviewController;
 use App\Http\Controllers\Storefront\SearchController;
+use App\Http\Controllers\Storefront\StockAlertController;
 use App\Http\Controllers\Storefront\StoreController;
+use App\Http\Controllers\Storefront\StoreReviewController;
 use App\Http\Controllers\Storefront\WishlistController;
+use App\Http\Controllers\Vendor\VendorAnalyticsController;
 use App\Http\Controllers\Vendor\VendorDashboardController;
+use App\Http\Controllers\Vendor\VendorDisputeController;
+use App\Http\Controllers\Vendor\VendorMessagesController;
 use App\Http\Controllers\Vendor\VendorOrderController;
+use App\Http\Controllers\Vendor\VendorPayoutController;
 use App\Http\Controllers\Vendor\VendorProductController;
 use App\Http\Controllers\Vendor\VendorProfileController;
 use App\Http\Controllers\Vendor\VendorReturnController;
@@ -79,11 +99,18 @@ Route::get('/', function () {
         ->take(8)
         ->get(['id', 'name', 'slug', 'website', 'is_featured']);
 
+    $banners = \App\Models\Banner::where('is_active', true)->orderBy('order')->get();
+    $flashDeals = \App\Models\FlashDeal::with([
+        'products' => fn ($q) => $q->where('status', 'published')->take(6),
+    ])->where('is_active', true)->where('ends_at', '>', now())->take(2)->get();
+
     return Inertia::render('welcome', [
         'products' => $publishedProducts,
         'categories' => $categories,
         'featuredStores' => $featuredStores,
         'brands' => $brands,
+        'banners' => $banners,
+        'flashDeals' => $flashDeals,
     ]);
 })->name('home');
 
@@ -113,6 +140,21 @@ Route::get('products/{slug}', [ProductController::class, 'show'])->name('product
 // Public Storefront Merchant Pages
 Route::get('stores', [StoreController::class, 'index'])->name('stores.index');
 Route::get('stores/{slug}', [StoreController::class, 'show'])->name('stores.show');
+
+// Multi-Currency Switcher (Feature 10)
+Route::post('currency/switch', [CurrencyController::class, 'switch'])->name('currency.switch');
+
+// Flash Deals (Feature 15)
+Route::get('flash-deals', [FlashDealController::class, 'index'])->name('flash-deals.index');
+
+// Bilingual Printable Invoices (Feature 6)
+Route::get('orders/{orderNumber}/invoice', [InvoiceController::class, 'show'])->name('orders.invoice');
+
+// Stock Alerts (Feature 7)
+Route::post('products/{product}/stock-alert', [StockAlertController::class, 'store'])->name('products.stock-alert');
+
+// Abandoned Cart Tracker (Feature 17)
+Route::post('api/cart/track', [CartTrackingController::class, 'track'])->name('cart.track');
 
 // Public & Customer Wishlist Routes
 Route::get('wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
@@ -163,6 +205,30 @@ Route::middleware(['auth'])->group(function () {
     Route::put('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update'])->name('payment-methods.update');
     Route::patch('payment-methods/{paymentMethod}/default', [PaymentMethodController::class, 'setDefault'])->name('payment-methods.default');
     Route::delete('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'destroy'])->name('payment-methods.destroy');
+
+    // Customer <-> Vendor Chat (Feature 11)
+    Route::post('stores/{store}/chat', [CustomerVendorChatController::class, 'store'])->name('stores.chat.store');
+
+    // Customer Order Disputes (Feature 12)
+    Route::post('orders/{order}/disputes', [CustomerDisputeController::class, 'store'])->name('orders.disputes.store');
+    Route::post('disputes/{dispute}/escalate', [CustomerDisputeController::class, 'escalate'])->name('disputes.escalate');
+
+    // Product Q&A (Feature 13)
+    Route::post('products/{product}/questions', [ProductQaController::class, 'ask'])->name('products.questions.ask');
+    Route::post('questions/{question}/answers', [ProductQaController::class, 'answer'])->name('questions.answers.store');
+
+    // Store Reviews & Vendor Reply (Feature 14)
+    Route::post('stores/{store}/reviews', [StoreReviewController::class, 'store'])->name('stores.reviews.store');
+    Route::post('store-reviews/{review}/reply', [StoreReviewController::class, 'reply'])->name('store-reviews.reply');
+
+    // Customer Wallet & Gift Cards (Feature 9)
+    Route::get('wallet', [WalletController::class, 'index'])->name('wallet.index');
+    Route::post('wallet/topup', [WalletController::class, 'topup'])->name('wallet.topup');
+    Route::post('wallet/redeem-gift-card', [WalletController::class, 'redeemGiftCard'])->name('wallet.redeem-gift-card');
+
+    // Customer Loyalty Points (Feature 16)
+    Route::get('loyalty', [LoyaltyController::class, 'index'])->name('loyalty.index');
+    Route::post('loyalty/redeem', [LoyaltyController::class, 'redeem'])->name('loyalty.redeem');
 });
 
 /*
@@ -253,6 +319,29 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::put('coupons/{coupon}', [AdminCouponController::class, 'update'])->name('coupons.update');
     Route::patch('coupons/{coupon}/toggle-status', [AdminCouponController::class, 'toggleStatus'])->name('coupons.toggle-status');
     Route::delete('coupons/{coupon}', [AdminCouponController::class, 'destroy'])->name('coupons.destroy');
+
+    // 10. Vendor Payouts Moderation (Feature 1)
+    Route::get('payouts', [AdminPayoutController::class, 'index'])->name('payouts.index');
+    Route::patch('payouts/{payout}/status', [AdminPayoutController::class, 'updateStatus'])->name('payouts.status');
+
+    // 11. Disputes Mediation (Feature 12)
+    Route::get('disputes', [AdminDisputeController::class, 'index'])->name('disputes.index');
+    Route::patch('disputes/{dispute}/resolve', [AdminDisputeController::class, 'resolve'])->name('disputes.resolve');
+
+    // 12. Flash Deals Management (Feature 15)
+    Route::get('flash-deals', [AdminFlashDealController::class, 'index'])->name('flash-deals.index');
+    Route::post('flash-deals', [AdminFlashDealController::class, 'store'])->name('flash-deals.store');
+    Route::patch('flash-deals/{flashDeal}/toggle-status', [AdminFlashDealController::class, 'toggleStatus'])->name('flash-deals.toggle-status');
+    Route::delete('flash-deals/{flashDeal}', [AdminFlashDealController::class, 'destroy'])->name('flash-deals.destroy');
+
+    // 13. Homepage Banners CMS (Feature 18)
+    Route::get('banners', [AdminBannerController::class, 'index'])->name('banners.index');
+    Route::post('banners', [AdminBannerController::class, 'store'])->name('banners.store');
+    Route::patch('banners/{banner}/toggle-status', [AdminBannerController::class, 'toggleStatus'])->name('banners.toggle-status');
+    Route::delete('banners/{banner}', [AdminBannerController::class, 'destroy'])->name('banners.destroy');
+
+    // 14. Admin Audit Logs (Feature 20)
+    Route::get('audit-logs', [AdminAuditLogController::class, 'index'])->name('audit-logs.index');
 });
 
 /*
@@ -273,6 +362,7 @@ Route::middleware(['auth', 'verified', 'vendor'])->prefix('vendor')->name('vendo
     // 2. Orders (See order details, accept or decline, ship)
     Route::get('orders', [VendorOrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{orderNumber}', [VendorOrderController::class, 'show'])->name('orders.show');
+    Route::get('orders/{orderNumber}/packing-slip', [InvoiceController::class, 'vendorPackingSlip'])->name('orders.packing-slip');
     Route::patch('orders/{orderItem}/status', [VendorOrderController::class, 'updateStatus'])->name('orders.status');
     Route::patch('orders/{orderItem}/accept', [VendorOrderController::class, 'accept'])->name('orders.accept');
     Route::patch('orders/{orderItem}/decline', [VendorOrderController::class, 'decline'])->name('orders.decline');
@@ -294,6 +384,26 @@ Route::middleware(['auth', 'verified', 'vendor'])->prefix('vendor')->name('vendo
     Route::patch('returns/{returnRequest}/reject', [VendorReturnController::class, 'reject'])->name('returns.reject');
     Route::patch('returns/{returnRequest}/receive', [VendorReturnController::class, 'receive'])->name('returns.receive');
     Route::patch('returns/{returnRequest}/complete', [VendorReturnController::class, 'complete'])->name('returns.complete');
+
+    // 5. Vendor Payouts & Withdrawals (Feature 1)
+    Route::get('payouts', [VendorPayoutController::class, 'index'])->name('payouts.index');
+    Route::post('payouts', [VendorPayoutController::class, 'store'])->name('payouts.store');
+
+    // 6. Vendor Analytics & Performance (Feature 3)
+    Route::get('analytics', [VendorAnalyticsController::class, 'index'])->name('analytics.index');
+
+    // 7. Bulk Product Import & Export (Feature 4)
+    Route::get('products-export-csv', [VendorProductController::class, 'exportCsv'])->name('products.export-csv');
+    Route::post('products-import-csv', [VendorProductController::class, 'importCsv'])->name('products.import-csv');
+
+    // 8. Vendor Messages (Feature 11)
+    Route::get('messages', [VendorMessagesController::class, 'index'])->name('messages.index');
+    Route::get('messages/{chat}', [VendorMessagesController::class, 'show'])->name('messages.show');
+    Route::post('messages/{chat}/reply', [VendorMessagesController::class, 'reply'])->name('messages.reply');
+
+    // 9. Vendor Disputes (Feature 12)
+    Route::get('disputes', [VendorDisputeController::class, 'index'])->name('disputes.index');
+    Route::post('disputes/{dispute}/reply', [VendorDisputeController::class, 'reply'])->name('disputes.reply');
 
     // Top Corner: Edit Profile
     Route::get('profile', [VendorProfileController::class, 'edit'])->name('profile.edit');

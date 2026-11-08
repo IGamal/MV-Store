@@ -423,4 +423,152 @@ class VendorProductController extends Controller
 
         return redirect()->back()->with('status', 'Product deleted successfully.');
     }
+
+    /**
+     * Export all products for the vendor as a downloadable CSV.
+     */
+    public function exportCsv(Request $request)
+    {
+        $user = $request->user();
+        $storeIds = $user->stores()->pluck('id');
+
+        $products = Product::whereIn('store_id', $storeIds)
+            ->with(['store:id,name', 'category:id,name', 'brand:id,name'])
+            ->latest()
+            ->get();
+
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="vendor-products-' . date('Y-m-d') . '.csv"',
+            'Pragma' => 'no-cache',
+            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires' => '0',
+        ];
+
+        $callback = function () use ($products) {
+            $handle = fopen('php://output', 'w');
+            // Write UTF-8 BOM for Excel Arabic / international character compatibility
+            fputs($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'ID',
+                'Name (English)',
+                'Name (Arabic)',
+                'SKU',
+                'Price ($)',
+                'Stock Quantity',
+                'Status',
+                'Storefront',
+                'Category',
+                'Brand',
+                'Created At',
+            ]);
+
+            foreach ($products as $prod) {
+                $nameEn = is_array($prod->name) ? ($prod->name['en'] ?? '') : (string) $prod->name;
+                $nameAr = is_array($prod->name) ? ($prod->name['ar'] ?? '') : '';
+                $storeName = $prod->store ? (is_array($prod->store->name) ? ($prod->store->name['en'] ?? '') : $prod->store->name) : '';
+                $catName = $prod->category ? (is_array($prod->category->name) ? ($prod->category->name['en'] ?? '') : $prod->category->name) : '';
+                $brandName = $prod->brand ? (is_array($prod->brand->name) ? ($prod->brand->name['en'] ?? '') : $prod->brand->name) : '';
+
+                fputcsv($handle, [
+                    $prod->id,
+                    $nameEn,
+                    $nameAr,
+                    $prod->sku,
+                    $prod->price,
+                    $prod->stock_quantity,
+                    $prod->status,
+                    $storeName,
+                    $catName,
+                    $brandName,
+                    $prod->created_at->format('Y-m-d H:i:s'),
+                ]);
+            }
+
+            fclose($handle);
+        };
+
+        return response()->streamDownload($callback, 'vendor-products-' . date('Y-m-d') . '.csv', $headers);
+    }
+
+    /**
+     * Bulk import products from an uploaded CSV file.
+     */
+    public function importCsv(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:5120'],
+            'store_id' => ['nullable', 'integer'],
+        ]);
+
+        $user = $request->user();
+        $userStores = $user->stores;
+        $userStoreIds = $userStores->pluck('id')->toArray();
+
+        $targetStoreId = $request->filled('store_id') && in_array((int) $request->store_id, $userStoreIds, true)
+            ? (int) $request->store_id
+            : ($userStores->first()?->id);
+
+        if (! $targetStoreId) {
+            return back()->with('error', 'You must have an approved store to import products.');
+        }
+
+        $file = $request->file('csv_file');
+        $handle = fopen($file->getRealPath(), 'r');
+
+        if (! $handle) {
+            return back()->with('error', 'Could not read uploaded CSV file.');
+        }
+
+        // Detect BOM or skip header
+        $header = fgetcsv($handle, 2000, ',');
+        $importedCount = 0;
+        $defaultCategory = Category::where('is_active', true)->first();
+
+        while (($row = fgetcsv($handle, 2000, ',')) !== false) {
+            // Row format: [ID (optional), Name EN, Name AR (optional), SKU, Price, Stock, Category ID/Name (optional)]
+            if (count($row) < 4) {
+                continue;
+            }
+
+            $nameEn = trim($row[1] ?? $row[0]);
+            if (empty($nameEn)) {
+                continue;
+            }
+
+            $nameAr = ! empty($row[2]) ? trim($row[2]) : $nameEn;
+            $sku = ! empty($row[3]) ? trim($row[3]) : 'SKU-' . strtoupper(Str::random(8));
+            $price = ! empty($row[4]) ? (float) preg_replace('/[^0-9.]/', '', $row[4]) : 10.00;
+            $stock = ! empty($row[5]) ? (int) $row[5] : 10;
+
+            $slug = Str::slug($nameEn);
+            $slugExists = Product::where('slug', $slug)->exists();
+            if ($slugExists) {
+                $slug = $slug . '-' . strtolower(Str::random(4));
+            }
+
+            $product = Product::create([
+                'store_id' => $targetStoreId,
+                'category_id' => $defaultCategory?->id,
+                'name' => [
+                    'en' => $nameEn,
+                    'ar' => $nameAr,
+                ],
+                'slug' => $slug,
+                'sku' => $sku,
+                'price' => $price,
+                'stock_quantity' => $stock,
+                'status' => 'pending',
+                'is_featured' => false,
+            ]);
+
+            AdminNotificationService::notifyProductCreated($product, $user);
+            $importedCount++;
+        }
+
+        fclose($handle);
+
+        return back()->with('status', "Successfully imported {$importedCount} products into your storefront! They are now submitted for admin approval.");
+    }
 }

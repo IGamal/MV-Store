@@ -20,6 +20,7 @@ class Category extends Model
         'image',
         'order',
         'is_active',
+        'commission_rate',
     ];
 
     protected function casts(): array
@@ -29,6 +30,7 @@ class Category extends Model
             'description' => 'array',
             'order' => 'integer',
             'is_active' => 'boolean',
+            'commission_rate' => 'decimal:2',
         ];
     }
 

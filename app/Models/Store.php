@@ -25,6 +25,8 @@ class Store extends Model
         'address',
         'commission_rate',
         'balance',
+        'flat_shipping_rate',
+        'free_shipping_threshold',
         'status',
         'is_featured',
     ];
@@ -36,6 +38,8 @@ class Store extends Model
             'description' => 'array',
             'commission_rate' => 'decimal:2',
             'balance' => 'decimal:2',
+            'flat_shipping_rate' => 'decimal:2',
+            'free_shipping_threshold' => 'decimal:2',
             'is_featured' => 'boolean',
         ];
     }
@@ -58,6 +62,21 @@ class Store extends Model
     public function returnRequests(): HasMany
     {
         return $this->hasMany(ReturnRequest::class);
+    }
+
+    public function storeReviews(): HasMany
+    {
+        return $this->hasMany(StoreReview::class);
+    }
+
+    public function disputes(): HasMany
+    {
+        return $this->hasMany(OrderDispute::class);
+    }
+
+    public function chats(): HasMany
+    {
+        return $this->hasMany(SupportChat::class);
     }
 
     public function payouts(): HasMany

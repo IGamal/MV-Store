@@ -54,6 +54,7 @@ class CustomerOrderController extends Controller
                 'returnRequests' => fn ($q) => $q->with([
                     'items.orderItem.product:id,name,slug,thumbnail',
                 ]),
+                'disputes' => fn ($q) => $q->with('store:id,name,slug')->latest(),
             ])
             ->firstOrFail();
 

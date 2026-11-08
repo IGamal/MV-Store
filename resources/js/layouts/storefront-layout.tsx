@@ -21,6 +21,7 @@ import {
     Lock,
     HelpCircle,
     Store as StoreIcon,
+    Flame,
 } from 'lucide-react';
 
 interface StorefrontLayoutProps {
@@ -66,6 +67,13 @@ export default function StorefrontLayout({
                         >
                             <StoreIcon className="size-3.5 text-primary" />
                             <span>{t('nav.stores', 'Stores')}</span>
+                        </Link>
+                        <Link
+                            href="/flash-deals"
+                            className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors"
+                        >
+                            <Flame className="size-3.5" />
+                            <span>Flash Deals</span>
                         </Link>
                     </div>
 

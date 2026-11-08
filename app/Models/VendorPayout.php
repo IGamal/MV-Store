@@ -17,6 +17,9 @@ class VendorPayout extends Model
         'payout_details',
         'status',
         'notes',
+        'transaction_reference',
+        'admin_notes',
+        'processed_at',
     ];
 
     protected function casts(): array
@@ -24,6 +27,7 @@ class VendorPayout extends Model
         return [
             'amount' => 'decimal:2',
             'payout_details' => 'array',
+            'processed_at' => 'datetime',
         ];
     }
 

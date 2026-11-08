@@ -171,11 +171,19 @@ class StoreController extends Controller
 
         $totalProductsCount = $store->products()->where('status', 'published')->count();
 
+        $sellerReviews = \App\Models\StoreReview::with('user:id,name')
+            ->where('store_id', $store->id)
+            ->where('is_approved', true)
+            ->latest()
+            ->take(30)
+            ->get();
+
         return Inertia::render('stores/show', [
             'store' => $store,
             'products' => $products,
             'categories' => $storeCategories,
             'reviews' => $reviews,
+            'sellerReviews' => $sellerReviews,
             'stats' => [
                 'avg_rating' => round($avgRating, 1),
                 'reviews_count' => $totalReviewsCount,

@@ -5,8 +5,10 @@ import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { useLocale } from '@/hooks/use-locale';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
 import {
     Dialog,
     DialogContent,
@@ -37,6 +39,10 @@ import {
     Sparkles,
     MessageSquare,
     ExternalLink,
+    Bell,
+    Send,
+    HelpCircle,
+    Layers,
 } from 'lucide-react';
 
 interface VariantColor {
@@ -143,11 +149,27 @@ interface RelatedProduct {
     category?: { id: number; name: Record<string, string>; slug: string };
 }
 
+interface QuestionItem {
+    id: number;
+    question: string;
+    created_at: string;
+    user?: { id: number; name: string };
+    answers?: Array<{
+        id: number;
+        answer: string;
+        is_vendor_answer: boolean;
+        created_at: string;
+        user?: { id: number; name: string; role: string };
+    }>;
+}
+
 interface ProductPageProps {
     product: ProductData;
     reviews: ReviewData[];
     userReview?: ReviewData | null;
     relatedProducts: RelatedProduct[];
+    questions?: QuestionItem[];
+    frequentlyBoughtTogether?: RelatedProduct[];
 }
 
 export default function ProductShow({
@@ -155,6 +177,8 @@ export default function ProductShow({
     reviews = [],
     userReview = null,
     relatedProducts = [],
+    questions = [],
+    frequentlyBoughtTogether = [],
 }: ProductPageProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
     const { addItem, toggleCart } = useCart();
@@ -178,6 +202,14 @@ export default function ProductShow({
     const [selectedConfig, setSelectedConfig] = useState<VariantOption | null>(
         configs.length > 0 ? configs[0] : null
     );
+
+    // Stock Alert, Q&A, and Vendor Chat states
+    const [alertEmail, setAlertEmail] = useState('');
+    const [chatModalOpen, setChatModalOpen] = useState(false);
+    const [chatMessage, setChatMessage] = useState('');
+    const [newQuestion, setNewQuestion] = useState('');
+    const [answeringQuestionId, setAnsweringQuestionId] = useState<number | null>(null);
+    const [newAnswer, setNewAnswer] = useState('');
 
     // Dynamic Price Calculation
     const basePrice = Number(product.price);
@@ -835,6 +867,49 @@ export default function ProductShow({
                                 </Button>
                             </div>
 
+                            {/* Back in Stock Alert (Feature 7) */}
+                            {isOutOfStock && (
+                                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2">
+                                    <div className="font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                                        <Bell className="size-4" />
+                                        <span>Out of Stock? Get Notified When Replenished!</span>
+                                    </div>
+                                    <p className="text-muted-foreground text-[11px]">
+                                        Enter your email below and we will automatically send you an alert when this item is restocked.
+                                    </p>
+                                    <form
+                                        onSubmit={(e) => {
+                                            e.preventDefault();
+                                            if (!alertEmail.trim()) return;
+                                            router.post(
+                                                `/products/${product.id}/stock-alert`,
+                                                { email: alertEmail },
+                                                {
+                                                    preserveScroll: true,
+                                                    onSuccess: () => {
+                                                        toast.success("We'll email you as soon as this item is back in stock!");
+                                                        setAlertEmail('');
+                                                    },
+                                                }
+                                            );
+                                        }}
+                                        className="flex items-center gap-2 pt-1"
+                                    >
+                                        <Input
+                                            type="email"
+                                            placeholder="your@email.com"
+                                            value={alertEmail}
+                                            onChange={(e) => setAlertEmail(e.target.value)}
+                                            required
+                                            className="h-8 text-xs bg-background"
+                                        />
+                                        <Button size="sm" type="submit" className="h-8 text-xs shrink-0 font-bold">
+                                            Notify Me
+                                        </Button>
+                                    </form>
+                                </div>
+                            )}
+
                             {/* Merchant Storefront Box */}
                             {product.store && (
                                 <div className="p-4 rounded-2xl bg-card border border-border/80 shadow-2xs flex items-center justify-between gap-3 mt-4">
@@ -854,12 +929,23 @@ export default function ProductShow({
                                             </p>
                                         </div>
                                     </div>
-                                    <Button size="sm" variant="outline" asChild className="rounded-xl text-xs font-bold shrink-0 border-primary/40 text-primary hover:bg-primary/10">
-                                        <Link href={`/stores/${product.store.slug}`}>
-                                            <span>{t('store.visit_store')}</span>
-                                            {isRtl ? <ChevronLeft className="size-3 ms-1" /> : <ChevronRight className="size-3 ms-1" />}
-                                        </Link>
-                                    </Button>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => setChatModalOpen(true)}
+                                            className="rounded-xl text-xs font-bold gap-1"
+                                        >
+                                            <MessageSquare className="size-3" />
+                                            <span>Chat</span>
+                                        </Button>
+                                        <Button size="sm" variant="outline" asChild className="rounded-xl text-xs font-bold border-primary/40 text-primary hover:bg-primary/10">
+                                            <Link href={`/stores/${product.store.slug}`}>
+                                                <span>{t('store.visit_store')}</span>
+                                                {isRtl ? <ChevronLeft className="size-3 ms-1" /> : <ChevronRight className="size-3 ms-1" />}
+                                            </Link>
+                                        </Button>
+                                    </div>
                                 </div>
                             )}
                         </div>
@@ -903,6 +989,17 @@ export default function ProductShow({
                             }`}
                         >
                             {t('product.shipping_returns')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('qa')}
+                            className={`pb-3 border-b-2 transition-all cursor-pointer ${
+                                activeTab === 'qa'
+                                    ? 'border-primary text-primary'
+                                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                            }`}
+                        >
+                            Q&A ({questions.length})
                         </button>
                     </div>
 
@@ -986,6 +1083,148 @@ export default function ProductShow({
                                     <p>
                                         If your item arrives defective, damaged, or significantly not as described, return it in original packaging within 14 days for a replacement or full refund.
                                     </p>
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'qa' && (
+                            <div className="space-y-6 max-w-2xl text-xs">
+                                {/* Ask Question Box */}
+                                <form
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        if (!newQuestion.trim()) return;
+                                        router.post(
+                                            `/products/${product.id}/questions`,
+                                            { question: newQuestion },
+                                            {
+                                                preserveScroll: true,
+                                                onSuccess: () => {
+                                                    setNewQuestion('');
+                                                    toast.success('Your question has been posted!');
+                                                },
+                                            }
+                                        );
+                                    }}
+                                    className="p-4 rounded-2xl bg-card border border-border/80 shadow-xs space-y-3"
+                                >
+                                    <h4 className="font-bold text-foreground text-sm flex items-center gap-1.5">
+                                        <HelpCircle className="size-4 text-primary" />
+                                        <span>Have a question about this product?</span>
+                                    </h4>
+                                    <Textarea
+                                        rows={2}
+                                        placeholder="Ask the verified seller or customer community..."
+                                        value={newQuestion}
+                                        onChange={(e) => setNewQuestion(e.target.value)}
+                                        required
+                                        className="text-xs"
+                                    />
+                                    <Button type="submit" size="sm" className="font-bold text-xs gap-1.5">
+                                        <Send className="size-3" />
+                                        <span>Post Question</span>
+                                    </Button>
+                                </form>
+
+                                {/* Questions List */}
+                                <div className="space-y-4">
+                                    {questions.length === 0 ? (
+                                        <div className="p-8 text-center text-muted-foreground bg-muted/20 rounded-2xl border border-border/60">
+                                            No questions asked yet. Be the first to ask!
+                                        </div>
+                                    ) : (
+                                        questions.map((q) => (
+                                            <div key={q.id} className="p-4 rounded-2xl bg-card border border-border/70 space-y-3">
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div className="font-bold text-foreground text-xs">
+                                                        Q: {q.question}
+                                                    </div>
+                                                    <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                                                        by {q.user?.name || 'Customer'}
+                                                    </span>
+                                                </div>
+
+                                                {/* Answers */}
+                                                <div className="space-y-2 ps-3 border-s-2 border-primary/30">
+                                                    {q.answers && q.answers.length > 0 ? (
+                                                        q.answers.map((ans) => (
+                                                            <div key={ans.id} className="text-xs space-y-0.5">
+                                                                <div className="flex items-center gap-1.5">
+                                                                    <span className="font-semibold text-foreground">
+                                                                        {ans.user?.name || 'User'}
+                                                                    </span>
+                                                                    {ans.is_vendor_answer && (
+                                                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-primary/10 text-primary">
+                                                                            Verified Seller
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                                <p className="text-muted-foreground">{ans.answer}</p>
+                                                            </div>
+                                                        ))
+                                                    ) : (
+                                                        <span className="text-[11px] text-muted-foreground italic">
+                                                            Awaiting merchant or community answer.
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                {/* Answer input */}
+                                                {answeringQuestionId === q.id ? (
+                                                    <form
+                                                        onSubmit={(e) => {
+                                                            e.preventDefault();
+                                                            if (!newAnswer.trim()) return;
+                                                            router.post(
+                                                                `/questions/${q.id}/answers`,
+                                                                { answer: newAnswer },
+                                                                {
+                                                                    preserveScroll: true,
+                                                                    onSuccess: () => {
+                                                                        setAnsweringQuestionId(null);
+                                                                        setNewAnswer('');
+                                                                        toast.success('Your answer has been submitted.');
+                                                                    },
+                                                                }
+                                                            );
+                                                        }}
+                                                        className="pt-2 space-y-2"
+                                                    >
+                                                        <Textarea
+                                                            rows={2}
+                                                            placeholder="Type your answer..."
+                                                            value={newAnswer}
+                                                            onChange={(e) => setNewAnswer(e.target.value)}
+                                                            className="text-xs"
+                                                            required
+                                                        />
+                                                        <div className="flex gap-2">
+                                                            <Button size="sm" type="submit" className="text-xs h-7">
+                                                                Submit Answer
+                                                            </Button>
+                                                            <Button
+                                                                size="sm"
+                                                                variant="outline"
+                                                                type="button"
+                                                                className="text-xs h-7"
+                                                                onClick={() => setAnsweringQuestionId(null)}
+                                                            >
+                                                                Cancel
+                                                            </Button>
+                                                        </div>
+                                                    </form>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setAnsweringQuestionId(q.id)}
+                                                        className="text-[11px] text-primary hover:underline font-semibold cursor-pointer"
+                                                    >
+                                                        Answer this question
+                                                    </button>
+                                                )}
+                                            </div>
+                                        ))
+                                    )}
                                 </div>
                             </div>
                         )}
@@ -1299,6 +1538,81 @@ export default function ProductShow({
                     </div>
                 </section>
 
+                {/* Frequently Bought Together (Feature 8) */}
+                {frequentlyBoughtTogether && frequentlyBoughtTogether.length > 0 && (
+                    <section className="mt-16 pt-10 border-t border-border/70">
+                        <div className="rounded-3xl border border-primary/30 bg-card p-6 sm:p-8 shadow-xs space-y-6">
+                            <div className="flex items-center gap-2">
+                                <Sparkles className="size-5 text-primary" />
+                                <h3 className="text-lg font-bold text-foreground">Frequently Bought Together</h3>
+                                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-xs font-bold">
+                                    Bundle Savings
+                                </Badge>
+                            </div>
+
+                            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                                {/* Bundle Items Display */}
+                                <div className="flex flex-wrap items-center gap-4">
+                                    {/* Main Product */}
+                                    <div className="flex items-center gap-3 p-3 rounded-2xl bg-muted/30 border border-border/50 max-w-xs">
+                                        <img
+                                            src={allGalleryImages[0]?.url || product.thumbnail || ''}
+                                            alt={resolveBilingual(product.name)}
+                                            className="size-14 rounded-xl object-cover shrink-0 border border-border/40"
+                                        />
+                                        <div className="min-w-0">
+                                            <div className="font-bold text-xs truncate text-foreground">{resolveBilingual(product.name)}</div>
+                                            <div className="font-black text-sm text-primary">${currentPrice.toFixed(2)}</div>
+                                            <span className="text-[10px] text-muted-foreground uppercase font-bold">This Item</span>
+                                        </div>
+                                    </div>
+
+                                    {frequentlyBoughtTogether.map((item) => (
+                                        <React.Fragment key={item.id}>
+                                            <span className="font-black text-xl text-muted-foreground">+</span>
+                                            <Link
+                                                href={`/products/${item.slug}`}
+                                                className="flex items-center gap-3 p-3 rounded-2xl bg-muted/30 border border-border/50 max-w-xs hover:border-primary/50 transition-colors"
+                                            >
+                                                <img
+                                                    src={item.thumbnail || ''}
+                                                    alt={resolveBilingual(item.name)}
+                                                    className="size-14 rounded-xl object-cover shrink-0 border border-border/40"
+                                                />
+                                                <div className="min-w-0">
+                                                    <div className="font-bold text-xs truncate text-foreground">{resolveBilingual(item.name)}</div>
+                                                    <div className="font-black text-sm text-foreground">${Number(item.price).toFixed(2)}</div>
+                                                </div>
+                                            </Link>
+                                        </React.Fragment>
+                                    ))}
+                                </div>
+
+                                {/* Total Bundle Action */}
+                                <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 text-end shrink-0 space-y-2">
+                                    <div className="text-xs text-muted-foreground">Combined Bundle Price:</div>
+                                    <div className="text-2xl font-black text-foreground">
+                                        ${(currentPrice + frequentlyBoughtTogether.reduce((acc, curr) => acc + Number(curr.price), 0)).toFixed(2)}
+                                    </div>
+                                    <Button
+                                        onClick={() => {
+                                            addItem(product as any, quantity, selectedColor ? { name: resolveBilingual(selectedColor.name), value: selectedColor.value } : undefined);
+                                            frequentlyBoughtTogether.forEach((item) => addItem(item as any, 1));
+                                            toast.success('Bundle added to cart!');
+                                            toggleCart(true);
+                                        }}
+                                        size="sm"
+                                        className="w-full font-bold text-xs gap-1.5"
+                                    >
+                                        <ShoppingBag className="size-3.5" />
+                                        <span>Add Entire Bundle to Cart</span>
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
                 {/* ========================================================= */}
                 {/* RELATED PRODUCTS SECTION                                  */}
                 {/* ========================================================= */}
@@ -1471,6 +1785,62 @@ export default function ProductShow({
                     </form>
                 </DialogContent>
             </Dialog>
+
+            {/* Vendor Chat Modal (Feature 11) */}
+            {product.store && (
+                <Dialog open={chatModalOpen} onOpenChange={setChatModalOpen}>
+                    <DialogContent className="max-w-md">
+                        <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2">
+                                <MessageSquare className="size-5 text-primary" />
+                                <span>Message {resolveBilingual(product.store.name, 'Merchant')}</span>
+                            </DialogTitle>
+                            <DialogDescription className="text-xs">
+                                Ask the store merchant directly about product specifications, bulk orders, or shipping.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                if (!chatMessage.trim()) return;
+                                router.post(
+                                    `/stores/${product.store?.id}/chat`,
+                                    {
+                                        message: chatMessage,
+                                        subject: `Inquiry on: ${resolveBilingual(product.name)}`,
+                                    },
+                                    {
+                                        preserveScroll: true,
+                                        onSuccess: () => {
+                                            setChatModalOpen(false);
+                                            setChatMessage('');
+                                            toast.success('Message sent to the seller!');
+                                        },
+                                    }
+                                );
+                            }}
+                            className="space-y-4 pt-2"
+                        >
+                            <Textarea
+                                rows={4}
+                                placeholder="Write your question for the seller..."
+                                value={chatMessage}
+                                onChange={(e) => setChatMessage(e.target.value)}
+                                required
+                                className="text-xs"
+                            />
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setChatModalOpen(false)}>
+                                    Cancel
+                                </Button>
+                                <Button type="submit" disabled={!chatMessage.trim()} className="font-bold">
+                                    Send Inquiry
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+            )}
         </StorefrontLayout>
     );
 }

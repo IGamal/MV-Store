@@ -1,8 +1,19 @@
-import { Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
 import StorefrontLayout from '@/layouts/storefront-layout';
 import { useLocale } from '@/hooks/use-locale';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     Package,
     ChevronRight,
@@ -20,7 +31,9 @@ import {
     Receipt,
     RotateCcw,
     PackageCheck,
+    ShieldAlert,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface OrderItemData {
     id: number;
@@ -86,6 +99,17 @@ interface OrderDetailsProps {
                 };
             }>;
         }>;
+        disputes?: Array<{
+            id: number;
+            dispute_number: string;
+            status: string;
+            reason: string;
+            description: string;
+            vendor_reply?: string | null;
+            admin_resolution?: string | null;
+            refund_amount?: string | number | null;
+            store?: { name: Record<string, string> };
+        }>;
     };
 }
 
@@ -93,6 +117,14 @@ export default function OrderShow({ order }: OrderDetailsProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
     const ArrowIcon = isRtl ? ChevronLeft : ChevronRight;
     const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+
+    const [disputeModalOpen, setDisputeModalOpen] = useState(false);
+    const [disputeReason, setDisputeReason] = useState('Damaged or Defective Item');
+    const [disputeDesc, setDisputeDesc] = useState('');
+    const [disputeStoreId, setDisputeStoreId] = useState<string>(
+        order.items && order.items[0] ? String(order.items[0].store_id) : ''
+    );
+    const [isSubmittingDispute, setIsSubmittingDispute] = useState(false);
 
     const createdDate = new Date(order.created_at).toLocaleDateString(undefined, {
         year: 'numeric',
@@ -218,13 +250,73 @@ export default function OrderShow({ order }: OrderDetailsProps) {
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                        <Button variant="outline" size="sm" onClick={() => window.print()} className="rounded-full gap-1.5 text-xs">
-                            <Receipt className="size-3.5" />
-                            <span>Print Receipt</span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <Button variant="outline" size="sm" asChild className="rounded-full gap-1.5 text-xs">
+                            <a href={`/orders/${order.order_number}/invoice`} target="_blank" rel="noreferrer">
+                                <Receipt className="size-3.5" />
+                                <span>Official Invoice</span>
+                            </a>
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setDisputeModalOpen(true)}
+                            className="rounded-full gap-1.5 text-xs text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10 cursor-pointer"
+                        >
+                            <ShieldAlert className="size-3.5" />
+                            <span>File Claim / Dispute</span>
                         </Button>
                     </div>
                 </div>
+
+                {/* Active Dispute Information Card (Feature 12) */}
+                {order.disputes && order.disputes.length > 0 && (
+                    <div className="my-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 space-y-3">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2 font-bold text-amber-700 dark:text-amber-300 text-sm">
+                                <ShieldAlert className="size-5" />
+                                <span>Dispute #{order.disputes[0].dispute_number}</span>
+                            </div>
+                            <Badge variant="outline" className="uppercase text-[10px] font-bold">
+                                {order.disputes[0].status.replace('_', ' ')}
+                            </Badge>
+                        </div>
+                        <p className="text-xs text-foreground/90">
+                            Reason: <strong>{order.disputes[0].reason}</strong> – {order.disputes[0].description}
+                        </p>
+                        {order.disputes[0].vendor_reply && (
+                            <div className="p-3 rounded-xl bg-card border border-border/60 text-xs">
+                                <span className="font-semibold text-foreground">Merchant Response: </span>
+                                <span className="text-muted-foreground">{order.disputes[0].vendor_reply}</span>
+                            </div>
+                        )}
+                        {order.disputes[0].admin_resolution && (
+                            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-700 dark:text-emerald-300 font-semibold">
+                                <span>Administration Decision: {order.disputes[0].admin_resolution}</span>
+                                {order.disputes[0].refund_amount && (
+                                    <span> • ${Number(order.disputes[0].refund_amount).toFixed(2)} refunded to wallet.</span>
+                                )}
+                            </div>
+                        )}
+                        {order.disputes[0].status !== 'escalated' && !order.disputes[0].admin_resolution && (
+                            <div className="pt-2 flex justify-end">
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                        router.post(`/disputes/${order.disputes![0].id}/escalate`, {}, {
+                                            preserveScroll: true,
+                                            onSuccess: () => toast.success('Dispute escalated to administration.'),
+                                        });
+                                    }}
+                                    className="text-xs h-7 text-purple-600 border-purple-500/30 hover:bg-purple-500/10"
+                                >
+                                    Escalate to Platform Admin
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {/* Status Timeline Stepper (if not cancelled) */}
                 {order.status !== 'cancelled' ? (
@@ -503,6 +595,114 @@ export default function OrderShow({ order }: OrderDetailsProps) {
                     </div>
                 </div>
             </div>
+
+            {/* File Dispute Modal (Feature 12) */}
+            <Dialog open={disputeModalOpen} onOpenChange={setDisputeModalOpen}>
+                <DialogContent className="max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <ShieldAlert className="size-5 text-amber-500" />
+                            <span>File Order Dispute / Claim</span>
+                        </DialogTitle>
+                        <DialogDescription className="text-xs">
+                            Submit a formal claim for Order #{order.order_number}. The merchant will be given an opportunity to resolve before administrative mediation.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            if (!disputeDesc.trim()) return;
+
+                            setIsSubmittingDispute(true);
+                            router.post(
+                                `/orders/${order.id}/disputes`,
+                                {
+                                    store_id: disputeStoreId || (order.items?.[0]?.store_id),
+                                    reason: disputeReason,
+                                    description: disputeDesc,
+                                },
+                                {
+                                    preserveScroll: true,
+                                    onSuccess: () => {
+                                        setDisputeModalOpen(false);
+                                        setDisputeDesc('');
+                                        toast.success('Dispute logged successfully.');
+                                    },
+                                    onError: () => toast.error('Failed to log dispute.'),
+                                    onFinish: () => setIsSubmittingDispute(false),
+                                }
+                            );
+                        }}
+                        className="space-y-4 pt-2"
+                    >
+                        <div className="space-y-1.5">
+                            <Label className="text-xs">Claim Reason</Label>
+                            <select
+                                value={disputeReason}
+                                onChange={(e) => setDisputeReason(e.target.value)}
+                                className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-xs"
+                            >
+                                <option value="Item Damaged or Defective">Item Damaged or Defective</option>
+                                <option value="Item Not Received / Delayed">Item Not Received / Delayed</option>
+                                <option value="Significantly Not as Described">Significantly Not as Described</option>
+                                <option value="Missing Parts or Accessories">Missing Parts or Accessories</option>
+                                <option value="Other Fulfillment Issue">Other Fulfillment Issue</option>
+                            </select>
+                        </div>
+
+                        {order.items && order.items.length > 1 && (
+                            <div className="space-y-1.5">
+                                <Label className="text-xs">Merchant Storefront</Label>
+                                <select
+                                    value={disputeStoreId}
+                                    onChange={(e) => setDisputeStoreId(e.target.value)}
+                                    className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-xs"
+                                >
+                                    {order.items.map((item) => (
+                                        <option key={item.id} value={item.store_id}>
+                                            {item.store ? resolveBilingual(item.store.name) : `Store #${item.store_id}`} ({resolveBilingual(item.product_name)})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="disp_desc" className="text-xs">
+                                Statement of Fact & Requested Resolution
+                            </Label>
+                            <Textarea
+                                id="disp_desc"
+                                rows={4}
+                                placeholder="Describe what occurred, package condition, and what resolution you require..."
+                                value={disputeDesc}
+                                onChange={(e) => setDisputeDesc(e.target.value)}
+                                required
+                                className="text-xs"
+                            />
+                        </div>
+
+                        <DialogFooter className="gap-2 pt-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={isSubmittingDispute}
+                                onClick={() => setDisputeModalOpen(false)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={isSubmittingDispute || !disputeDesc.trim()}
+                                className="font-bold"
+                            >
+                                {isSubmittingDispute ? 'Submitting...' : 'Submit Claim'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </StorefrontLayout>
     );
 }

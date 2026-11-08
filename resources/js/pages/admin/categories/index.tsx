@@ -26,6 +26,7 @@ interface CategoryItem {
     icon?: string;
     order: number;
     is_active: boolean;
+    commission_rate?: string | number | null;
     products_count: number;
     created_at?: string;
     parent?: { id: number; name: { en: string; ar: string } };
@@ -60,6 +61,7 @@ export default function AdminCategories({ categories = [], parentCategories = []
         parent_id: '',
         icon: 'Folder',
         order: 0,
+        commission_rate: '',
         is_active: true,
     });
 
@@ -75,6 +77,7 @@ export default function AdminCategories({ categories = [], parentCategories = []
             parent_id: '',
             icon: 'Folder',
             order: 0,
+            commission_rate: '',
             is_active: true,
         });
         setModalOpen(true);
@@ -91,6 +94,7 @@ export default function AdminCategories({ categories = [], parentCategories = []
             parent_id: category.parent_id ? String(category.parent_id) : '',
             icon: category.icon || 'Folder',
             order: category.order || 0,
+            commission_rate: category.commission_rate !== null && category.commission_rate !== undefined ? String(category.commission_rate) : '',
             is_active: category.is_active,
         });
         setModalOpen(true);
@@ -375,6 +379,35 @@ export default function AdminCategories({ categories = [], parentCategories = []
                                     value={form.data.order}
                                     onChange={(e) => form.setData('order', Number(e.target.value))}
                                 />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="commission_rate">Category Commission Override (%)</Label>
+                                <Input
+                                    id="commission_rate"
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    max="100"
+                                    placeholder="Leave empty for default"
+                                    value={form.data.commission_rate}
+                                    onChange={(e) => form.setData('commission_rate', e.target.value)}
+                                />
+                                <p className="text-[10px] text-muted-foreground">Overrides platform and store rates for this category.</p>
+                            </div>
+
+                            <div className="space-y-1.5 flex items-end pb-2">
+                                <label className="flex items-center gap-2 cursor-pointer text-xs">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.data.is_active}
+                                        onChange={(e) => form.setData('is_active', e.target.checked)}
+                                        className="rounded border-input text-primary focus:ring-primary size-4"
+                                    />
+                                    <span className="font-medium text-foreground">Active Category</span>
+                                </label>
                             </div>
                         </div>
 

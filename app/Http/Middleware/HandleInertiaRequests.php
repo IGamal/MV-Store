@@ -69,6 +69,7 @@ class HandleInertiaRequests extends Middleware
                         'created_at' => $n->created_at->diffForHumans(),
                     ]),
             ] : null,
+            'currentCurrency' => fn () => $request->session()->get('currency', 'USD'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'pendingReviewsCount' => $request->user()?->isAdmin() ? \App\Models\Review::where('is_approved', false)->count() : 0,
             'wishlistProductIds' => $request->user()

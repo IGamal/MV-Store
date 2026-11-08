@@ -1,4 +1,5 @@
 import LanguageThemeControls from '@/components/language-theme-controls';
+import CurrencySwitcher from '@/components/currency-switcher';
 import { useLocale } from '@/hooks/use-locale';
 import { Store, ShieldCheck, Sparkles } from 'lucide-react';
 import { Link } from '@inertiajs/react';
@@ -36,6 +37,9 @@ export default function StoreTopBar() {
                     </Link>
 
                     <div className="h-3.5 w-px bg-border/80 hidden md:block" />
+
+                    {/* Currency Converter */}
+                    <CurrencySwitcher />
 
                     {/* Language & Theme Switcher From Above */}
                     <LanguageThemeControls compact />

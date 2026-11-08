@@ -47,6 +47,8 @@ interface StoreData {
     status: string;
     commission_rate: string | number;
     balance: string | number;
+    flat_shipping_rate?: string | number;
+    free_shipping_threshold?: string | number | null;
     products_count?: number;
     created_at?: string;
 }
@@ -90,6 +92,8 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
         address: '',
         logo: '',
         banner: '',
+        flat_shipping_rate: '0.00',
+        free_shipping_threshold: '',
     });
 
     // Form for editing an existing store
@@ -103,6 +107,8 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
         address: '',
         logo: '',
         banner: '',
+        flat_shipping_rate: '0.00',
+        free_shipping_threshold: '',
     });
 
     const openEditModal = (targetStore: StoreData) => {
@@ -117,6 +123,8 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
             address: targetStore.address || '',
             logo: targetStore.logo || '',
             banner: targetStore.banner || '',
+            flat_shipping_rate: targetStore.flat_shipping_rate !== undefined ? String(targetStore.flat_shipping_rate) : '0.00',
+            free_shipping_threshold: targetStore.free_shipping_threshold !== null && targetStore.free_shipping_threshold !== undefined ? String(targetStore.free_shipping_threshold) : '',
         });
     };
 
@@ -507,6 +515,46 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                     className="font-arabic"
                                 />
                             </div>
+
+                            {/* Shipping Rules */}
+                            <div className="sm:col-span-2 pt-2 border-t border-border/60">
+                                <h3 className="text-xs font-bold text-foreground mb-2 flex items-center gap-1.5">
+                                    <Package className="size-3.5 text-primary" />
+                                    <span>Store Shipping Policy</span>
+                                </h3>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div className="space-y-1">
+                                        <Label htmlFor="c_flat_shipping" className="text-xs">
+                                            Flat Shipping Rate ($)
+                                        </Label>
+                                        <Input
+                                            id="c_flat_shipping"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={createForm.data.flat_shipping_rate}
+                                            onChange={(e) => createForm.setData('flat_shipping_rate', e.target.value)}
+                                            placeholder="0.00"
+                                        />
+                                        <p className="text-[10px] text-muted-foreground">Standard delivery charge for orders.</p>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="c_free_shipping" className="text-xs">
+                                            Free Shipping Threshold ($)
+                                        </Label>
+                                        <Input
+                                            id="c_free_shipping"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={createForm.data.free_shipping_threshold}
+                                            onChange={(e) => createForm.setData('free_shipping_threshold', e.target.value)}
+                                            placeholder="e.g. 50.00 (Leave empty for none)"
+                                        />
+                                        <p className="text-[10px] text-muted-foreground">Orders above this threshold qualify for free shipping.</p>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <DialogFooter className="pt-4 border-t border-border/70">
@@ -648,6 +696,46 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                     rows={3}
                                     className="font-arabic"
                                 />
+                            </div>
+
+                            {/* Shipping Rules */}
+                            <div className="sm:col-span-2 pt-2 border-t border-border/60">
+                                <h3 className="text-xs font-bold text-foreground mb-2 flex items-center gap-1.5">
+                                    <Package className="size-3.5 text-primary" />
+                                    <span>Store Shipping Policy</span>
+                                </h3>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div className="space-y-1">
+                                        <Label htmlFor="e_flat_shipping" className="text-xs">
+                                            Flat Shipping Rate ($)
+                                        </Label>
+                                        <Input
+                                            id="e_flat_shipping"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={editForm.data.flat_shipping_rate}
+                                            onChange={(e) => editForm.setData('flat_shipping_rate', e.target.value)}
+                                            placeholder="0.00"
+                                        />
+                                        <p className="text-[10px] text-muted-foreground">Standard delivery charge for orders.</p>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="e_free_shipping" className="text-xs">
+                                            Free Shipping Threshold ($)
+                                        </Label>
+                                        <Input
+                                            id="e_free_shipping"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={editForm.data.free_shipping_threshold}
+                                            onChange={(e) => editForm.setData('free_shipping_threshold', e.target.value)}
+                                            placeholder="e.g. 50.00 (Leave empty for none)"
+                                        />
+                                        <p className="text-[10px] text-muted-foreground">Orders above this threshold qualify for free shipping.</p>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
