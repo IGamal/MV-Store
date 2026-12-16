@@ -16,11 +16,17 @@
                     document.documentElement.classList.remove('dark');
                 }
 
-                const locale = localStorage.getItem('mvstore_locale') || 'en';
+                const cookieLocaleMatch = document.cookie.match(/(?:^|;\s*)locale=(ar|en)/);
+                const cookieLocale = cookieLocaleMatch ? cookieLocaleMatch[1] : null;
+                const locale = localStorage.getItem('mvstore_locale') || cookieLocale || '{{ app()->getLocale() }}' || 'en';
                 document.documentElement.lang = locale;
                 document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
                 if (locale === 'ar') {
                     document.documentElement.classList.add('rtl');
+                    document.documentElement.classList.remove('ltr');
+                } else {
+                    document.documentElement.classList.add('ltr');
+                    document.documentElement.classList.remove('rtl');
                 }
             })();
         </script>

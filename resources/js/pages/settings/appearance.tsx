@@ -1,32 +1,39 @@
-import { Head } from '@inertiajs/react';
+import { Head, setLayoutProps } from '@inertiajs/react';
 import AppearanceTabs from '@/components/appearance-tabs';
 import Heading from '@/components/heading';
 import { edit as editAppearance } from '@/routes/appearance';
+import { useLocale } from '@/hooks/use-locale';
 
 export default function Appearance() {
+    const { isRtl } = useLocale();
+
+    setLayoutProps({
+        breadcrumbs: [
+            {
+                title: isRtl ? 'إعدادات المظهر والسمات' : 'Appearance settings',
+                href: editAppearance(),
+            },
+        ],
+    });
+
     return (
         <>
-            <Head title="Appearance settings" />
+            <Head title={isRtl ? 'إعدادات المظهر والسمات' : 'Appearance settings'} />
 
-            <h1 className="sr-only">Appearance settings</h1>
+            <h1 className="sr-only">{isRtl ? 'إعدادات المظهر والسمات' : 'Appearance settings'}</h1>
 
             <div className="space-y-6">
                 <Heading
                     variant="small"
-                    title="Appearance settings"
-                    description="Update the appearance settings for your account"
+                    title={isRtl ? 'إعدادات المظهر والسمات' : 'Appearance settings'}
+                    description={
+                        isRtl
+                            ? 'تحديث إعدادات المظهر والسمات الداكنة والفاتحة لحسابك'
+                            : 'Update the appearance settings for your account'
+                    }
                 />
                 <AppearanceTabs />
             </div>
         </>
     );
 }
-
-Appearance.layout = {
-    breadcrumbs: [
-        {
-            title: 'Appearance settings',
-            href: editAppearance(),
-        },
-    ],
-};

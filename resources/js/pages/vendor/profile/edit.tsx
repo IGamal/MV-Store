@@ -4,6 +4,7 @@ import { useLocale } from '@/hooks/use-locale';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
 import { UserCheck, Save, Lock, Mail, Phone, User } from 'lucide-react';
 
 interface VendorProfileProps {
@@ -19,7 +20,7 @@ interface VendorProfileProps {
 }
 
 export default function VendorProfileEdit({ user, store }: VendorProfileProps) {
-    const { t, resolveBilingual } = useLocale();
+    const { t, resolveBilingual, isRtl } = useLocale();
 
     const form = useForm({
         name: user.name || '',
@@ -30,17 +31,26 @@ export default function VendorProfileEdit({ user, store }: VendorProfileProps) {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (form.data.password && form.data.password !== form.data.password_confirmation) {
+            toast.error(isRtl ? 'كلمة المرور وتأكيدها غير متطابقين.' : 'Password confirmation does not match.');
+            return;
+        }
         form.put('/vendor/profile', {
-            onSuccess: () => {
-                form.setData('password', '');
-                form.setData('password_confirmation', '');
+            onSuccess: (p: any) => {
+                if (!p?.props?.flash?.error) {
+                    form.setData('password', '');
+                    form.setData('password_confirmation', '');
+                }
+            },
+            onError: () => {
+                toast.error(isRtl ? 'يرجى التحقق من البيانات المدخلة.' : 'Please verify the profile fields.');
             },
         });
     };
 
     return (
-        <PanelLayout variant="vendor" title="Edit Vendor Profile">
-            <Head title="Edit Profile - Vendor Portal" />
+        <PanelLayout variant="vendor" title={isRtl ? 'تعديل الملف الشخصي' : 'Edit Vendor Profile'}>
+            <Head title={isRtl ? 'تعديل الملف الشخصي - بوابة التاجر' : 'Edit Profile - Vendor Portal'} />
 
             <div className="space-y-6 max-w-2xl">
                 {/* Header */}
@@ -50,7 +60,9 @@ export default function VendorProfileEdit({ user, store }: VendorProfileProps) {
                         <span>{t('panel.edit_profile')}</span>
                     </h1>
                     <p className="text-sm text-muted-foreground mt-0.5">
-                        Manage your vendor merchant account credentials, name, and contact details.
+                        {isRtl
+                            ? 'إدارة بيانات حساب التاجر والاسم ومعلومات الاتصال وكلمة المرور الخاصة بك.'
+                            : 'Manage your vendor merchant account credentials, name, and contact details.'}
                     </p>
                 </div>
 
@@ -78,28 +90,35 @@ export default function VendorProfileEdit({ user, store }: VendorProfileProps) {
                             className="bg-muted/50 cursor-not-allowed"
                         />
                         <p className="text-[11px] text-muted-foreground">
-                            Email cannot be changed directly. Contact administration if an update is required.
+                            {isRtl
+                                ? 'لا يمكن تعديل البريد الإلكتروني مباشرة. يرجى التواصل مع الإدارة إذا لزم التغيير.'
+                                : 'Email cannot be changed directly. Contact administration if an update is required.'}
                         </p>
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label htmlFor="v_phone">Contact Phone</Label>
+                        <Label htmlFor="v_phone">{isRtl ? 'رقم الهاتف' : 'Contact Phone'}</Label>
                         <Input
                             id="v_phone"
+                            type="tel"
+                            dir="ltr"
                             value={form.data.phone}
                             onChange={(e) => form.setData('phone', e.target.value)}
                             placeholder="+966500000000"
                         />
+                        {form.errors.phone && (
+                            <p className="text-xs text-destructive">{form.errors.phone}</p>
+                        )}
                     </div>
 
                     <div className="pt-3 border-t border-border space-y-4">
                         <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                             <Lock className="size-3.5" />
-                            <span>Change Password (Leave blank to keep current)</span>
+                            <span>{isRtl ? 'تغيير كلمة المرور (اتركها فارغة للإبقاء على الحالية)' : 'Change Password (Leave blank to keep current)'}</span>
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="v_pass">New Password</Label>
+                            <Label htmlFor="v_pass">{isRtl ? 'كلمة المرور الجديدة' : 'New Password'}</Label>
                             <Input
                                 id="v_pass"
                                 type="password"
@@ -113,7 +132,7 @@ export default function VendorProfileEdit({ user, store }: VendorProfileProps) {
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="v_pass_conf">Confirm New Password</Label>
+                            <Label htmlFor="v_pass_conf">{isRtl ? 'تأكيد كلمة المرور الجديدة' : 'Confirm New Password'}</Label>
                             <Input
                                 id="v_pass_conf"
                                 type="password"
@@ -121,6 +140,9 @@ export default function VendorProfileEdit({ user, store }: VendorProfileProps) {
                                 onChange={(e) => form.setData('password_confirmation', e.target.value)}
                                 placeholder="••••••••"
                             />
+                            {form.errors.password_confirmation && (
+                                <p className="text-xs text-destructive">{form.errors.password_confirmation}</p>
+                            )}
                         </div>
                     </div>
 

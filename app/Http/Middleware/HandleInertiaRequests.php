@@ -2,6 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\GoodwillCreditRequest;
+use App\Models\OrderDispute;
+use App\Models\ReturnRequest;
+use App\Models\Store;
+use App\Models\SupportChat;
+use App\Models\VendorPayout;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -35,6 +41,8 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
@@ -51,29 +59,30 @@ class HandleInertiaRequests extends Middleware
                 ),
             ],
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
             ],
-            'notifications' => fn () => $request->user() ? [
-                'unreadCount' => $request->user()->unreadNotifications()->count(),
-                'list' => $request->user()->notifications()
+            'notifications' => fn () => $user ? [
+                'unreadCount' => $user->unreadNotifications()->count(),
+                'list' => $user->notifications()
                     ->latest()
                     ->take(15)
                     ->get()
-                    ->map(fn ($n) => [
-                        'id' => $n->id,
-                        'type' => $n->data['type'] ?? 'general',
-                        'title' => $n->data['title'] ?? 'Notification',
-                        'message' => $n->data['message'] ?? '',
-                        'url' => $n->data['url'] ?? '#',
-                        'read' => ! is_null($n->read_at),
-                        'created_at' => $n->created_at->diffForHumans(),
-                    ]),
+                    ->map(fn ($n) => \App\Http\Controllers\NotificationController::formatNotification($n, $request->cookie('locale') ?? app()->getLocale())),
             ] : null,
+            'locale' => fn () => $request->cookie('locale') ?? app()->getLocale(),
             'currentCurrency' => fn () => $request->session()->get('currency', 'USD'),
+            'currency' => fn () => [
+                'code' => $curr = $request->session()->get('currency', 'USD'),
+                'rate' => \App\Http\Controllers\Storefront\CurrencyController::SUPPORTED_CURRENCIES[$curr]['rate'] ?? 1.0,
+                'symbol' => \App\Http\Controllers\Storefront\CurrencyController::SUPPORTED_CURRENCIES[$curr]['symbol'] ?? '$',
+                'symbol_ar' => \App\Http\Controllers\Storefront\CurrencyController::SUPPORTED_CURRENCIES[$curr]['symbol_ar'] ?? '$',
+                'name' => \App\Http\Controllers\Storefront\CurrencyController::SUPPORTED_CURRENCIES[$curr]['name'] ?? 'US Dollar',
+                'currencies' => \App\Http\Controllers\Storefront\CurrencyController::SUPPORTED_CURRENCIES,
+            ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'pendingReviewsCount' => $request->user()?->isAdmin() ? \App\Models\Review::where('is_approved', false)->count() : 0,
-            'wishlistProductIds' => $request->user()
-                ? $request->user()->wishlists()->pluck('product_id')->toArray()
+            'pendingReviewsCount' => $user?->isAdmin() ? \App\Models\Review::where('is_approved', false)->count() : 0,
+            'wishlistProductIds' => $user
+                ? $user->wishlists()->pluck('product_id')->toArray()
                 : $request->session()->get('guest_wishlist', []),
             'navCategories' => fn () => \App\Models\Category::where('is_active', true)
                 ->withCount(['products' => fn ($q) => $q->where('status', 'published')->whereHas('store', fn ($sq) => $sq->where('status', 'approved'))])
@@ -82,6 +91,60 @@ class HandleInertiaRequests extends Middleware
             'navBrands' => fn () => \App\Models\Brand::where('is_active', true)
                 ->withCount(['products' => fn ($q) => $q->where('status', 'published')->whereHas('store', fn ($sq) => $sq->where('status', 'approved'))])
                 ->get(['id', 'name', 'slug']),
+
+            // ── Admin sidebar action-required badge counts ──
+            'adminBadges' => fn () => $user?->isAdmin() ? [
+                'pendingStores' => Store::where('status', 'pending')->count(),
+                'pendingProducts' => \App\Models\Product::whereIn('status', ['draft', 'pending', 'pending_review'])->count(),
+                'pendingPayouts' => VendorPayout::where('status', 'pending')->count(),
+                'escalatedDisputes' => OrderDispute::whereIn('status', ['open', 'escalated'])->count(),
+                'pendingReturns' => ReturnRequest::where('status', 'pending')->count(),
+                'pendingOrders' => \App\Models\Order::where('status', 'pending')->count(),
+                'pendingGoodwillCredits' => GoodwillCreditRequest::where('status', 'pending')->count(),
+            ] : null,
+
+            // ── Vendor sidebar action-required badge counts ──
+            'vendorBadges' => fn () => ($user && $user->role === 'vendor') ? $this->getVendorBadges($user) : null,
+
+            // ── Customer Service sidebar action-required badge counts ──
+            'csBadges' => fn () => ($user && $user->isCustomerService()) ? [
+                'openChats' => SupportChat::where('status', 'open')->count(),
+                'myAcceptedChats' => SupportChat::where('assigned_to', $user->id)->whereIn('status', ['open', 'in_progress'])->count(),
+                'pendingReturns' => ReturnRequest::where('status', 'pending')->count(),
+                'pendingDisputes' => OrderDispute::whereIn('status', ['open', 'escalated'])->count(),
+            ] : null,
+        ];
+    }
+
+    /**
+     * Calculate vendor-specific sidebar badge counts.
+     */
+    private function getVendorBadges($user): array
+    {
+        $storeIds = $user->stores()->pluck('id')->toArray();
+
+        if (empty($storeIds)) {
+            return [
+                'pendingOrders' => 0,
+                'pendingReturns' => 0,
+                'openDisputes' => 0,
+                'unreadMessages' => 0,
+            ];
+        }
+
+        return [
+            'pendingOrders' => \App\Models\OrderItem::whereIn('store_id', $storeIds)
+                ->where('fulfillment_status', 'pending')
+                ->count(),
+            'pendingReturns' => ReturnRequest::whereIn('store_id', $storeIds)
+                ->where('status', 'pending')
+                ->count(),
+            'openDisputes' => OrderDispute::whereIn('store_id', $storeIds)
+                ->whereIn('status', ['open', 'escalated'])
+                ->count(),
+            'unreadMessages' => SupportChat::whereIn('store_id', $storeIds)
+                ->whereIn('status', ['open', 'in_progress'])
+                ->count(),
         ];
     }
 }

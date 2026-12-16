@@ -16,6 +16,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Plus, Edit2, Trash2, CheckCircle2, XCircle, FolderTree } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface CategoryItem {
     id: number;
@@ -38,9 +39,12 @@ interface CategoriesProps {
 }
 
 export default function AdminCategories({ categories = [], parentCategories = [] }: CategoriesProps) {
-    const { t, resolveBilingual } = useLocale();
+    const { t, isRtl, resolveBilingual } = useLocale();
     const [modalOpen, setModalOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
+    const [togglingId, setTogglingId] = useState<number | null>(null);
+    const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<CategoryItem>(categories, {
         defaultKey: 'created_at',
@@ -68,6 +72,7 @@ export default function AdminCategories({ categories = [], parentCategories = []
     const openCreate = () => {
         setEditingCategory(null);
         form.reset();
+        form.clearErrors();
         form.setData({
             name_en: '',
             name_ar: '',
@@ -85,6 +90,7 @@ export default function AdminCategories({ categories = [], parentCategories = []
 
     const openEdit = (category: CategoryItem) => {
         setEditingCategory(category);
+        form.clearErrors();
         form.setData({
             name_en: category.name?.en || '',
             name_ar: category.name?.ar || '',
@@ -104,31 +110,64 @@ export default function AdminCategories({ categories = [], parentCategories = []
         e.preventDefault();
         if (editingCategory) {
             form.put(`/admin/categories/${editingCategory.id}`, {
-                onSuccess: () => setModalOpen(false),
+                preserveScroll: true,
+                onSuccess: (page: any) => {
+                    if (!page?.props?.flash?.error) {
+                        setModalOpen(false);
+                        toast.success(isRtl ? 'تم تحديث القسم بنجاح.' : 'Category updated successfully.');
+                    }
+                },
+                onError: () => toast.error(isRtl ? 'يرجى التحقق من البيانات المدخلة.' : 'Please check the form fields.'),
             });
         } else {
             form.post('/admin/categories', {
-                onSuccess: () => {
-                    setModalOpen(false);
-                    form.reset();
+                preserveScroll: true,
+                onSuccess: (page: any) => {
+                    if (!page?.props?.flash?.error) {
+                        setModalOpen(false);
+                        form.reset();
+                        toast.success(isRtl ? 'تمت إضافة القسم بنجاح.' : 'Category created successfully.');
+                    }
                 },
+                onError: () => toast.error(isRtl ? 'يرجى التحقق من البيانات المدخلة.' : 'Please check the form fields.'),
             });
         }
     };
 
     const toggleStatus = (id: number) => {
-        router.patch(`/admin/categories/${id}/toggle-status`);
+        if (togglingId === id) return;
+        setTogglingId(id);
+        router.patch(`/admin/categories/${id}/toggle-status`, {}, {
+            preserveScroll: true,
+            onSuccess: (page: any) => {
+                if (!page?.props?.flash?.error) {
+                    toast.success(isRtl ? 'تم تحديث حالة القسم.' : 'Category status updated.');
+                }
+            },
+            onError: () => toast.error(isRtl ? 'فشل تحديث الحالة.' : 'Failed to update status.'),
+            onFinish: () => setTogglingId(null),
+        });
     };
 
-    const handleDelete = (id: number) => {
-        if (confirm('Are you sure you want to delete this category?')) {
-            router.delete(`/admin/categories/${id}`);
-        }
+    const confirmDelete = () => {
+        if (!deleteTargetId || isDeleting) return;
+        setIsDeleting(true);
+        router.delete(`/admin/categories/${deleteTargetId}`, {
+            preserveScroll: true,
+            onSuccess: (page: any) => {
+                if (!page?.props?.flash?.error) {
+                    toast.success(isRtl ? 'تم حذف القسم بنجاح.' : 'Category deleted successfully.');
+                }
+                setDeleteTargetId(null);
+            },
+            onError: () => toast.error(isRtl ? 'فشل حذف القسم.' : 'Failed to delete category.'),
+            onFinish: () => setIsDeleting(false),
+        });
     };
 
     return (
-        <PanelLayout variant="admin" title="Categories Management">
-            <Head title="Categories - Admin Console" />
+        <PanelLayout variant="admin" title={t('panel.categories', isRtl ? 'إدارة الأقسام' : 'Categories Management')}>
+            <Head title={`${isRtl ? 'الأقسام' : 'Categories'} - ${t('role.admin')}`} />
 
             <div className="space-y-6">
                 {/* Header */}
@@ -136,10 +175,12 @@ export default function AdminCategories({ categories = [], parentCategories = []
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
                             <FolderTree className="size-6 text-primary" />
-                            <span>{t('panel.categories')}</span>
+                            <span>{t('panel.categories', isRtl ? 'الأقسام والتصنيفات' : 'Categories')}</span>
                         </h1>
                         <p className="text-sm text-muted-foreground mt-0.5">
-                            Create, edit, delete categories, or switch them between draft and published.
+                            {isRtl
+                                ? 'إنشاء، تعديل، وحذف الأقسام أو التبديل بين مسودة ومنشور.'
+                                : 'Create, edit, delete categories, or switch them between draft and published.'}
                         </p>
                     </div>
 
@@ -152,7 +193,7 @@ export default function AdminCategories({ categories = [], parentCategories = []
                 {/* Table */}
                 <div className="rounded-2xl border border-border/70 bg-card overflow-hidden shadow-xs">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-xs text-left">
+                        <table className="w-full text-xs text-start">
                             <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
                                 <tr>
                                     <SortableHeader
@@ -177,7 +218,7 @@ export default function AdminCategories({ categories = [], parentCategories = []
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Parent Category
+                                        {isRtl ? 'القسم الرئيسي' : 'Parent Category'}
                                     </SortableHeader>
                                     <SortableHeader
                                         sortKey="products_count"
@@ -185,7 +226,7 @@ export default function AdminCategories({ categories = [], parentCategories = []
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Products
+                                        {isRtl ? 'المنتجات' : 'Products'}
                                     </SortableHeader>
                                     <SortableHeader
                                         sortKey="is_active"
@@ -202,7 +243,7 @@ export default function AdminCategories({ categories = [], parentCategories = []
                                 {sortedItems.length === 0 ? (
                                     <tr>
                                         <td colSpan={6} className="py-8 text-center text-muted-foreground">
-                                            No categories found. Click Add Category to create one.
+                                            {isRtl ? 'لم يتم العثور على أي قسم. انقر على إضافة قسم لإنشاء قسم جديد.' : 'No categories found. Click Add Category to create one.'}
                                         </td>
                                     </tr>
                                 ) : (
@@ -251,18 +292,22 @@ export default function AdminCategories({ categories = [], parentCategories = []
                                             <td className="py-3 px-4 text-end">
                                                 <div className="flex items-center justify-end gap-1.5">
                                                     <Button
+                                                        type="button"
                                                         variant="ghost"
                                                         size="sm"
                                                         onClick={() => openEdit(cat)}
                                                         className="h-8 w-8 p-0"
+                                                        aria-label={t('action.edit')}
                                                     >
                                                         <Edit2 className="size-3.5 text-foreground" />
                                                     </Button>
                                                     <Button
+                                                        type="button"
                                                         variant="ghost"
                                                         size="sm"
-                                                        onClick={() => handleDelete(cat.id)}
+                                                        onClick={() => setDeleteTargetId(cat.id)}
                                                         className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
+                                                        aria-label={t('action.delete')}
                                                     >
                                                         <Trash2 className="size-3.5" />
                                                     </Button>
@@ -278,14 +323,16 @@ export default function AdminCategories({ categories = [], parentCategories = []
             </div>
 
             {/* Bilingual Create / Edit Dialog */}
-            <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-                <DialogContent className="max-w-lg">
+            <Dialog open={modalOpen} onOpenChange={(open) => { if (!open && !form.processing) setModalOpen(false); }}>
+                <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>
                             {editingCategory ? t('action.edit') : t('action.add_category')}
                         </DialogTitle>
                         <DialogDescription>
-                            Each category must provide both English and Arabic translations for full bilingual support.
+                            {isRtl
+                                ? 'يجب تقديم الترجمة باللغتين العربية والإنجليزية لضمان الدعم الكامل للغتين.'
+                                : 'Each category must provide both English and Arabic translations for full bilingual support.'}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -332,8 +379,11 @@ export default function AdminCategories({ categories = [], parentCategories = []
                                     className="w-full rounded-md border border-input bg-background p-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                                     value={form.data.description_en}
                                     onChange={(e) => form.setData('description_en', e.target.value)}
-                                    placeholder="English details..."
+                                    placeholder={isRtl ? 'تفاصيل القسم بالإنجليزية...' : 'English details...'}
                                 />
+                                {form.errors.description_en && (
+                                    <p className="text-[11px] text-destructive">{form.errors.description_en}</p>
+                                )}
                             </div>
 
                             <div className="space-y-1.5">
@@ -347,20 +397,23 @@ export default function AdminCategories({ categories = [], parentCategories = []
                                     onChange={(e) => form.setData('description_ar', e.target.value)}
                                     placeholder="التفاصيل باللغة العربية..."
                                 />
+                                {form.errors.description_ar && (
+                                    <p className="text-[11px] text-destructive">{form.errors.description_ar}</p>
+                                )}
                             </div>
                         </div>
 
                         {/* Optional Parent & Order */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="space-y-1.5">
-                                <Label htmlFor="parent_id">Parent Category (Optional)</Label>
+                                <Label htmlFor="parent_id">{isRtl ? 'القسم الرئيسي الأب (اختياري)' : 'Parent Category (Optional)'}</Label>
                                 <select
                                     id="parent_id"
                                     className="w-full rounded-md border border-input bg-background p-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                                     value={form.data.parent_id}
                                     onChange={(e) => form.setData('parent_id', e.target.value)}
                                 >
-                                    <option value="">None (Top Level)</option>
+                                    <option value="">{isRtl ? 'بدون (قسم رئيسي أعلى)' : 'None (Top Level)'}</option>
                                     {parentCategories
                                         .filter((p) => !editingCategory || p.id !== editingCategory.id)
                                         .map((p) => (
@@ -369,33 +422,45 @@ export default function AdminCategories({ categories = [], parentCategories = []
                                             </option>
                                         ))}
                                 </select>
+                                {form.errors.parent_id && (
+                                    <p className="text-[11px] text-destructive">{form.errors.parent_id}</p>
+                                )}
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="order">Display Order</Label>
+                                <Label htmlFor="order">{isRtl ? 'ترتيب العرض' : 'Display Order'}</Label>
                                 <Input
                                     id="order"
                                     type="number"
+                                    min="0"
                                     value={form.data.order}
-                                    onChange={(e) => form.setData('order', Number(e.target.value))}
+                                    onChange={(e) => form.setData('order', e.target.value === '' ? 0 : Number(e.target.value))}
                                 />
+                                {form.errors.order && (
+                                    <p className="text-[11px] text-destructive">{form.errors.order}</p>
+                                )}
                             </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="space-y-1.5">
-                                <Label htmlFor="commission_rate">Category Commission Override (%)</Label>
+                                <Label htmlFor="commission_rate">{isRtl ? 'تخصيص نسبة عمولة للقسم (%)' : 'Category Commission Override (%)'}</Label>
                                 <Input
                                     id="commission_rate"
                                     type="number"
                                     step="0.01"
                                     min="0"
                                     max="100"
-                                    placeholder="Leave empty for default"
+                                    placeholder={isRtl ? 'اتركه فارغاً للافتراضي' : 'Leave empty for default'}
                                     value={form.data.commission_rate}
                                     onChange={(e) => form.setData('commission_rate', e.target.value)}
                                 />
-                                <p className="text-[10px] text-muted-foreground">Overrides platform and store rates for this category.</p>
+                                {form.errors.commission_rate && (
+                                    <p className="text-[11px] text-destructive">{form.errors.commission_rate}</p>
+                                )}
+                                <p className="text-[10px] text-muted-foreground">
+                                    {isRtl ? 'يتجاوز نسبة المنصة والمتجر لهذا القسم المحدد.' : 'Overrides platform and store rates for this category.'}
+                                </p>
                             </div>
 
                             <div className="space-y-1.5 flex items-end pb-2">
@@ -406,20 +471,40 @@ export default function AdminCategories({ categories = [], parentCategories = []
                                         onChange={(e) => form.setData('is_active', e.target.checked)}
                                         className="rounded border-input text-primary focus:ring-primary size-4"
                                     />
-                                    <span className="font-medium text-foreground">Active Category</span>
+                                    <span className="font-medium text-foreground">{isRtl ? 'قسم نشط ومتاح للعملاء' : 'Active Category'}</span>
                                 </label>
                             </div>
                         </div>
 
-                        <DialogFooter className="pt-2">
-                            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+                        <DialogFooter className="pt-2 gap-2">
+                            <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={form.processing}>
                                 {t('action.cancel')}
                             </Button>
                             <Button type="submit" disabled={form.processing}>
-                                {t('action.save')}
+                                {form.processing ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : t('action.save')}
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete Category Confirmation */}
+            <Dialog open={deleteTargetId !== null} onOpenChange={(open) => { if (!open && !isDeleting) setDeleteTargetId(null); }}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{isRtl ? 'حذف القسم' : 'Delete Category'}</DialogTitle>
+                        <DialogDescription>
+                            {isRtl ? 'هل أنت متأكد من حذف هذا القسم نهائياً؟' : 'Are you sure you want to delete this category?'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button type="button" variant="outline" onClick={() => setDeleteTargetId(null)} disabled={isDeleting}>
+                            {t('action.cancel')}
+                        </Button>
+                        <Button type="button" variant="destructive" onClick={confirmDelete} disabled={isDeleting}>
+                            {isDeleting ? (isRtl ? 'جاري الحذف...' : 'Deleting...') : (isRtl ? 'تأكيد الحذف' : 'Delete')}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </PanelLayout>

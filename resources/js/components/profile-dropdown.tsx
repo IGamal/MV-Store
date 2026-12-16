@@ -25,6 +25,9 @@ import {
     HelpCircle,
     Headphones,
     RotateCcw,
+    Wallet,
+    Sparkles,
+    Truck,
 } from 'lucide-react';
 
 interface AuthUser {
@@ -68,7 +71,7 @@ export default function ProfileDropdown() {
             badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
         },
         customer_service: {
-            label: 'Customer Service',
+            label: isRtl ? 'خدمة العملاء' : 'Customer Service',
             icon: Headphones,
             badgeClass: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
         },
@@ -100,7 +103,7 @@ export default function ProfileDropdown() {
                 <button
                     type="button"
                     className="flex items-center gap-2 rounded-full border border-border/80 bg-card p-1 sm:pe-3 hover:bg-muted/70 transition-all cursor-pointer shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-                    aria-label="User Account Menu"
+                    aria-label={isRtl ? 'قائمة حساب المستخدم' : 'User Account Menu'}
                 >
                     <Avatar className="size-7 sm:size-8 border border-border/60">
                         {user.avatar ? (
@@ -190,11 +193,35 @@ export default function ProfileDropdown() {
                         </Link>
                     </DropdownMenuItem>
 
+                    {/* Track Shipment */}
+                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl py-2 px-2.5">
+                        <Link href="/track" className="flex items-center gap-2.5 w-full">
+                            <Truck className="size-4 text-muted-foreground" />
+                            <span className="text-xs font-semibold">{t('nav.track')}</span>
+                        </Link>
+                    </DropdownMenuItem>
+
                     {/* Returns */}
                     <DropdownMenuItem asChild className="cursor-pointer rounded-xl py-2 px-2.5">
                         <Link href="/returns" className="flex items-center gap-2.5 w-full">
                             <RotateCcw className="size-4 text-muted-foreground" />
                             <span className="text-xs font-semibold">{t('profile.my_returns')}</span>
+                        </Link>
+                    </DropdownMenuItem>
+
+                    {/* Wallet & Gift Cards */}
+                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl py-2 px-2.5">
+                        <Link href="/wallet" className="flex items-center gap-2.5 w-full">
+                            <Wallet className="size-4 text-muted-foreground" />
+                            <span className="text-xs font-semibold">{t('profile.wallet')}</span>
+                        </Link>
+                    </DropdownMenuItem>
+
+                    {/* Loyalty Points */}
+                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl py-2 px-2.5">
+                        <Link href="/loyalty" className="flex items-center gap-2.5 w-full">
+                            <Sparkles className="size-4 text-muted-foreground" />
+                            <span className="text-xs font-semibold">{t('profile.loyalty')}</span>
                         </Link>
                     </DropdownMenuItem>
 

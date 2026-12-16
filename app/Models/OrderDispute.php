@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Traits\CleansUpOldImages;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderDispute extends Model
 {
-    use HasFactory;
+    use CleansUpOldImages, HasFactory;
+
+    protected array $imageAttributes = ['evidence_images'];
 
     protected $fillable = [
         'dispute_number',

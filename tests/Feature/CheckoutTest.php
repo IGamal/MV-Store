@@ -216,4 +216,109 @@ class CheckoutTest extends TestCase
             'discount_amount' => 15.00,
         ]);
     }
+
+    public function test_multi_vendor_checkout_splits_into_separate_orders_with_independent_shipping(): void
+    {
+        // 1. Create a second vendor and store
+        $vendor2 = User::factory()->create(['role' => User::ROLE_VENDOR]);
+        $store2 = Store::create([
+            'user_id' => $vendor2->id,
+            'name' => ['en' => 'Apex Apparel', 'ar' => 'أبيكس للملابس'],
+            'slug' => 'apex-apparel',
+            'status' => 'approved',
+            'commission_rate' => 15.00,
+        ]);
+
+        $product2 = Product::create([
+            'store_id' => $store2->id,
+            'category_id' => $this->product->category_id,
+            'name' => ['en' => 'Leather Jacket', 'ar' => 'سترة جلدية'],
+            'description' => ['en' => 'Quality leather jacket', 'ar' => 'سترة جلدية ممتازة'],
+            'slug' => 'leather-jacket',
+            'sku' => 'JKT-01',
+            'price' => 200.00,
+            'stock_quantity' => 10,
+            'status' => 'published',
+        ]);
+
+        // 2. Customer checks out with items from Store 1 and Store 2
+        // Store 1: Product 1 ($50 * 2 = $100.00) with 'regular' shipping ($10.00)
+        // Store 2: Product 2 ($200 * 1 = $200.00) with 'fast' shipping ($25.00)
+        $payload = [
+            'items' => [
+                ['id' => $this->product->id, 'quantity' => 2],
+                ['id' => $product2->id, 'quantity' => 1],
+            ],
+            'shipping_type' => 'regular',
+            'store_shipping' => [
+                $this->store->id => 'regular',
+                $store2->id => 'fast',
+            ],
+            'shipping_address' => [
+                'full_name' => 'Alice Customer',
+                'phone' => '+1 555-0100',
+                'country' => 'United States',
+                'city' => 'Chicago',
+                'street_address' => '123 Michigan Ave',
+                'postal_code' => '60601',
+            ],
+            'payment_method' => 'cash_on_delivery',
+        ];
+
+        $response = $this->actingAs($this->customer)->post('/checkout', $payload);
+
+        // Should redirect to orders index because multiple orders were created
+        $response->assertRedirect(route('orders.index'));
+        $response->assertSessionHas('success');
+
+        // 3. Verify exactly 2 separate Order records created in the database
+        $orders = Order::where('user_id', $this->customer->id)->with('items')->get();
+        $this->assertCount(2, $orders);
+
+        $order1 = $orders->first(fn ($o) => $o->items->pluck('store_id')->contains($this->store->id));
+        $order2 = $orders->first(fn ($o) => $o->items->pluck('store_id')->contains($store2->id));
+
+        $this->assertNotNull($order1);
+        $this->assertNotNull($order2);
+
+        // Different order numbers
+        $this->assertNotEquals($order1->order_number, $order2->order_number);
+
+        // Verify Order 1 (Store 1: Gadget Hub)
+        $this->assertEquals(100.00, (float) $order1->subtotal);
+        $this->assertEquals(10.00, (float) $order1->shipping_fee); // regular base rate
+        $this->assertEquals(5.00, (float) $order1->tax); // 5% of $100
+        $this->assertEquals(115.00, (float) $order1->total);
+        $this->assertCount(1, $order1->items);
+        $this->assertEquals($this->product->id, $order1->items[0]->product_id);
+
+        // Verify Order 2 (Store 2: Apex Apparel)
+        $this->assertEquals(200.00, (float) $order2->subtotal);
+        $this->assertEquals(25.00, (float) $order2->shipping_fee); // fast shipping = $10 + $15 = $25
+        $this->assertEquals(10.00, (float) $order2->tax); // 5% of $200
+        $this->assertEquals(235.00, (float) $order2->total);
+        $this->assertCount(1, $order2->items);
+        $this->assertEquals($product2->id, $order2->items[0]->product_id);
+
+        // 4. Verify Vendor 1 can accept Order 1 and generate courier waybill without interfering with Order 2
+        $this->actingAs($this->vendor)->patch(route('vendor.orders.accept-all', $order1->id));
+        $order1->refresh();
+        $this->assertEquals('processing', $order1->status);
+
+        $awbResponse = $this->actingAs($this->vendor)->post(route('vendor.orders.shipment.generate', $order1->order_number), [
+            'carrier' => 'aramex',
+            'weight_kg' => 1.5,
+        ]);
+        $awbResponse->assertRedirect();
+
+        $order1->refresh();
+        $order2->refresh();
+
+        $this->assertNotNull($order1->tracking_number);
+        $this->assertStringContainsStringIgnoringCase('aramex', $order1->shipping_carrier);
+
+        // Order 2 tracking number remains completely untouched and null
+        $this->assertNull($order2->tracking_number);
+        $this->assertNull($order2->shipping_carrier);
+    }
 }

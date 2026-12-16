@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { redirect } from '@/routes/social';
+import { useLocale } from '@/hooks/use-locale';
 
 interface SocialAuthButtonsProps {
     className?: string;
@@ -54,6 +55,19 @@ export default function SocialAuthButtons({
     actionText = 'Continue',
     layout = 'stacked',
 }: SocialAuthButtonsProps) {
+    const { isRtl } = useLocale();
+
+    const getActionLabel = (providerName: string) => {
+        if (!isRtl) return `${actionText} with ${providerName}`;
+        if (actionText === 'Sign up') {
+            return `إنشاء حساب عبر ${providerName}`;
+        }
+        if (actionText === 'Sign in') {
+            return `تسجيل الدخول عبر ${providerName}`;
+        }
+        return `المتابعة عبر ${providerName}`;
+    };
+
     const providers = [
         {
             name: 'Google',
@@ -87,7 +101,7 @@ export default function SocialAuthButtons({
                             asChild
                             className="h-11 border-border/70 bg-card hover:bg-muted/70 transition-all font-medium"
                         >
-                            <a href={p.href} title={`${actionText} with ${p.name}`} className="flex items-center justify-center gap-2">
+                            <a href={p.href} title={getActionLabel(p.name)} className="flex items-center justify-center gap-2">
                                 <Icon className="size-5 shrink-0" />
                                 <span className="text-xs font-semibold sm:inline">{p.name}</span>
                             </a>
@@ -111,7 +125,7 @@ export default function SocialAuthButtons({
                     >
                         <a href={p.href}>
                             <Icon className="size-5 shrink-0" />
-                            <span>{actionText} with {p.name}</span>
+                            <span>{getActionLabel(p.name)}</span>
                         </a>
                     </Button>
                 );

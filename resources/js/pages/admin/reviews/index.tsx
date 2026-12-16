@@ -6,6 +6,14 @@ import { useTableSort } from '@/hooks/use-table-sort';
 import { SortableHeader } from '@/components/ui/sortable-header';
 import { Button } from '@/components/ui/button';
 import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
     Star,
     CheckCircle2,
     Clock,
@@ -13,6 +21,7 @@ import {
     ExternalLink,
     Filter,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface ReviewItem {
     id: number;
@@ -42,8 +51,11 @@ interface AdminReviewsProps {
 }
 
 export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminReviewsProps) {
-    const { t, resolveBilingual } = useLocale();
+    const { t, resolveBilingual, isRtl } = useLocale();
     const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'approved'>('all');
+    const [togglingId, setTogglingId] = useState<number | null>(null);
+    const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     // Filter reviews first
     const filteredReviews = reviews.filter((r) => {
@@ -66,18 +78,39 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
     );
 
     const toggleApproval = (id: number) => {
-        router.patch(`/admin/reviews/${id}/toggle-approval`);
+        if (togglingId === id) return;
+        setTogglingId(id);
+        router.patch(`/admin/reviews/${id}/toggle-approval`, {}, {
+            preserveScroll: true,
+            onSuccess: (page: any) => {
+                if (!page?.props?.flash?.error) {
+                    toast.success(isRtl ? 'تم تحديث حالة التقييم.' : 'Review approval status updated.');
+                }
+            },
+            onError: () => toast.error(isRtl ? 'فشل تحديث حالة التقييم.' : 'Failed to update review approval.'),
+            onFinish: () => setTogglingId(null),
+        });
     };
 
-    const handleDelete = (id: number) => {
-        if (confirm('Permanently delete this customer review?')) {
-            router.delete(`/admin/reviews/${id}`);
-        }
+    const confirmDelete = () => {
+        if (!deleteTargetId || isDeleting) return;
+        setIsDeleting(true);
+        router.delete(`/admin/reviews/${deleteTargetId}`, {
+            preserveScroll: true,
+            onSuccess: (page: any) => {
+                if (!page?.props?.flash?.error) {
+                    toast.success(isRtl ? 'تم حذف التقييم بنجاح.' : 'Review deleted successfully.');
+                }
+                setDeleteTargetId(null);
+            },
+            onError: () => toast.error(isRtl ? 'فشل حذف التقييم.' : 'Failed to delete review.'),
+            onFinish: () => setIsDeleting(false),
+        });
     };
 
     return (
-        <PanelLayout variant="admin" title="Customer Reviews Moderation">
-            <Head title="Reviews - Admin Console" />
+        <PanelLayout variant="admin" title={isRtl ? 'مراجعة تقييمات العملاء' : 'Customer Reviews Moderation'}>
+            <Head title={isRtl ? 'التقييمات - لوحة الإدارة' : 'Reviews - Admin Console'} />
 
             <div className="space-y-6">
                 {/* Header */}
@@ -88,14 +121,16 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                             <span>{t('panel.reviews')}</span>
                         </h1>
                         <p className="text-sm text-muted-foreground mt-0.5">
-                            Moderate and approve customer feedback before it appears on the public product storefront.
+                            {isRtl
+                                ? 'مراجعة ملاحظات وتقييمات العملاء والموافقة عليها قبل ظهورها على صفحة المنتج العامة.'
+                                : 'Moderate and approve customer feedback before it appears on the public product storefront.'}
                         </p>
                     </div>
 
                     {pendingCount > 0 && (
                         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-xs font-bold">
                             <Clock className="size-4" />
-                            <span>{pendingCount} review(s) pending approval</span>
+                            <span>{isRtl ? `${pendingCount} تقييم(ات) بانتظار الموافقة` : `${pendingCount} review(s) pending approval`}</span>
                         </div>
                     )}
                 </div>
@@ -111,7 +146,7 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                 : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
-                        All ({reviews.length})
+                        {isRtl ? `الكل (${reviews.length})` : `All (${reviews.length})`}
                     </button>
                     <button
                         type="button"
@@ -122,7 +157,7 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                 : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
-                        Pending ({reviews.filter((r) => !r.is_approved).length})
+                        {isRtl ? `قيد المراجعة (${reviews.filter((r) => !r.is_approved).length})` : `Pending (${reviews.filter((r) => !r.is_approved).length})`}
                     </button>
                     <button
                         type="button"
@@ -133,15 +168,15 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                 : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
-                        Approved ({reviews.filter((r) => r.is_approved).length})
+                        {isRtl ? `المعتمدة (${reviews.filter((r) => r.is_approved).length})` : `Approved (${reviews.filter((r) => r.is_approved).length})`}
                     </button>
                 </div>
 
                 {/* Table */}
                 <div className="rounded-2xl border border-border/70 bg-card overflow-hidden shadow-xs">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-xs text-left">
-                            <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
+                        <table className="w-full text-xs text-start">
+                            <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
                                 <tr>
                                     <SortableHeader
                                         sortKey="product.name"
@@ -149,7 +184,7 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Product
+                                        {isRtl ? 'المنتج' : 'Product'}
                                     </SortableHeader>
                                     <SortableHeader
                                         sortKey="user.name"
@@ -157,7 +192,7 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Customer
+                                        {isRtl ? 'العميل' : 'Customer'}
                                     </SortableHeader>
                                     <SortableHeader
                                         sortKey="rating"
@@ -165,16 +200,16 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Rating
+                                        {isRtl ? 'التقييم' : 'Rating'}
                                     </SortableHeader>
-                                    <th className="py-3.5 px-4">Review Comment</th>
+                                    <th className="py-3.5 px-4 text-start">{isRtl ? 'تعليق التقييم' : 'Review Comment'}</th>
                                     <SortableHeader
                                         sortKey="is_approved"
                                         currentKey={sortKey}
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Status
+                                        {isRtl ? 'الحالة' : 'Status'}
                                     </SortableHeader>
                                     <SortableHeader
                                         sortKey="created_at"
@@ -182,7 +217,7 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Date
+                                        {isRtl ? 'التاريخ' : 'Date'}
                                     </SortableHeader>
                                     <th className="py-3.5 px-4 text-end">{t('action.actions')}</th>
                                 </tr>
@@ -191,7 +226,7 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                 {sortedItems.length === 0 ? (
                                     <tr>
                                         <td colSpan={7} className="py-8 text-center text-muted-foreground">
-                                            No customer reviews found in this filter.
+                                            {isRtl ? 'لا توجد تقييمات عملاء في هذه التصفية.' : 'No customer reviews found in this filter.'}
                                         </td>
                                     </tr>
                                 ) : (
@@ -204,7 +239,7 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                                         href={`/admin/products/${r.product.id}`}
                                                         className="hover:underline text-primary inline-flex items-center gap-1.5"
                                                     >
-                                                        <span>{resolveBilingual(r.product.name, 'Product')}</span>
+                                                        <span>{resolveBilingual(r.product.name, isRtl ? 'منتج' : 'Product')}</span>
                                                         <ExternalLink className="size-3 shrink-0" />
                                                     </Link>
                                                 ) : (
@@ -243,7 +278,7 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                                 </div>
                                             </td>
 
-                                            {/* Comment (Full Comment displayed without truncation) */}
+                                            {/* Comment */}
                                             <td className="py-3 px-4 text-foreground text-xs whitespace-pre-wrap leading-relaxed max-w-xl">
                                                 "{r.comment}"
                                             </td>
@@ -260,12 +295,12 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                                     {r.is_approved ? (
                                                         <>
                                                             <CheckCircle2 className="size-3" />
-                                                            <span>Approved</span>
+                                                            <span>{isRtl ? 'معتمد' : 'Approved'}</span>
                                                         </>
                                                     ) : (
                                                         <>
                                                             <Clock className="size-3" />
-                                                            <span>Pending</span>
+                                                            <span>{isRtl ? 'قيد المراجعة' : 'Pending'}</span>
                                                         </>
                                                     )}
                                                 </span>
@@ -273,17 +308,19 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
 
                                             {/* Date */}
                                             <td className="py-3 px-4 text-muted-foreground whitespace-nowrap text-[11px]">
-                                                {new Date(r.created_at).toLocaleDateString()}
+                                                {new Date(r.created_at).toLocaleDateString(isRtl ? 'ar-SA' : 'en-US')}
                                             </td>
 
                                             {/* Actions */}
                                             <td className="py-3 px-4 text-end">
                                                 <div className="flex items-center justify-end gap-1.5">
                                                     <Button
+                                                        type="button"
                                                         size="sm"
                                                         variant="outline"
+                                                        disabled={togglingId === r.id}
                                                         onClick={() => toggleApproval(r.id)}
-                                                        className={`h-7 text-xs font-semibold ${
+                                                        className={`h-8 text-xs font-semibold cursor-pointer ${
                                                             r.is_approved
                                                                 ? 'border-amber-500/40 text-amber-600 hover:bg-amber-500/10'
                                                                 : 'border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10'
@@ -293,11 +330,13 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                                                     </Button>
 
                                                     <Button
+                                                        type="button"
                                                         size="sm"
                                                         variant="ghost"
-                                                        onClick={() => handleDelete(r.id)}
-                                                        className="h-7 w-7 p-0 hover:bg-destructive/10 text-destructive"
-                                                        title="Delete Review"
+                                                        onClick={() => setDeleteTargetId(r.id)}
+                                                        className="h-8 w-8 p-0 hover:bg-destructive/10 text-destructive cursor-pointer"
+                                                        title={isRtl ? 'حذف التقييم' : 'Delete Review'}
+                                                        aria-label={isRtl ? 'حذف التقييم' : 'Delete Review'}
                                                     >
                                                         <Trash2 className="size-3.5" />
                                                     </Button>
@@ -311,6 +350,25 @@ export default function AdminReviews({ reviews = [], pendingCount = 0 }: AdminRe
                     </div>
                 </div>
             </div>
+
+            <Dialog open={deleteTargetId !== null} onOpenChange={(open) => { if (!open && !isDeleting) setDeleteTargetId(null); }}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{isRtl ? 'حذف تقييم العميل' : 'Delete Customer Review'}</DialogTitle>
+                        <DialogDescription>
+                            {isRtl ? 'هل تريد بالتأكيد حذف تقييم العميل نهائياً؟' : 'Permanently delete this customer review?'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button type="button" variant="outline" onClick={() => setDeleteTargetId(null)} disabled={isDeleting}>
+                            {isRtl ? 'إلغاء' : 'Cancel'}
+                        </Button>
+                        <Button type="button" variant="destructive" onClick={confirmDelete} disabled={isDeleting}>
+                            {isDeleting ? (isRtl ? 'جاري الحذف...' : 'Deleting...') : (isRtl ? 'تأكيد الحذف' : 'Delete')}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </PanelLayout>
     );
 }

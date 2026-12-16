@@ -1,4 +1,5 @@
 import type { SVGAttributes } from 'react';
+import { useLocale } from '@/hooks/use-locale';
 
 export function StoreLogoIcon(props: SVGAttributes<SVGElement>) {
     return (
@@ -39,17 +40,18 @@ export function StoreLogoIcon(props: SVGAttributes<SVGElement>) {
 }
 
 export default function StoreLogo({ className = '' }: { className?: string }) {
+    const { isRtl } = useLocale();
     return (
-        <div className={`flex items-center gap-2.5 ${className}`}>
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary p-1.5 shadow-xs ring-1 ring-primary/20">
+        <div className={`flex items-center gap-2 sm:gap-2.5 ${className}`}>
+            <div className="flex size-8 sm:size-10 items-center justify-center rounded-xl bg-primary/10 text-primary p-1.5 shadow-xs ring-1 ring-primary/20 shrink-0">
                 <StoreLogoIcon className="size-full" />
             </div>
-            <div className="flex flex-col text-left">
-                <span className="text-xl font-bold tracking-tight text-foreground font-sans">
+            <div className="flex flex-col text-start">
+                <span className="text-base sm:text-xl font-bold tracking-tight text-foreground font-sans whitespace-nowrap" dir="ltr">
                     MV<span className="text-primary">-Store</span>
                 </span>
-                <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground -mt-1">
-                    Premium Store
+                <span className="hidden sm:block text-[10px] uppercase tracking-wider font-semibold text-muted-foreground -mt-1">
+                    {isRtl ? 'متجر بريميوم' : 'Premium Store'}
                 </span>
             </div>
         </div>

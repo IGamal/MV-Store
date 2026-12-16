@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { router } from '@inertiajs/react';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { Input } from '@/components/ui/input';
 import {
     Search,
@@ -40,13 +41,22 @@ interface StoreSearchBarProps {
     onSearchSubmitted?: (query: string) => void;
 }
 
-const POPULAR_SEARCHES = [
+const POPULAR_SEARCHES_EN = [
     'Wireless Headphones',
     'Smart Watch',
     'Gaming Laptop',
     'Smartphone',
     'Sneakers',
     'Camera',
+];
+
+const POPULAR_SEARCHES_AR = [
+    'سماعات لاسلكية',
+    'ساعة ذكية',
+    'لابتوب ألعاب',
+    'هاتف ذكي',
+    'أحذية رياضية',
+    'كاميرا',
 ];
 
 const STORAGE_KEY = 'mv_store_search_history';
@@ -59,6 +69,7 @@ export default function StoreSearchBar({
     onSearchSubmitted,
 }: StoreSearchBarProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
     const [query, setQuery] = useState(initialQuery);
     const [suggestions, setSuggestions] = useState<SuggestedProduct[]>([]);
     const [searchHistory, setSearchHistory] = useState<string[]>([]);
@@ -287,10 +298,10 @@ export default function StoreSearchBar({
         : [];
 
     return (
-        <div ref={containerRef} className={`relative w-full ${className}`}>
-            <form onSubmit={handleFormSubmit} className="relative flex items-center">
+        <div ref={containerRef} className={`relative w-full min-w-0 ${className}`}>
+            <form onSubmit={handleFormSubmit} className="relative flex items-center min-w-0 w-full">
                 {/* Search Icon / Loading Spinner */}
-                <div className="absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground flex items-center justify-center">
+                <div className="absolute start-3 sm:start-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground flex items-center justify-center">
                     {isLoading ? (
                         <Loader2 className={`${isSmall ? 'size-3.5' : 'size-4'} animate-spin text-primary`} />
                     ) : (
@@ -316,10 +327,12 @@ export default function StoreSearchBar({
                     }}
                     onKeyDown={handleKeyDown}
                     placeholder={placeholder || t('store.search_placeholder')}
-                    className={`w-full ps-10 pe-16 ${
+                    className={`w-full min-w-0 ps-8.5 sm:ps-10 ${
+                        query ? 'pe-14 sm:pe-16' : 'pe-10 sm:pe-11'
+                    } ${
                         isSmall ? 'h-9 text-xs' : 'h-10 text-xs sm:text-sm'
-                    } rounded-full border-border/80 bg-muted/40 hover:bg-muted/60 focus:bg-card focus:border-primary/80 transition-all shadow-2xs`}
-                    aria-label="Search"
+                    } rounded-full border-border/80 bg-muted/40 hover:bg-muted/60 focus:bg-card focus:border-primary/80 transition-all shadow-2xs placeholder:truncate`}
+                    aria-label={t('search.title', 'Search')}
                     autoComplete="off"
                 />
 
@@ -335,8 +348,8 @@ export default function StoreSearchBar({
                                 inputRef.current?.focus();
                             }}
                             className="p-1 text-muted-foreground hover:text-foreground rounded-full hover:bg-muted/80 transition-colors cursor-pointer"
-                            title="Clear search"
-                            aria-label="Clear search"
+                            title={isRtl ? 'مسح البحث' : 'Clear search'}
+                            aria-label={isRtl ? 'مسح البحث' : 'Clear search'}
                         >
                             <X className="size-3.5" />
                         </button>
@@ -349,7 +362,7 @@ export default function StoreSearchBar({
                             isSmall ? 'size-7' : 'size-7.5'
                         } rounded-full bg-primary text-primary-foreground hover:opacity-90 active:scale-95 transition-all shadow-2xs cursor-pointer shrink-0`}
                         title={t('search.title', 'Search')}
-                        aria-label="Submit search"
+                        aria-label={t('search.title', 'Submit search')}
                     >
                         <ArrowIcon className={`${isSmall ? 'size-3.5' : 'size-4'}`} />
                     </button>
@@ -400,8 +413,8 @@ export default function StoreSearchBar({
                                                 <button
                                                     type="button"
                                                     onClick={(e) => removeHistoryItem(e, item)}
-                                                    className="opacity-0 group-hover:opacity-100 p-1 text-muted-foreground hover:text-destructive rounded-md transition-all cursor-pointer"
-                                                    title="Remove from history"
+                                                    className="opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 p-1.5 text-muted-foreground hover:text-destructive rounded-md transition-all cursor-pointer"
+                                                    title={isRtl ? 'إزالة من السجل' : 'Remove from history'}
                                                 >
                                                     <X className="size-3" />
                                                 </button>
@@ -422,7 +435,7 @@ export default function StoreSearchBar({
                                     <span>{t('search.popular_searches', 'Trending Searches')}</span>
                                 </div>
                                 <div className="flex flex-wrap gap-1.5 px-2">
-                                    {POPULAR_SEARCHES.map((item, idx) => (
+                                    {(isRtl ? POPULAR_SEARCHES_AR : POPULAR_SEARCHES_EN).map((item, idx) => (
                                         <button
                                             key={idx}
                                             type="button"
@@ -448,7 +461,7 @@ export default function StoreSearchBar({
                                 <div className="px-3 pt-2.5 pb-1 bg-muted/20 border-b border-border/50">
                                     <div className="flex items-center gap-1 px-1 mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                                         <Clock className="size-3 text-primary" />
-                                        <span>Recent match:</span>
+                                        <span>{isRtl ? 'تطابق حديث:' : 'Recent match:'}</span>
                                     </div>
                                     <div className="flex flex-wrap gap-1.5 pb-1.5">
                                         {matchingHistory.slice(0, 3).map((item, idx) => (
@@ -554,11 +567,11 @@ export default function StoreSearchBar({
                                                     <div className="flex items-center gap-2 mt-1">
                                                         <div className="flex items-baseline gap-1.5">
                                                             <span className="font-extrabold text-xs text-foreground">
-                                                                ${price.toFixed(2)}
+                                                                {format(price)}
                                                             </span>
                                                             {hasDiscount && (
                                                                 <span className="text-[10px] text-muted-foreground line-through">
-                                                                    ${compare.toFixed(2)}
+                                                                    {format(compare)}
                                                                 </span>
                                                             )}
                                                         </div>

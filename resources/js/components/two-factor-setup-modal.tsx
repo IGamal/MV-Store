@@ -20,6 +20,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useClipboard } from '@/hooks/use-clipboard';
+import { useLocale } from '@/hooks/use-locale';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
 import { confirm } from '@/routes/two-factor';
 
@@ -63,6 +64,7 @@ function TwoFactorSetupStep({
     errors: string[];
 }) {
     const { resolvedAppearance } = useAppearance();
+    const { isRtl } = useLocale();
     const [copiedText, copy] = useClipboard();
     const IconComponent = copiedText === manualSetupKey ? Check : Copy;
 
@@ -104,7 +106,7 @@ function TwoFactorSetupStep({
                     <div className="relative flex w-full items-center justify-center">
                         <div className="absolute inset-0 top-1/2 h-px w-full bg-border" />
                         <span className="relative bg-card px-2 py-1">
-                            or, enter the code manually
+                            {isRtl ? 'أو أدخل الرمز يدوياً' : 'or, enter the code manually'}
                         </span>
                     </div>
 
@@ -123,8 +125,11 @@ function TwoFactorSetupStep({
                                         className="h-full w-full bg-background p-3 text-foreground outline-none"
                                     />
                                     <button
+                                        type="button"
                                         onClick={() => copy(manualSetupKey)}
-                                        className="border-l border-border px-3 hover:bg-muted"
+                                        className="border-s border-border px-3 hover:bg-muted cursor-pointer"
+                                        aria-label={isRtl ? 'نسخ رمز الإعداد' : 'Copy setup key'}
+                                        title={isRtl ? 'نسخ رمز الإعداد' : 'Copy setup key'}
                                     >
                                         <IconComponent className="w-4" />
                                     </button>
@@ -145,6 +150,7 @@ function TwoFactorVerificationStep({
     onClose: () => void;
     onBack: () => void;
 }) {
+    const { isRtl } = useLocale();
     const [code, setCode] = useState<string>('');
     const pinInputContainerRef = useRef<HTMLDivElement>(null);
 
@@ -202,7 +208,7 @@ function TwoFactorVerificationStep({
                             />
                         </div>
 
-                        <div className="flex w-full space-x-5">
+                        <div className="flex w-full space-x-5 rtl:space-x-reverse">
                             <Button
                                 type="button"
                                 variant="outline"
@@ -210,7 +216,7 @@ function TwoFactorVerificationStep({
                                 onClick={onBack}
                                 disabled={processing}
                             >
-                                Back
+                                {isRtl ? 'رجوع' : 'Back'}
                             </Button>
                             <Button
                                 type="submit"
@@ -219,7 +225,7 @@ function TwoFactorVerificationStep({
                                     processing || code.length < OTP_MAX_LENGTH
                                 }
                             >
-                                Confirm
+                                {isRtl ? 'تأكيد' : 'Confirm'}
                             </Button>
                         </div>
                     </div>
@@ -252,6 +258,7 @@ export default function TwoFactorSetupModal({
     fetchSetupData,
     errors,
 }: Props) {
+    const { isRtl } = useLocale();
     const [showVerificationStep, setShowVerificationStep] =
         useState<boolean>(false);
 
@@ -262,29 +269,32 @@ export default function TwoFactorSetupModal({
     }>(() => {
         if (twoFactorEnabled) {
             return {
-                title: 'Two-factor authentication enabled',
-                description:
-                    'Two-factor authentication is now enabled. Scan the QR code or enter the setup key in your authenticator app.',
-                buttonText: 'Close',
+                title: isRtl ? 'تم تفعيل المصادقة الثنائية' : 'Two-factor authentication enabled',
+                description: isRtl
+                    ? 'المصادقة الثنائية مفعلة الآن. امسح رمز QR أو أدخل مفتاح الإعداد في تطبيق المصادقة.'
+                    : 'Two-factor authentication is now enabled. Scan the QR code or enter the setup key in your authenticator app.',
+                buttonText: isRtl ? 'إغلاق' : 'Close',
             };
         }
 
         if (showVerificationStep) {
             return {
-                title: 'Verify authentication code',
-                description:
-                    'Enter the 6-digit code from your authenticator app',
-                buttonText: 'Continue',
+                title: isRtl ? 'تأكيد رمز المصادقة' : 'Verify authentication code',
+                description: isRtl
+                    ? 'أدخل الرمز المكون من 6 أرقام من تطبيق المصادقة الخاص بك'
+                    : 'Enter the 6-digit code from your authenticator app',
+                buttonText: isRtl ? 'متابعة' : 'Continue',
             };
         }
 
         return {
-            title: 'Enable two-factor authentication',
-            description:
-                'To finish enabling two-factor authentication, scan the QR code or enter the setup key in your authenticator app',
-            buttonText: 'Continue',
+            title: isRtl ? 'تفعيل المصادقة الثنائية' : 'Enable two-factor authentication',
+            description: isRtl
+                ? 'لإتمام تفعيل المصادقة الثنائية، امسح رمز QR أو أدخل مفتاح الإعداد في تطبيق المصادقة'
+                : 'To finish enabling two-factor authentication, scan the QR code or enter the setup key in your authenticator app',
+            buttonText: isRtl ? 'متابعة' : 'Continue',
         };
-    }, [twoFactorEnabled, showVerificationStep]);
+    }, [twoFactorEnabled, showVerificationStep, isRtl]);
 
     const resetModalState = useCallback(() => {
         if (twoFactorEnabled) {

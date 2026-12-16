@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { useLocale } from '@/hooks/use-locale';
 import {
     Palette,
     HardDrive,
@@ -59,6 +60,7 @@ export function ProductVariantsManager({
     onChangeVariants,
     onChangeGalleryImages,
 }: ProductVariantsManagerProps) {
+    const { isRtl } = useLocale();
     const [activeTab, setActiveTab] = useState<'colors' | 'configurations' | 'sizes'>('colors');
     const [uploading, setUploading] = useState(false);
     const [uploadError, setUploadError] = useState<string | null>(null);
@@ -118,6 +120,9 @@ export function ProductVariantsManager({
                             variant_color: '',
                         });
                     }
+                } else {
+                    const errData = await res.json().catch(() => ({}));
+                    setUploadError(errData.message || (isRtl ? 'تعذّر رفع بعض الصور. يرجى المحاولة مرة أخرى.' : 'Failed to upload some images. Please try again.'));
                 }
             }
 
@@ -360,10 +365,12 @@ export function ProductVariantsManager({
                     <div>
                         <Label className="text-sm font-bold text-foreground flex items-center gap-1.5">
                             <ImageIcon className="size-4 text-primary" />
-                            <span>Product Photo Gallery ({galleryImages.length} photos)</span>
+                            <span>{isRtl ? `معرض صور المنتج (${galleryImages.length} صور)` : `Product Photo Gallery (${galleryImages.length} photos)`}</span>
                         </Label>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                            Upload multiple photos. Mark one as Primary Cover and assign photos to specific color options.
+                            {isRtl
+                                ? 'رفع صور متعددة للمنتج. يمكنك تحديد صورة كغلاف رئيسي وتعيين الصور لخيارات ألوان معينة.'
+                                : 'Upload multiple photos. Mark one as Primary Cover and assign photos to specific color options.'}
                         </p>
                     </div>
 
@@ -389,7 +396,7 @@ export function ProductVariantsManager({
                             ) : (
                                 <Upload className="size-3.5 text-primary" />
                             )}
-                            <span>{uploading ? 'Uploading...' : 'Upload Photos'}</span>
+                            <span>{uploading ? (isRtl ? 'جاري الرفع...' : 'Uploading...') : (isRtl ? 'رفع صور' : 'Upload Photos')}</span>
                         </Button>
 
                         <Button
@@ -400,7 +407,7 @@ export function ProductVariantsManager({
                             className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1 rounded-xl cursor-pointer"
                         >
                             <LinkIcon className="size-3" />
-                            <span>Add via URL</span>
+                            <span>{isRtl ? 'إضافة عبر الرابط' : 'Add via URL'}</span>
                         </Button>
                     </div>
                 </div>
@@ -409,7 +416,7 @@ export function ProductVariantsManager({
                     <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-xl">
                         <Input
                             type="url"
-                            placeholder="https://images.unsplash.com/... or image URL"
+                            placeholder={isRtl ? 'https://images.unsplash.com/... أو رابط الصورة' : 'https://images.unsplash.com/... or image URL'}
                             value={manualUrl}
                             onChange={(e) => setManualUrl(e.target.value)}
                             className="h-8 text-xs bg-background"
@@ -420,7 +427,7 @@ export function ProductVariantsManager({
                             onClick={addManualUrl}
                             className="h-8 text-xs font-semibold"
                         >
-                            Add
+                            {isRtl ? 'إضافة' : 'Add'}
                         </Button>
                     </div>
                 )}
@@ -439,8 +446,8 @@ export function ProductVariantsManager({
                         className="rounded-xl border-2 border-dashed border-border/80 p-6 text-center cursor-pointer hover:border-primary/50 hover:bg-muted/20 transition-colors"
                     >
                         <Upload className="size-8 text-muted-foreground/40 mx-auto mb-1.5" />
-                        <p className="text-xs font-semibold text-foreground">Click or drag & drop multiple product photos</p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">Supports PNG, JPG, WEBP up to 5MB each</p>
+                        <p className="text-xs font-semibold text-foreground">{isRtl ? 'اضغط أو اسحب وأفلت صوراً متعددة للمنتج' : 'Click or drag & drop multiple product photos'}</p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">{isRtl ? 'يدعم PNG، JPG، WEBP حتى 5 ميجابايت لكل صورة' : 'Supports PNG, JPG, WEBP up to 5MB each'}</p>
                     </div>
                 ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-1">
@@ -469,16 +476,16 @@ export function ProductVariantsManager({
                                         {img.is_primary ? (
                                             <div className="absolute top-1.5 start-1.5 bg-primary text-primary-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-1 shadow-xs">
                                                 <Star className="size-2.5 fill-current" />
-                                                <span>Primary</span>
+                                                <span>{isRtl ? 'رئيسية' : 'Primary'}</span>
                                             </div>
                                         ) : (
                                             <button
                                                 type="button"
                                                 onClick={() => setPrimaryImage(index)}
-                                                className="absolute top-1.5 start-1.5 bg-background/90 hover:bg-primary hover:text-primary-foreground text-[10px] font-semibold px-1.5 py-0.5 rounded-md opacity-0 group-hover:opacity-100 transition-opacity shadow-xs cursor-pointer"
-                                                title="Make this the primary cover image"
+                                                className="absolute top-1.5 start-1.5 bg-background/90 hover:bg-primary hover:text-primary-foreground text-[10px] font-semibold px-1.5 py-0.5 rounded-md opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity shadow-xs cursor-pointer"
+                                                title={isRtl ? 'تعيين كصورة غلاف رئيسية' : 'Make this the primary cover image'}
                                             >
-                                                Set Primary
+                                                {isRtl ? 'تعيين كرئيسية' : 'Set Primary'}
                                             </button>
                                         )}
 
@@ -486,8 +493,8 @@ export function ProductVariantsManager({
                                         <button
                                             type="button"
                                             onClick={() => removeImage(index)}
-                                            className="absolute top-1.5 end-1.5 size-6 rounded-md bg-destructive/90 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive shadow-xs cursor-pointer"
-                                            title="Remove photo"
+                                            className="absolute top-1.5 end-1.5 size-6 rounded-md bg-destructive/90 text-white flex items-center justify-center opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-destructive shadow-xs cursor-pointer"
+                                            title={isRtl ? 'حذف الصورة' : 'Remove photo'}
                                         >
                                             <Trash2 className="size-3" />
                                         </button>
@@ -497,17 +504,17 @@ export function ProductVariantsManager({
                                     <div className="space-y-1">
                                         <Label className="text-[10px] text-muted-foreground flex items-center gap-1">
                                             <Palette className="size-2.5" />
-                                            <span>Assign to Color:</span>
+                                            <span>{isRtl ? 'ربط بلون محدد:' : 'Assign to Color:'}</span>
                                         </Label>
                                         <select
                                             value={img.variant_color || ''}
                                             onChange={(e) => assignImageToColor(index, e.target.value)}
                                             className="w-full text-[11px] rounded-lg border border-input bg-background p-1.5 focus:outline-none focus:ring-1 focus:ring-ring font-medium"
                                         >
-                                            <option value="">General photo (All colors)</option>
+                                            <option value="">{isRtl ? 'صورة عامة (لكافة الألوان)' : 'General photo (All colors)'}</option>
                                             {variants.colors.map((c) => (
                                                 <option key={c.value} value={c.value}>
-                                                    {c.name_en} ({c.name_ar})
+                                                    {isRtl ? (c.name_ar || c.name_en) : c.name_en} {c.name_ar && !isRtl ? `(${c.name_ar})` : ''}
                                                 </option>
                                             ))}
                                         </select>
@@ -525,15 +532,17 @@ export function ProductVariantsManager({
                     <div>
                         <Label className="text-sm font-bold text-foreground flex items-center gap-1.5">
                             <Sparkles className="size-4 text-primary" />
-                            <span>Product Options & Variants (Colors, Storage, Sizes)</span>
+                            <span>{isRtl ? 'خيارات ومواصفات المنتج (الألوان، السعة، المقاسات)' : 'Product Options & Variants (Colors, Storage, Sizes)'}</span>
                         </Label>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                            Customers on the storefront can select these options in real time. Selecting a color switches the product image!
+                            {isRtl
+                                ? 'يمكن للمشترين اختيار هذه الخيارات مباشرة. واختيار اللون يغير صورة المنتج في المتجر!'
+                                : 'Customers on the storefront can select these options in real time. Selecting a color switches the product image!'}
                         </p>
                     </div>
 
                     {/* Navigation Tabs */}
-                    <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-xl">
+                    <div className="flex flex-wrap items-center gap-1 bg-muted/60 p-1 rounded-xl">
                         <button
                             type="button"
                             onClick={() => setActiveTab('colors')}
@@ -544,7 +553,7 @@ export function ProductVariantsManager({
                             }`}
                         >
                             <Palette className="size-3.5 text-primary" />
-                            <span>Colors ({variants.colors.length})</span>
+                            <span>{isRtl ? `الألوان (${variants.colors.length})` : `Colors (${variants.colors.length})`}</span>
                         </button>
                         <button
                             type="button"
@@ -556,7 +565,7 @@ export function ProductVariantsManager({
                             }`}
                         >
                             <HardDrive className="size-3.5 text-primary" />
-                            <span>Storage & Specs ({variants.configurations.length})</span>
+                            <span>{isRtl ? `السعة والمواصفات (${variants.configurations.length})` : `Storage & Specs (${variants.configurations.length})`}</span>
                         </button>
                         <button
                             type="button"
@@ -568,7 +577,7 @@ export function ProductVariantsManager({
                             }`}
                         >
                             <Ruler className="size-3.5 text-primary" />
-                            <span>Sizes ({variants.sizes.length})</span>
+                            <span>{isRtl ? `المقاسات (${variants.sizes.length})` : `Sizes (${variants.sizes.length})`}</span>
                         </button>
                     </div>
                 </div>
@@ -584,7 +593,7 @@ export function ProductVariantsManager({
                                 className="gap-1.5 font-bold rounded-xl"
                             >
                                 <Plus className="size-3.5" />
-                                <span>Add Color Option</span>
+                                <span>{isRtl ? 'إضافة خيار لون' : 'Add Color Option'}</span>
                             </Button>
 
                             <Button
@@ -595,7 +604,7 @@ export function ProductVariantsManager({
                                 className="text-xs gap-1.5 rounded-xl border-dashed"
                             >
                                 <Sparkles className="size-3 text-amber-500" />
-                                <span>+ Add Common Phone Colors</span>
+                                <span>{isRtl ? '+ إضافة ألوان الهواتف الشائعة' : '+ Add Common Phone Colors'}</span>
                             </Button>
                         </div>
 
@@ -603,7 +612,9 @@ export function ProductVariantsManager({
                             <div className="p-6 text-center rounded-xl border border-dashed border-border/80 bg-muted/10">
                                 <Palette className="size-6 text-muted-foreground/40 mx-auto mb-1" />
                                 <p className="text-xs text-muted-foreground">
-                                    No color options added. Click &quot;Add Color Option&quot; or presets to enable color switching.
+                                    {isRtl
+                                        ? 'لم تتم إضافة خيارات ألوان. اضغط على "إضافة خيار لون" أو الألوان الجاهزة لتفعيل تبديل الألوان.'
+                                        : 'No color options added. Click "Add Color Option" or presets to enable color switching.'}
                                 </p>
                             </div>
                         ) : (
@@ -620,7 +631,7 @@ export function ProductVariantsManager({
                                                 value={color.hex || '#000000'}
                                                 onChange={(e) => updateColor(index, { hex: e.target.value })}
                                                 className="size-8 rounded-lg cursor-pointer border border-border/80 bg-transparent p-0"
-                                                title="Choose color hex"
+                                                title={isRtl ? 'اختر رمز اللون' : 'Choose color hex'}
                                             />
                                             <Input
                                                 value={color.hex || '#000000'}
@@ -632,7 +643,7 @@ export function ProductVariantsManager({
 
                                         {/* English Name */}
                                         <div className="flex-1 min-w-[120px]">
-                                            <Label className="text-[10px] text-muted-foreground">Color Name (EN)</Label>
+                                            <Label className="text-[10px] text-muted-foreground">{isRtl ? 'اسم اللون (بالإنجليزية)' : 'Color Name (EN)'}</Label>
                                             <Input
                                                 value={color.name_en}
                                                 onChange={(e) => updateColor(index, { name_en: e.target.value })}
@@ -644,7 +655,7 @@ export function ProductVariantsManager({
 
                                         {/* Arabic Name */}
                                         <div className="flex-1 min-w-[120px]">
-                                            <Label className="text-[10px] text-muted-foreground">اسم اللون (بالعربية)</Label>
+                                            <Label className="text-[10px] text-muted-foreground">{isRtl ? 'اسم اللون (بالعربية)' : 'اسم اللون (بالعربية)'}</Label>
                                             <Input
                                                 value={color.name_ar}
                                                 dir="rtl"
@@ -659,17 +670,17 @@ export function ProductVariantsManager({
                                         <div className="flex-1 min-w-[160px]">
                                             <Label className="text-[10px] text-muted-foreground flex items-center gap-1">
                                                 <ImageIcon className="size-2.5 text-primary" />
-                                                <span>Photo to show when selected</span>
+                                                <span>{isRtl ? 'الصورة المعروضة عند اختيار هذا اللون' : 'Photo to show when selected'}</span>
                                             </Label>
                                             <select
                                                 value={color.image || ''}
                                                 onChange={(e) => updateColor(index, { image: e.target.value })}
                                                 className="w-full h-8 text-xs rounded-md border border-input bg-background px-2 focus:outline-none focus:ring-1 focus:ring-ring font-medium"
                                             >
-                                                <option value="">No specific photo (keep current)</option>
+                                                <option value="">{isRtl ? 'بدون صورة محددة (الإبقاء على الحالية)' : 'No specific photo (keep current)'}</option>
                                                 {galleryImages.map((img, imgIdx) => (
                                                     <option key={imgIdx} value={img.image_path}>
-                                                        Gallery Photo #{imgIdx + 1} {img.is_primary ? '(Primary)' : ''}
+                                                        {isRtl ? `صورة المعرض #${imgIdx + 1}` : `Gallery Photo #${imgIdx + 1}`} {img.is_primary ? (isRtl ? '(رئيسية)' : '(Primary)') : ''}
                                                     </option>
                                                 ))}
                                             </select>
@@ -677,7 +688,7 @@ export function ProductVariantsManager({
 
                                         {/* Photo Preview Thumbnail */}
                                         {color.image && (
-                                            <div className="size-8 rounded-lg overflow-hidden border border-primary/40 shrink-0 shadow-xs" title="Assigned color photo">
+                                            <div className="size-8 rounded-lg overflow-hidden border border-primary/40 shrink-0 shadow-xs" title={isRtl ? 'صورة اللون المحددة' : 'Assigned color photo'}>
                                                 <img src={color.image} alt={color.name_en} className="w-full h-full object-cover" />
                                             </div>
                                         )}
@@ -689,7 +700,7 @@ export function ProductVariantsManager({
                                             variant="ghost"
                                             onClick={() => removeColor(index)}
                                             className="h-8 px-2 text-destructive hover:bg-destructive/10 shrink-0 cursor-pointer"
-                                            title="Delete color"
+                                            title={isRtl ? 'حذف اللون' : 'Delete color'}
                                         >
                                             <Trash2 className="size-3.5" />
                                         </Button>
@@ -711,7 +722,7 @@ export function ProductVariantsManager({
                                 className="gap-1.5 font-bold rounded-xl"
                             >
                                 <Plus className="size-3.5" />
-                                <span>Add Configuration / Storage</span>
+                                <span>{isRtl ? 'إضافة سعة / مواصفة' : 'Add Configuration / Storage'}</span>
                             </Button>
 
                             <Button
@@ -722,7 +733,7 @@ export function ProductVariantsManager({
                                 className="text-xs gap-1.5 rounded-xl border-dashed"
                             >
                                 <Sparkles className="size-3 text-amber-500" />
-                                <span>+ Add Common Storage Presets (128GB, 256GB, 512GB, 1TB)</span>
+                                <span>{isRtl ? '+ إضافة سعات الهواتف الشائعة (128GB, 256GB, 512GB, 1TB)' : '+ Add Common Storage Presets (128GB, 256GB, 512GB, 1TB)'}</span>
                             </Button>
                         </div>
 
@@ -730,7 +741,9 @@ export function ProductVariantsManager({
                             <div className="p-6 text-center rounded-xl border border-dashed border-border/80 bg-muted/10">
                                 <HardDrive className="size-6 text-muted-foreground/40 mx-auto mb-1" />
                                 <p className="text-xs text-muted-foreground">
-                                    No storage/configuration options added. Click &quot;Add Configuration&quot; or presets to offer storage sizes.
+                                    {isRtl
+                                        ? 'لم تتم إضافة خيارات سعة تخزينية. اضغط على "إضافة سعة" لتوفير خيارات سعة مختلفة للمنتج.'
+                                        : 'No storage/configuration options added. Click "Add Configuration" or presets to offer storage sizes.'}
                                 </p>
                             </div>
                         ) : (
@@ -741,7 +754,7 @@ export function ProductVariantsManager({
                                         className="p-3 rounded-xl border border-border/70 bg-background/50 flex flex-col md:flex-row md:items-center gap-3"
                                     >
                                         <div className="flex-1">
-                                            <Label className="text-[10px] text-muted-foreground">Option Label (EN)</Label>
+                                            <Label className="text-[10px] text-muted-foreground">{isRtl ? 'اسم الخيار (بالإنجليزية)' : 'Option Label (EN)'}</Label>
                                             <Input
                                                 value={cfg.name_en}
                                                 onChange={(e) => updateConfiguration(index, { name_en: e.target.value })}
@@ -752,7 +765,7 @@ export function ProductVariantsManager({
                                         </div>
 
                                         <div className="flex-1">
-                                            <Label className="text-[10px] text-muted-foreground">اسم الخيار (بالعربية)</Label>
+                                            <Label className="text-[10px] text-muted-foreground">{isRtl ? 'اسم الخيار (بالعربية)' : 'اسم الخيار (بالعربية)'}</Label>
                                             <Input
                                                 value={cfg.name_ar}
                                                 dir="rtl"
@@ -764,7 +777,7 @@ export function ProductVariantsManager({
                                         </div>
 
                                         <div className="w-36">
-                                            <Label className="text-[10px] text-muted-foreground">Price Modifier (+$)</Label>
+                                            <Label className="text-[10px] text-muted-foreground">{isRtl ? 'فارق السعر (+)' : 'Price Modifier (+$)'}</Label>
                                             <Input
                                                 type="number"
                                                 step="0.01"
@@ -781,7 +794,7 @@ export function ProductVariantsManager({
                                             variant="ghost"
                                             onClick={() => removeConfiguration(index)}
                                             className="h-8 px-2 text-destructive hover:bg-destructive/10 shrink-0 self-end md:self-auto cursor-pointer"
-                                            title="Delete option"
+                                            title={isRtl ? 'حذف الخيار' : 'Delete option'}
                                         >
                                             <Trash2 className="size-3.5" />
                                         </Button>
@@ -803,7 +816,7 @@ export function ProductVariantsManager({
                                 className="gap-1.5 font-bold rounded-xl"
                             >
                                 <Plus className="size-3.5" />
-                                <span>Add Size Option</span>
+                                <span>{isRtl ? 'إضافة خيار مقاس' : 'Add Size Option'}</span>
                             </Button>
 
                             <Button
@@ -814,7 +827,7 @@ export function ProductVariantsManager({
                                 className="text-xs gap-1.5 rounded-xl border-dashed"
                             >
                                 <Sparkles className="size-3 text-amber-500" />
-                                <span>+ Add Common Sizes (S, M, L, XL)</span>
+                                <span>{isRtl ? '+ إضافة المقاسات الشائعة (S, M, L, XL)' : '+ Add Common Sizes (S, M, L, XL)'}</span>
                             </Button>
                         </div>
 
@@ -822,7 +835,9 @@ export function ProductVariantsManager({
                             <div className="p-6 text-center rounded-xl border border-dashed border-border/80 bg-muted/10">
                                 <Ruler className="size-6 text-muted-foreground/40 mx-auto mb-1" />
                                 <p className="text-xs text-muted-foreground">
-                                    No size options added. Click &quot;Add Size Option&quot; or presets to provide apparel/dimensions sizes.
+                                    {isRtl
+                                        ? 'لم تتم إضافة خيارات مقاسات. اضغط على "إضافة خيار مقاس" أو المقاسات الجاهزة لمنتجات الملابس والأبعاد.'
+                                        : 'No size options added. Click "Add Size Option" or presets to provide apparel/dimensions sizes.'}
                                 </p>
                             </div>
                         ) : (
@@ -833,7 +848,7 @@ export function ProductVariantsManager({
                                         className="p-3 rounded-xl border border-border/70 bg-background/50 flex flex-col md:flex-row md:items-center gap-3"
                                     >
                                         <div className="flex-1">
-                                            <Label className="text-[10px] text-muted-foreground">Size Label (EN)</Label>
+                                            <Label className="text-[10px] text-muted-foreground">{isRtl ? 'اسم المقاس (بالإنجليزية)' : 'Size Label (EN)'}</Label>
                                             <Input
                                                 value={size.name_en}
                                                 onChange={(e) => updateSize(index, { name_en: e.target.value })}
@@ -844,7 +859,7 @@ export function ProductVariantsManager({
                                         </div>
 
                                         <div className="flex-1">
-                                            <Label className="text-[10px] text-muted-foreground">المقاس (بالعربية)</Label>
+                                            <Label className="text-[10px] text-muted-foreground">{isRtl ? 'المقاس (بالعربية)' : 'المقاس (بالعربية)'}</Label>
                                             <Input
                                                 value={size.name_ar}
                                                 dir="rtl"
@@ -856,7 +871,7 @@ export function ProductVariantsManager({
                                         </div>
 
                                         <div className="w-36">
-                                            <Label className="text-[10px] text-muted-foreground">Price Modifier (+$)</Label>
+                                            <Label className="text-[10px] text-muted-foreground">{isRtl ? 'فارق السعر (+)' : 'Price Modifier (+$)'}</Label>
                                             <Input
                                                 type="number"
                                                 step="0.01"
@@ -873,7 +888,7 @@ export function ProductVariantsManager({
                                             variant="ghost"
                                             onClick={() => removeSize(index)}
                                             className="h-8 px-2 text-destructive hover:bg-destructive/10 shrink-0 self-end md:self-auto cursor-pointer"
-                                            title="Delete size"
+                                            title={isRtl ? 'حذف المقاس' : 'Delete size'}
                                         >
                                             <Trash2 className="size-3.5" />
                                         </Button>

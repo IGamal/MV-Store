@@ -16,6 +16,7 @@ class InvoiceController extends Controller
     public function show(Request $request, string $orderNumber): Response
     {
         $user = $request->user();
+        abort_unless($user, 403);
 
         $query = Order::with([
             'user:id,name,email,phone',
@@ -23,7 +24,7 @@ class InvoiceController extends Controller
             'items.product:id,name,slug,sku',
         ])->where('order_number', $orderNumber);
 
-        if (!$user->isAdmin()) {
+        if (! $user->isAdmin() && ! $user->isCustomerService()) {
             $query->where('user_id', $user->id);
         }
 
@@ -51,6 +52,7 @@ class InvoiceController extends Controller
             'items' => fn ($q) => $q->whereIn('store_id', $storeIds)->with('product:id,name,slug,sku', 'store:id,name,address,phone'),
         ])
         ->where('order_number', $orderNumber)
+        ->whereHas('items', fn ($q) => $q->whereIn('store_id', $storeIds))
         ->firstOrFail();
 
         return Inertia::render('vendor/orders/packing-slip', [

@@ -4,7 +4,16 @@ import StorefrontLayout from '@/layouts/storefront-layout';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { useCart } from '@/hooks/use-cart';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     Heart,
     ShoppingBag,
@@ -58,6 +67,7 @@ interface WishlistIndexProps {
 
 export default function WishlistIndex({ wishlistProducts = [] }: WishlistIndexProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
     const { isInWishlist, removeFromWishlist, clearWishlist } = useWishlist();
     const { addItem, toggleCart } = useCart();
     const ArrowIcon = isRtl ? ChevronLeft : ChevronRight;
@@ -66,6 +76,7 @@ export default function WishlistIndex({ wishlistProducts = [] }: WishlistIndexPr
     const visibleProducts = wishlistProducts.filter((p) => isInWishlist(p.id));
 
     const [allAddedToast, setAllAddedToast] = useState(false);
+    const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
     const handleAddToCart = (product: WishlistProduct, openDrawer = true) => {
         addItem(
@@ -116,9 +127,12 @@ export default function WishlistIndex({ wishlistProducts = [] }: WishlistIndexPr
     };
 
     const handleClearAll = () => {
-        if (confirm('Are you sure you want to clear your entire wishlist?')) {
-            clearWishlist();
-        }
+        setConfirmClearOpen(true);
+    };
+
+    const confirmClearAll = () => {
+        clearWishlist();
+        setConfirmClearOpen(false);
     };
 
     return (
@@ -287,11 +301,11 @@ export default function WishlistIndex({ wishlistProducts = [] }: WishlistIndexPr
                                         <div className="flex items-baseline justify-between">
                                             <div>
                                                 <span className="text-lg font-black text-foreground">
-                                                    ${price.toFixed(2)}
+                                                    {format(price)}
                                                 </span>
                                                 {compare > price && (
                                                     <span className="text-xs text-muted-foreground line-through ms-2">
-                                                        ${compare.toFixed(2)}
+                                                        {format(compare)}
                                                     </span>
                                                 )}
                                             </div>
@@ -323,7 +337,7 @@ export default function WishlistIndex({ wishlistProducts = [] }: WishlistIndexPr
                                                 className="w-full gap-1 text-xs h-9 rounded-xl text-muted-foreground hover:text-destructive cursor-pointer"
                                             >
                                                 <Trash2 className="size-3.5" />
-                                                <span>Remove</span>
+                                                <span>{t('wishlist.remove')}</span>
                                             </Button>
                                         </div>
                                     </div>
@@ -333,6 +347,27 @@ export default function WishlistIndex({ wishlistProducts = [] }: WishlistIndexPr
                     </div>
                 )}
             </div>
+
+            <Dialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{isRtl ? 'إفراغ قائمة الرغبات' : 'Clear Wishlist'}</DialogTitle>
+                        <DialogDescription className="text-xs">
+                            {isRtl
+                                ? 'هل أنت متأكد من رغبتك في إفراغ قائمة الرغبات بالكامل؟'
+                                : 'Are you sure you want to clear your entire wishlist?'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button type="button" variant="outline" onClick={() => setConfirmClearOpen(false)} className="cursor-pointer">
+                            {t('action.cancel')}
+                        </Button>
+                        <Button type="button" variant="destructive" onClick={confirmClearAll} className="cursor-pointer font-bold">
+                            {t('wishlist.clear_all')}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </StorefrontLayout>
     );
 }

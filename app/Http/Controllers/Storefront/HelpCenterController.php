@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\SupportChat;
 use App\Models\SupportMessage;
+use App\Notifications\CSAlertNotification;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -79,8 +82,10 @@ class HelpCenterController extends Controller
             'subject' => ['required', 'string', 'max:255'],
             'category' => ['required', 'in:general,order_inquiry,refund_return,payment,shipping,technical'],
             'priority' => ['required', 'in:low,medium,high,urgent'],
-            'message' => ['required', 'string', 'max:3000'],
+            'message' => ['nullable', 'string', 'max:3000'],
             'order_id' => ['nullable', 'exists:orders,id'],
+            'files' => ['nullable', 'array', 'max:10'],
+            'files.*' => ['file', 'max:15360'],
         ];
 
         if (! $user) {
@@ -88,7 +93,32 @@ class HelpCenterController extends Controller
             $rules['guest_email'] = ['required', 'email', 'max:150'];
         }
 
+        $isAr = app()->getLocale() === 'ar';
         $validated = $request->validate($rules);
+
+        if (! empty($validated['order_id'])) {
+            $ownsOrder = $user && \App\Models\Order::where('id', $validated['order_id'])->where('user_id', $user->id)->exists();
+            if (! $ownsOrder) {
+                return back()->withErrors([
+                    'order_id' => $isAr ? 'الطلب المحدد غير مرتبط بحسابك.' : 'The selected order does not belong to your account.',
+                ]);
+            }
+        }
+
+        $attachments = [];
+        if ($request->hasFile('files')) {
+            foreach ($request->file('files') as $file) {
+                $path = $file->store('uploads/chat', 'public');
+                $mime = (string) $file->getMimeType();
+                $attachments[] = [
+                    'name' => $file->getClientOriginalName(),
+                    'url' => Storage::url($path),
+                    'size' => $file->getSize(),
+                    'mime' => $mime,
+                    'is_image' => str_starts_with($mime, 'image/'),
+                ];
+            }
+        }
 
         $chat = SupportChat::create([
             'user_id' => $user?->id,
@@ -105,7 +135,8 @@ class HelpCenterController extends Controller
         $chat->messages()->create([
             'sender_id' => $user?->id,
             'sender_type' => 'user',
-            'message' => $validated['message'],
+            'message' => !empty($validated['message']) ? $validated['message'] : null,
+            'attachments' => !empty($attachments) ? $attachments : null,
         ]);
 
         if (! $user) {
@@ -121,7 +152,7 @@ class HelpCenterController extends Controller
     /**
      * Send a follow-up message in an existing chat.
      */
-    public function storeMessage(Request $request, SupportChat $chat): RedirectResponse
+    public function storeMessage(Request $request, SupportChat $chat): RedirectResponse|JsonResponse
     {
         $user = $request->user();
         $guestChats = session()->get('guest_support_chats', []);
@@ -134,17 +165,48 @@ class HelpCenterController extends Controller
         }
 
         if (! $authorized) {
+            if ($request->wantsJson()) {
+                return response()->json(['error' => 'Unauthorized access to this support chat.'], 403);
+            }
             abort(403, 'Unauthorized access to this support chat.');
         }
 
         $validated = $request->validate([
-            'message' => ['required', 'string', 'max:3000'],
+            'message' => ['nullable', 'string', 'max:3000'],
+            'files' => ['nullable', 'array', 'max:10'],
+            'files.*' => ['file', 'max:15360'],
         ]);
 
-        $chat->messages()->create([
+        $messageText = trim($validated['message'] ?? '');
+        $hasFiles = $request->hasFile('files');
+
+        if (empty($messageText) && !$hasFiles) {
+            if ($request->wantsJson()) {
+                return response()->json(['message' => 'A message or attachment is required.'], 422);
+            }
+            return back()->withErrors(['message' => 'A message or attachment is required.']);
+        }
+
+        $attachments = [];
+        if ($hasFiles) {
+            foreach ($request->file('files') as $file) {
+                $path = $file->store('uploads/chat', 'public');
+                $mime = (string) $file->getMimeType();
+                $attachments[] = [
+                    'name' => $file->getClientOriginalName(),
+                    'url' => Storage::url($path),
+                    'size' => $file->getSize(),
+                    'mime' => $mime,
+                    'is_image' => str_starts_with($mime, 'image/'),
+                ];
+            }
+        }
+
+        $msg = $chat->messages()->create([
             'sender_id' => $user?->id,
             'sender_type' => 'user',
-            'message' => $validated['message'],
+            'message' => $messageText !== '' ? $messageText : null,
+            'attachments' => !empty($attachments) ? $attachments : null,
         ]);
 
         // If ticket was resolved, reopen it to in_progress
@@ -153,6 +215,29 @@ class HelpCenterController extends Controller
         }
         $chat->last_message_at = now();
         $chat->save();
+
+        // Notify assigned CS agent if this chat has been accepted by an agent
+        if ($chat->assigned_to) {
+            $agent = $chat->assignedAgent;
+            if ($agent && $agent->id !== $user?->id) {
+                $senderName = $user ? $user->name : ($chat->guest_name ?: 'Customer');
+                $agent->notify(new CSAlertNotification(
+                    type: 'new_customer_message',
+                    title: "New message from {$senderName} (#{$chat->id})",
+                    message: mb_substr($messageText ?: '[Attachment]', 0, 100),
+                    url: "/cs/chats/{$chat->id}",
+                    meta: ['chat_id' => $chat->id, 'sender_name' => $senderName]
+                ));
+            }
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $msg->load('sender:id,name,role'),
+                'chat_status' => $chat->status,
+            ], 201);
+        }
 
         return redirect()->route('help.index', ['chat' => $chat->id])
             ->with('success', 'Message sent.');
@@ -186,5 +271,56 @@ class HelpCenterController extends Controller
 
         return redirect()->route('help.index', ['chat' => $chat->id])
             ->with('success', 'Support chat marked as resolved.');
+    }
+
+    /**
+     * Rate customer satisfaction (CSAT) for a support chat.
+     */
+    public function rateChat(Request $request, SupportChat $chat): RedirectResponse|JsonResponse
+    {
+        $user = $request->user();
+        $guestChats = session()->get('guest_support_chats', []);
+
+        $authorized = false;
+        if ($user && $chat->user_id === $user->id) {
+            $authorized = true;
+        } elseif (! $user && in_array($chat->id, $guestChats)) {
+            $authorized = true;
+        }
+
+        if (! $authorized) {
+            if ($request->wantsJson()) {
+                return response()->json(['error' => 'Unauthorized access.'], 403);
+            }
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'rating' => ['required', 'integer', 'min:1', 'max:5'],
+            'feedback' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $chat->update([
+            'rating' => $validated['rating'],
+            'feedback' => $validated['feedback'] ?? null,
+            'rated_at' => now(),
+        ]);
+
+        $stars = str_repeat('⭐', $validated['rating']);
+        $chat->messages()->create([
+            'sender_type' => 'system',
+            'message' => "Customer submitted satisfaction rating: {$validated['rating']}/5 {$stars}" . (!empty($validated['feedback']) ? " — \"{$validated['feedback']}\"" : ''),
+        ]);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'rating' => $chat->rating,
+                'feedback' => $chat->feedback,
+                'message' => 'Thank you for your feedback!',
+            ]);
+        }
+
+        return back()->with('success', 'Thank you for rating your customer service experience!');
     }
 }

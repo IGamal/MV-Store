@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\CleansUpOldImages;
 use Database\Factories\SupportMessageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SupportMessage extends Model
 {
     /** @use HasFactory<SupportMessageFactory> */
-    use HasFactory;
+    use CleansUpOldImages, HasFactory;
+
+    protected array $imageAttributes = ['attachments'];
 
     protected $fillable = [
         'support_chat_id',

@@ -35,6 +35,7 @@ class LoyaltyController extends Controller
      */
     public function redeem(Request $request): RedirectResponse
     {
+        $isAr = app()->getLocale() === 'ar';
         $user = $request->user();
 
         $validated = $request->validate([
@@ -42,26 +43,36 @@ class LoyaltyController extends Controller
         ]);
 
         $pointsToRedeem = (int) $validated['points'];
-
-        if ((int) $user->loyalty_points < $pointsToRedeem) {
-            return back()->with('error', 'Insufficient loyalty points balance.');
-        }
-
         $dollarAmount = round($pointsToRedeem / 100, 2);
 
-        DB::transaction(function () use ($user, $pointsToRedeem, $dollarAmount) {
-            $user->decrement('loyalty_points', $pointsToRedeem);
-            $user->increment('wallet_balance', $dollarAmount);
+        $redeemed = DB::transaction(function () use ($user, $pointsToRedeem, $dollarAmount, $isAr) {
+            $lockedUser = \App\Models\User::where('id', $user->id)->lockForUpdate()->first();
+            if (! $lockedUser || (int) $lockedUser->loyalty_points < $pointsToRedeem) {
+                return false;
+            }
+
+            $lockedUser->decrement('loyalty_points', $pointsToRedeem);
+            $lockedUser->increment('wallet_balance', $dollarAmount);
 
             LoyaltyTransaction::create([
-                'user_id' => $user->id,
+                'user_id' => $lockedUser->id,
                 'points' => -$pointsToRedeem,
                 'type' => 'redeemed_wallet',
-                'description' => "Converted {$pointsToRedeem} points into \${$dollarAmount} wallet balance.",
+                'description' => $isAr
+                    ? "تحويل {$pointsToRedeem} نقطة إلى رصيد محفظة بقيمة \${$dollarAmount}."
+                    : "Converted {$pointsToRedeem} points into \${$dollarAmount} wallet balance.",
                 'created_at' => now(),
             ]);
+
+            return true;
         });
 
-        return back()->with('success', "Successfully redeemed {$pointsToRedeem} points for \${$dollarAmount} in wallet balance!");
+        if (! $redeemed) {
+            return back()->with('error', $isAr ? 'رصيد نقاط الولاء غير كافٍ.' : 'Insufficient loyalty points balance.');
+        }
+
+        return back()->with('success', $isAr
+            ? "تم استبدال {$pointsToRedeem} نقطة بنجاح وإضافة \${$dollarAmount} إلى رصيد المحفظة!"
+            : "Successfully redeemed {$pointsToRedeem} points for \${$dollarAmount} in wallet balance!");
     }
 }

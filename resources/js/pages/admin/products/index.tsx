@@ -1,10 +1,21 @@
+import { useState } from 'react';
 import { Head, router, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { SortableHeader } from '@/components/ui/sortable-header';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Package, CheckCircle2, Archive, Trash2, Store, ExternalLink } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface ProductItem {
     id: number;
@@ -21,7 +32,11 @@ interface ProductItem {
 }
 
 export default function AdminProducts({ products = [] }: { products: ProductItem[] }) {
-    const { t, resolveBilingual } = useLocale();
+    const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
+    const [busyId, setBusyId] = useState<number | null>(null);
+    const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<ProductItem>(products, {
         defaultKey: 'created_at',
@@ -35,22 +50,54 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
     });
 
     const acceptProduct = (id: number) => {
-        router.patch(`/admin/products/${id}/accept`);
+        if (busyId === id) return;
+        setBusyId(id);
+        router.patch(`/admin/products/${id}/accept`, {}, {
+            preserveScroll: true,
+            onSuccess: (page: any) => {
+                if (!page?.props?.flash?.error) {
+                    toast.success(isRtl ? 'تمت الموافقة على المنتج ونشره.' : 'Product approved and published.');
+                }
+            },
+            onError: () => toast.error(isRtl ? 'فشل اعتماد المنتج.' : 'Failed to approve product.'),
+            onFinish: () => setBusyId(null),
+        });
     };
 
     const declineProduct = (id: number) => {
-        router.patch(`/admin/products/${id}/decline`);
+        if (busyId === id) return;
+        setBusyId(id);
+        router.patch(`/admin/products/${id}/decline`, {}, {
+            preserveScroll: true,
+            onSuccess: (page: any) => {
+                if (!page?.props?.flash?.error) {
+                    toast.success(isRtl ? 'تم رفض المنتج.' : 'Product declined.');
+                }
+            },
+            onError: () => toast.error(isRtl ? 'فشل رفض المنتج.' : 'Failed to decline product.'),
+            onFinish: () => setBusyId(null),
+        });
     };
 
-    const deleteProduct = (id: number) => {
-        if (confirm('Permanently delete this product?')) {
-            router.delete(`/admin/products/${id}`);
-        }
+    const confirmDelete = () => {
+        if (!deleteTargetId || isDeleting) return;
+        setIsDeleting(true);
+        router.delete(`/admin/products/${deleteTargetId}`, {
+            preserveScroll: true,
+            onSuccess: (page: any) => {
+                if (!page?.props?.flash?.error) {
+                    toast.success(isRtl ? 'تم حذف المنتج بنجاح.' : 'Product deleted.');
+                }
+                setDeleteTargetId(null);
+            },
+            onError: () => toast.error(isRtl ? 'فشل حذف المنتج.' : 'Failed to delete product.'),
+            onFinish: () => setIsDeleting(false),
+        });
     };
 
     return (
-        <PanelLayout variant="admin" title="Products Moderation">
-            <Head title="Products - Admin Console" />
+        <PanelLayout variant="admin" title={t('panel.products', isRtl ? 'إدارة واعتماد المنتجات' : 'Products Moderation')}>
+            <Head title={`${isRtl ? 'المنتجات' : 'Products'} - ${t('role.admin')}`} />
 
             <div className="space-y-6">
                 {/* Header */}
@@ -58,10 +105,12 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
                             <Package className="size-6 text-primary" />
-                            <span>{t('panel.products')}</span>
+                            <span>{t('panel.products', isRtl ? 'المنتجات' : 'Products')}</span>
                         </h1>
                         <p className="text-sm text-muted-foreground mt-0.5">
-                            Moderate vendor product submissions. Accept products to publish them or decline/archive.
+                            {isRtl
+                                ? 'مراجعة واعتماد منتجات التجار. الموافقة على المنتجات لنشرها أو رفضها وأرشفتها.'
+                                : 'Moderate vendor product submissions. Accept products to publish them or decline/archive.'}
                         </p>
                     </div>
                 </div>
@@ -69,7 +118,7 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                 {/* Table */}
                 <div className="rounded-2xl border border-border/70 bg-card overflow-hidden shadow-xs">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-xs text-left">
+                        <table className="w-full text-xs text-start">
                             <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
                                 <tr>
                                     <SortableHeader
@@ -94,7 +143,7 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Vendor Store
+                                        {isRtl ? 'متجر التاجر' : 'Vendor Store'}
                                     </SortableHeader>
                                     <SortableHeader
                                         sortKey="price"
@@ -126,7 +175,7 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Date Added
+                                        {isRtl ? 'تاريخ الإضافة' : 'Date Added'}
                                     </SortableHeader>
                                     <th className="py-3.5 px-4 text-end">{t('action.actions')}</th>
                                 </tr>
@@ -135,7 +184,7 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                                 {sortedItems.length === 0 ? (
                                     <tr>
                                         <td colSpan={8} className="py-8 text-center text-muted-foreground">
-                                            No products submitted yet.
+                                            {isRtl ? 'لم يتم تقديم أي منتجات حتى الآن.' : 'No products submitted yet.'}
                                         </td>
                                     </tr>
                                 ) : (
@@ -146,7 +195,7 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                                                     <Link
                                                         href={`/admin/products/${p.id}`}
                                                         className="inline-flex items-center gap-1.5 hover:text-primary transition-colors group"
-                                                        title="View product details"
+                                                        title={isRtl ? 'معاينة تفاصيل المنتج' : 'View product details'}
                                                     >
                                                         <span>{p.name?.en}</span>
                                                         <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -160,11 +209,11 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                                             <td className="py-3.5 px-4 font-medium">
                                                 <span className="inline-flex items-center gap-1 text-primary">
                                                     <Store className="size-3" />
-                                                    <span>{resolveBilingual(p.store?.name, 'Store')}</span>
+                                                    <span>{resolveBilingual(p.store?.name, isRtl ? 'متجر' : 'Store')}</span>
                                                 </span>
                                             </td>
                                             <td className="py-3.5 px-4 font-bold text-foreground">
-                                                ${Number(p.price).toFixed(2)}
+                                                {format(p.price)}
                                             </td>
                                             <td className="py-3.5 px-4 font-medium">
                                                 {p.stock_quantity}
@@ -174,41 +223,49 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                                                     className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                                                         p.status === 'published' || p.status === 'active'
                                                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                                                            : p.status === 'draft'
+                                                            : p.status === 'pending' || p.status === 'draft'
                                                             ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
                                                             : 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20'
                                                     }`}
                                                 >
                                                     {p.status === 'published' || p.status === 'active'
-                                                        ? 'Published'
+                                                        ? (isRtl ? 'معروض للبيع' : 'Published')
+                                                        : p.status === 'pending'
+                                                        ? (isRtl ? 'قيد المراجعة' : 'Pending')
                                                         : p.status === 'draft'
-                                                        ? 'Draft (Pending Approval)'
+                                                        ? (isRtl ? 'مسودة (في انتظار الموافقة)' : 'Draft (Pending Approval)')
+                                                        : p.status === 'declined'
+                                                        ? (isRtl ? 'مرفوض' : 'Declined')
                                                         : p.status}
                                                 </span>
                                             </td>
                                             <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap text-[11px]">
-                                                {p.created_at ? new Date(p.created_at).toLocaleDateString() : '—'}
+                                                {p.created_at ? new Date(p.created_at).toLocaleDateString(isRtl ? 'ar-SA' : 'en-US') : '—'}
                                             </td>
                                             <td className="py-3.5 px-4 text-end">
                                                 <div className="flex items-center justify-end gap-1.5">
                                                     {p.status !== 'published' && p.status !== 'active' && (
                                                         <Button
+                                                            type="button"
                                                             size="sm"
                                                             variant="outline"
+                                                            disabled={busyId === p.id}
                                                             onClick={() => acceptProduct(p.id)}
-                                                            className="h-7 text-xs border-emerald-500/50 text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
+                                                            className="h-8 text-xs border-emerald-500/50 text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
                                                         >
                                                             <CheckCircle2 className="size-3.5 me-1 text-emerald-600" />
-                                                            <span>Approve & Publish</span>
+                                                            <span>{isRtl ? 'موافقة ونشر' : 'Approve & Publish'}</span>
                                                         </Button>
                                                     )}
 
-                                                    {(p.status === 'published' || p.status === 'active') && (
+                                                    {p.status !== 'declined' && (
                                                         <Button
+                                                            type="button"
                                                             size="sm"
                                                             variant="outline"
+                                                            disabled={busyId === p.id}
                                                             onClick={() => declineProduct(p.id)}
-                                                            className="h-7 text-xs border-amber-500/50 text-amber-600 hover:bg-amber-500/10 cursor-pointer"
+                                                            className="h-8 text-xs border-amber-500/50 text-amber-600 hover:bg-amber-500/10 cursor-pointer"
                                                         >
                                                             <Archive className="size-3.5 me-1 text-amber-600" />
                                                             <span>{t('action.decline')}</span>
@@ -216,10 +273,12 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                                                     )}
 
                                                     <Button
+                                                        type="button"
                                                         variant="ghost"
                                                         size="sm"
-                                                        onClick={() => deleteProduct(p.id)}
-                                                        className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10"
+                                                        onClick={() => setDeleteTargetId(p.id)}
+                                                        className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
+                                                        aria-label={isRtl ? 'حذف المنتج' : 'Delete product'}
                                                     >
                                                         <Trash2 className="size-3.5" />
                                                     </Button>
@@ -233,6 +292,25 @@ export default function AdminProducts({ products = [] }: { products: ProductItem
                     </div>
                 </div>
             </div>
+
+            <Dialog open={deleteTargetId !== null} onOpenChange={(open) => { if (!open && !isDeleting) setDeleteTargetId(null); }}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{isRtl ? 'حذف المنتج نهائياً' : 'Delete Product'}</DialogTitle>
+                        <DialogDescription>
+                            {isRtl ? 'هل أنت متأكد من الحذف النهائي لهذا المنتج؟' : 'Permanently delete this product?'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button type="button" variant="outline" onClick={() => setDeleteTargetId(null)} disabled={isDeleting}>
+                            {t('action.cancel')}
+                        </Button>
+                        <Button type="button" variant="destructive" onClick={confirmDelete} disabled={isDeleting}>
+                            {isDeleting ? (isRtl ? 'جاري الحذف...' : 'Deleting...') : (isRtl ? 'تأكيد الحذف' : 'Delete')}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </PanelLayout>
     );
 }

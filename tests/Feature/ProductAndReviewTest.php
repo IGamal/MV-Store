@@ -80,6 +80,31 @@ class ProductAndReviewTest extends TestCase
         );
     }
 
+    public function test_related_products_display_actual_product_images(): void
+    {
+        $related = Product::factory()->create([
+            'store_id' => $this->store->id,
+            'category_id' => $this->category->id,
+            'status' => 'published',
+            'slug' => 'test-related-item',
+            'thumbnail' => null, // Intentionally null in products table
+        ]);
+
+        \App\Models\ProductImage::factory()->primary()->create([
+            'product_id' => $related->id,
+            'image_path' => 'https://example.com/actual-product-image.jpg',
+        ]);
+
+        $response = $this->get(route('products.show', $this->product->slug));
+
+        $response->assertOk();
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('products/show')
+            ->has('relatedProducts', 1)
+            ->where('relatedProducts.0.thumbnail', 'https://example.com/actual-product-image.jpg')
+        );
+    }
+
     public function test_authenticated_user_can_submit_review_which_defaults_to_pending_approval(): void
     {
         $response = $this->actingAs($this->customer)->post(route('reviews.store', $this->product->id), [

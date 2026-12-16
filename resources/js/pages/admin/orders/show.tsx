@@ -2,6 +2,8 @@ import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
+import { translatePaymentMethod, translateReturnReason, translateStatus } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -32,7 +34,9 @@ interface OrderShowProps {
         subtotal: string | number;
         tax: string | number;
         shipping_fee: string | number;
+        discount?: string | number;
         discount_amount?: string | number;
+        wallet_balance_applied?: string | number;
         total: string | number;
         payment_method: string;
         payment_status: string;
@@ -105,6 +109,7 @@ interface OrderShowProps {
 
 export default function AdminOrderShow({ order }: OrderShowProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
 
     const getStatusBadge = (status: string) => {
         switch (status) {
@@ -112,28 +117,28 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                 return (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                         <Clock className="size-3.5" />
-                        <span>Pending</span>
+                        <span>{isRtl ? 'قيد الانتظار' : 'Pending'}</span>
                     </span>
                 );
             case 'processing':
                 return (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                         <Package className="size-3.5" />
-                        <span>Processing</span>
+                        <span>{isRtl ? 'قيد التجهيز' : 'Processing'}</span>
                     </span>
                 );
             case 'shipped':
                 return (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
                         <Truck className="size-3.5" />
-                        <span>Shipped</span>
+                        <span>{isRtl ? 'تم الشحن' : 'Shipped'}</span>
                     </span>
                 );
             case 'delivered':
                 return (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                         <CheckCircle2 className="size-3.5" />
-                        <span>Delivered</span>
+                        <span>{isRtl ? 'تم التسليم' : 'Delivered'}</span>
                     </span>
                 );
             case 'declined':
@@ -141,7 +146,7 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                 return (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
                         <XCircle className="size-3.5" />
-                        <span className="capitalize">{status}</span>
+                        <span className="capitalize">{status === 'declined' ? (isRtl ? 'مرفوض' : 'Declined') : (isRtl ? 'ملغي' : 'Cancelled')}</span>
                     </span>
                 );
             default:
@@ -156,25 +161,25 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
     const getReturnStatusBadge = (status: string) => {
         switch (status) {
             case 'pending':
-                return <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/20">Under Review</Badge>;
+                return <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/20">{isRtl ? 'قيد المراجعة' : 'Under Review'}</Badge>;
             case 'approved':
-                return <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-500/20">Approved</Badge>;
+                return <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-500/20">{isRtl ? 'مقبول' : 'Approved'}</Badge>;
             case 'in_transit':
-                return <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-500/20">In Transit</Badge>;
+                return <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-500/20">{isRtl ? 'قيد الشحن' : 'In Transit'}</Badge>;
             case 'received':
-                return <Badge variant="outline" className="bg-cyan-500/10 text-cyan-600 border-cyan-500/20">Received</Badge>;
+                return <Badge variant="outline" className="bg-cyan-500/10 text-cyan-600 border-cyan-500/20">{isRtl ? 'تم الاستلام' : 'Received'}</Badge>;
             case 'completed':
-                return <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20">Completed & Refunded</Badge>;
+                return <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20">{isRtl ? 'مكتمل ومسترد' : 'Completed & Refunded'}</Badge>;
             case 'rejected':
-                return <Badge variant="outline" className="bg-red-500/10 text-red-600 border-red-500/20">Rejected</Badge>;
+                return <Badge variant="outline" className="bg-red-500/10 text-red-600 border-red-500/20">{isRtl ? 'مرفوض' : 'Rejected'}</Badge>;
             default:
                 return <Badge variant="outline">{status}</Badge>;
         }
     };
 
     return (
-        <PanelLayout variant="admin" title={`Order #${order.order_number}`}>
-            <Head title={`Order #${order.order_number} - Admin Console`} />
+        <PanelLayout variant="admin" title={isRtl ? `طلب #${order.order_number}` : `Order #${order.order_number}`}>
+            <Head title={isRtl ? `طلب #${order.order_number} - لوحة الإدارة` : `Order #${order.order_number} - Admin Console`} />
 
             <div className="space-y-6 max-w-6xl mx-auto pb-12">
                 {/* Top navigation & action bar */}
@@ -186,25 +191,25 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                                 className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground font-medium transition-colors"
                             >
                                 {isRtl ? <ArrowRight className="size-3.5" /> : <ArrowLeft className="size-3.5" />}
-                                <span>Back to Orders</span>
+                                <span>{isRtl ? 'العودة للطلبات' : 'Back to Orders'}</span>
                             </Link>
                         </div>
                         <div className="flex flex-wrap items-center gap-3">
                             <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
                                 <ShoppingCart className="size-6 text-primary" />
-                                <span>Order #{order.order_number}</span>
+                                <span>{isRtl ? `طلب #${order.order_number}` : `Order #${order.order_number}`}</span>
                             </h1>
                             {getStatusBadge(order.status)}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                            Placed on {new Date(order.created_at).toLocaleString()} • Currency: {order.currency || 'USD'}
+                            {isRtl ? `تاريخ الطلب: ${new Date(order.created_at).toLocaleString()} • العملة: ${order.currency || 'USD'}` : `Placed on ${new Date(order.created_at).toLocaleString()} • Currency: ${order.currency || 'USD'}`}
                         </p>
                     </div>
 
                     {/* Status Note: Vendor Managed */}
                     <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-muted/40 border border-border/60 text-xs text-muted-foreground">
                         <StoreIcon className="size-3.5 text-primary" />
-                        <span>Fulfillment & Status Managed by Vendor</span>
+                        <span>{isRtl ? 'تتم إدارة التجهيز وحالة الطلب بواسطة التاجر' : 'Fulfillment & Status Managed by Vendor'}</span>
                     </div>
                 </div>
 
@@ -214,22 +219,23 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                     <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs space-y-3">
                         <div className="flex items-center gap-2 text-foreground font-semibold text-sm">
                             <User className="size-4 text-primary" />
-                            <span>Customer Information</span>
+                            <span>{isRtl ? 'معلومات العميل' : 'Customer Information'}</span>
                         </div>
                         <div className="text-xs space-y-1.5 text-muted-foreground">
                             <div>
-                                <span className="font-semibold text-foreground">Name:</span> {order.user?.name || 'Guest'}
+                                <span className="font-semibold text-foreground">{isRtl ? 'الاسم:' : 'Name:'}</span> {order.user?.name || (isRtl ? 'زائر' : 'Guest')}
                             </div>
                             <div>
-                                <span className="font-semibold text-foreground">Email:</span> {order.user?.email || '—'}
+                                <span className="font-semibold text-foreground">{isRtl ? 'البريد الإلكتروني:' : 'Email:'}</span> {order.user?.email || '—'}
                             </div>
                             {order.user?.phone && (
                                 <div>
-                                    <span className="font-semibold text-foreground">Phone:</span> {order.user.phone}
+                                    <span className="font-semibold text-foreground">{isRtl ? 'الهاتف:' : 'Phone:'}</span>{' '}
+                                    <span dir="ltr" className="inline-block">{order.user.phone}</span>
                                 </div>
                             )}
                             <div className="text-[11px] text-muted-foreground/80 pt-1">
-                                User Account ID: #{order.user?.id || '—'}
+                                {isRtl ? 'معرّف الحساب: #' : 'User Account ID: #'}{order.user?.id || '—'}
                             </div>
                         </div>
                     </div>
@@ -238,7 +244,7 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                     <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs space-y-3">
                         <div className="flex items-center gap-2 text-foreground font-semibold text-sm">
                             <MapPin className="size-4 text-primary" />
-                            <span>Shipping Address</span>
+                            <span>{isRtl ? 'عنوان الشحن' : 'Shipping Address'}</span>
                         </div>
                         <div className="text-xs space-y-1 text-muted-foreground">
                             {order.shipping_address ? (
@@ -252,11 +258,14 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                                     </div>
                                     <div>{order.shipping_address.country}</div>
                                     {order.shipping_address.phone && (
-                                        <div className="pt-1 text-[11px]">Phone: {order.shipping_address.phone}</div>
+                                        <div className="pt-1 text-[11px]">
+                                            {isRtl ? 'الهاتف: ' : 'Phone: '}
+                                            <span dir="ltr" className="inline-block">{order.shipping_address.phone}</span>
+                                        </div>
                                     )}
                                 </>
                             ) : (
-                                <span className="text-muted-foreground italic">No physical address specified</span>
+                                <span className="text-muted-foreground italic">{isRtl ? 'لم يتم تحديد عنوان فعلي' : 'No physical address specified'}</span>
                             )}
                         </div>
                     </div>
@@ -265,28 +274,56 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                     <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs space-y-3">
                         <div className="flex items-center gap-2 text-foreground font-semibold text-sm">
                             <CreditCard className="size-4 text-primary" />
-                            <span>Payment & Billing</span>
+                            <span>{isRtl ? 'الدفع والفواتير' : 'Payment & Billing'}</span>
                         </div>
                         <div className="text-xs space-y-1.5">
                             <div className="flex justify-between">
-                                <span className="text-muted-foreground">Payment Method:</span>
-                                <span className="font-semibold uppercase text-foreground">{order.payment_method}</span>
+                                <span className="text-muted-foreground">{isRtl ? 'طريقة الدفع:' : 'Payment Method:'}</span>
+                                <span className="font-semibold uppercase text-foreground">{translatePaymentMethod(order.payment_method, isRtl)}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-muted-foreground">Payment Status:</span>
-                                <span className="font-bold text-emerald-600 dark:text-emerald-400 capitalize">{order.payment_status}</span>
+                                <span className="text-muted-foreground">{isRtl ? 'حالة الدفع:' : 'Payment Status:'}</span>
+                                <span
+                                    className={`font-bold capitalize ${
+                                        order.payment_status === 'paid'
+                                            ? 'text-emerald-600 dark:text-emerald-400'
+                                            : order.payment_status === 'refunded' || order.payment_status === 'failed' || order.payment_status === 'partially_refunded'
+                                            ? 'text-red-600 dark:text-red-400'
+                                            : 'text-amber-600 dark:text-amber-400'
+                                    }`}
+                                >
+                                    {translateStatus(order.payment_status, isRtl)}
+                                </span>
                             </div>
                             <div className="flex justify-between pt-1 border-t border-border/60">
-                                <span className="text-muted-foreground">Subtotal:</span>
-                                <span className="font-medium text-foreground">${Number(order.subtotal).toFixed(2)}</span>
+                                <span className="text-muted-foreground">{isRtl ? 'المجموع الفرعي:' : 'Subtotal:'}</span>
+                                <span className="font-medium text-foreground">{format(order.subtotal)}</span>
                             </div>
+                            {Number(order.tax || 0) > 0 && (
+                                <div className="flex justify-between">
+                                    <span className="text-muted-foreground">{isRtl ? 'الضريبة:' : 'Tax:'}</span>
+                                    <span className="font-medium text-foreground">{format(order.tax)}</span>
+                                </div>
+                            )}
                             <div className="flex justify-between">
-                                <span className="text-muted-foreground">Shipping Fee:</span>
-                                <span className="font-medium text-foreground">${Number(order.shipping_fee || 0).toFixed(2)}</span>
+                                <span className="text-muted-foreground">{isRtl ? 'رسوم الشحن:' : 'Shipping Fee:'}</span>
+                                <span className="font-medium text-foreground">{format(order.shipping_fee || 0)}</span>
                             </div>
+                            {Number(order.discount ?? order.discount_amount ?? 0) > 0 && (
+                                <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                                    <span>{isRtl ? 'الخصم:' : 'Discount:'}</span>
+                                    <span className="font-medium">-{format(order.discount ?? order.discount_amount ?? 0)}</span>
+                                </div>
+                            )}
+                            {Number(order.wallet_balance_applied || 0) > 0 && (
+                                <div className="flex justify-between text-primary">
+                                    <span>{isRtl ? 'المستخدم من المحفظة:' : 'Wallet Applied:'}</span>
+                                    <span className="font-medium">-{format(order.wallet_balance_applied || 0)}</span>
+                                </div>
+                            )}
                             <div className="flex justify-between font-bold text-sm pt-1 border-t border-border/80 text-foreground">
-                                <span>Grand Total:</span>
-                                <span className="text-primary">${Number(order.total).toFixed(2)}</span>
+                                <span>{isRtl ? 'الإجمالي الكلي:' : 'Grand Total:'}</span>
+                                <span className="text-primary">{format(order.total)}</span>
                             </div>
                         </div>
                     </div>
@@ -298,10 +335,10 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                         <div>
                             <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                                 <Package className="size-4 text-primary" />
-                                <span>Ordered Items ({order.items?.length || 0})</span>
+                                <span>{isRtl ? `المنتجات المطلوبة (${order.items?.length || 0})` : `Ordered Items (${order.items?.length || 0})`}</span>
                             </h2>
                             <p className="text-xs text-muted-foreground">
-                                Products fulfilled across vendor storefronts.
+                                {isRtl ? 'منتجات يجري تجهيزها عبر متاجر التجار.' : 'Products fulfilled across vendor storefronts.'}
                             </p>
                         </div>
                     </div>
@@ -310,12 +347,12 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                         <table className="w-full text-xs text-start">
                             <thead className="bg-muted/40 border-b border-border/60 text-muted-foreground font-semibold uppercase text-[11px]">
                                 <tr>
-                                    <th className="py-3 px-4 text-start">Product</th>
-                                    <th className="py-3 px-4 text-start">Storefront</th>
-                                    <th className="py-3 px-4 text-center">Unit Price</th>
-                                    <th className="py-3 px-4 text-center">Qty</th>
-                                    <th className="py-3 px-4 text-end">Line Total</th>
-                                    <th className="py-3 px-4 text-center">Fulfillment</th>
+                                    <th className="py-3 px-4 text-start">{isRtl ? 'المنتج' : 'Product'}</th>
+                                    <th className="py-3 px-4 text-start">{isRtl ? 'المتجر' : 'Storefront'}</th>
+                                    <th className="py-3 px-4 text-center">{isRtl ? 'سعر الوحدة' : 'Unit Price'}</th>
+                                    <th className="py-3 px-4 text-center">{isRtl ? 'الكمية' : 'Qty'}</th>
+                                    <th className="py-3 px-4 text-end">{isRtl ? 'المجموع' : 'Line Total'}</th>
+                                    <th className="py-3 px-4 text-center">{isRtl ? 'حالة التجهيز' : 'Fulfillment'}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border/60">
@@ -364,7 +401,7 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                                                             <Link
                                                                 href={`/admin/stores/${item.store.id}`}
                                                                 className="inline-flex items-center gap-1.5 text-primary hover:underline font-semibold"
-                                                                title="View Store in Admin"
+                                                                title={isRtl ? 'عرض المتجر في لوحة الإدارة' : 'View Store in Admin'}
                                                             >
                                                                 <StoreIcon className="size-3.5 text-muted-foreground" />
                                                                 <span>
@@ -379,7 +416,7 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                                                                     target="_blank"
                                                                     rel="noopener noreferrer"
                                                                     className="text-muted-foreground hover:text-primary transition-colors"
-                                                                    title="Open Public Storefront"
+                                                                    title={isRtl ? 'فتح واجهة المتجر العامة' : 'Open Public Storefront'}
                                                                 >
                                                                     <ExternalLink className="size-3" />
                                                                 </a>
@@ -387,7 +424,7 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                                                             {item.store.user && (
                                                                 <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground font-normal bg-muted/60 px-2 py-0.5 rounded-md border border-border/50">
                                                                     <User className="size-3 text-primary/70" />
-                                                                    <span>Vendor: <strong className="font-semibold text-foreground">{item.store.user.name}</strong></span>
+                                                                    <span>{isRtl ? 'التاجر:' : 'Vendor:'} <strong className="font-semibold text-foreground">{item.store.user.name}</strong></span>
                                                                 </span>
                                                             )}
                                                         </div>
@@ -402,17 +439,17 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                                                 )}
                                             </td>
                                             <td className="py-3.5 px-4 text-center font-medium">
-                                                ${Number(item.price).toFixed(2)}
+                                                {format(item.price)}
                                             </td>
                                             <td className="py-3.5 px-4 text-center font-bold">
                                                 {item.quantity}
                                             </td>
                                             <td className="py-3.5 px-4 text-end font-bold text-foreground">
-                                                ${(Number(item.price) * item.quantity).toFixed(2)}
+                                                {format(Number(item.price) * item.quantity)}
                                             </td>
                                             <td className="py-3.5 px-4 text-center">
                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-muted text-muted-foreground border border-border">
-                                                    {item.fulfillment_status}
+                                                    {translateStatus(item.fulfillment_status, isRtl)}
                                                 </span>
                                             </td>
                                         </tr>
@@ -430,10 +467,10 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                             <div>
                                 <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                                     <RotateCcw className="size-4 text-primary" />
-                                    <span>Return Requests ({order.return_requests.length})</span>
+                                    <span>{isRtl ? `طلبات الإرجاع (${order.return_requests.length})` : `Return Requests (${order.return_requests.length})`}</span>
                                 </h2>
                                 <p className="text-xs text-muted-foreground">
-                                    Returns initiated by the customer for items in this order.
+                                    {isRtl ? 'طلبات إرجاع مقدمة من العميل لمنتجات هذا الطلب.' : 'Returns initiated by the customer for items in this order.'}
                                 </p>
                             </div>
                         </div>
@@ -453,25 +490,25 @@ export default function AdminOrderShow({ order }: OrderShowProps) {
                                             {getReturnStatusBadge(ret.status)}
                                         </div>
                                         <div className="text-muted-foreground">
-                                            Reason: <span className="font-medium text-foreground capitalize">{ret.reason.replace(/_/g, ' ')}</span>
+                                            {isRtl ? 'السبب: ' : 'Reason: '}<span className="font-medium text-foreground">{translateReturnReason(ret.reason, isRtl)}</span>
                                             {' • '}
-                                            Requested on: {new Date(ret.requested_at || ret.created_at).toLocaleDateString()}
+                                            {isRtl ? 'تاريخ الطلب: ' : 'Requested on: '}{new Date(ret.requested_at || ret.created_at).toLocaleDateString(isRtl ? 'ar-SA' : 'en-US')}
                                         </div>
                                     </div>
 
                                     <div className="flex items-center gap-4 justify-between sm:justify-end">
                                         <div className="text-start sm:text-end">
-                                            <div className="text-[11px] text-muted-foreground">Refund Amount</div>
+                                            <div className="text-[11px] text-muted-foreground">{isRtl ? 'مبلغ الاسترداد' : 'Refund Amount'}</div>
                                             <div className="font-bold text-sm text-emerald-600 dark:text-emerald-400">
-                                                ${Number(ret.refund_amount).toFixed(2)}
+                                                {format(ret.refund_amount)}
                                             </div>
                                         </div>
-                                        <Link href={`/admin/returns/${ret.return_number}`}>
-                                            <Button size="sm" variant="outline" className="h-8 text-xs gap-1">
-                                                <span>Inspect Return</span>
+                                        <Button asChild size="sm" variant="outline" className="h-8 text-xs gap-1 cursor-pointer">
+                                            <Link href={`/admin/returns/${ret.return_number}`}>
+                                                <span>{isRtl ? 'معاينة الإرجاع' : 'Inspect Return'}</span>
                                                 {isRtl ? <ArrowLeft className="size-3" /> : <ArrowRight className="size-3" />}
-                                            </Button>
-                                        </Link>
+                                            </Link>
+                                        </Button>
                                     </div>
                                 </div>
                             ))}

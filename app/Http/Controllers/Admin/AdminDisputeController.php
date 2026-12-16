@@ -19,6 +19,7 @@ class AdminDisputeController extends Controller
     public function index(Request $request): Response
     {
         $status = $request->query('status', 'all');
+        $selectedDisputeId = $request->query('dispute');
 
         $query = OrderDispute::with([
             'order:id,order_number,total,status,currency',
@@ -33,10 +34,33 @@ class AdminDisputeController extends Controller
 
         $disputes = $query->latest()->get();
 
+        // If a specific dispute ID is requested (e.g. from notification) but not present in current filtered list, load it
+        if ($selectedDisputeId && !$disputes->contains('id', (int) $selectedDisputeId)) {
+            $specificDispute = OrderDispute::with([
+                'order:id,order_number,total,status,currency',
+                'store:id,name,slug,balance,user_id',
+                'store.user:id,name,email',
+                'user:id,name,email,wallet_balance',
+            ])->find($selectedDisputeId);
+
+            if ($specificDispute) {
+                $disputes->prepend($specificDispute);
+            }
+        }
+
         return Inertia::render('admin/disputes/index', [
             'disputes' => $disputes,
             'filters' => ['status' => $status],
+            'selectedDisputeId' => $selectedDisputeId ? (int) $selectedDisputeId : null,
         ]);
+    }
+
+    /**
+     * Show / redirect to specific dispute mediation view.
+     */
+    public function show(OrderDispute $dispute): RedirectResponse
+    {
+        return redirect()->route('admin.disputes.index', ['dispute' => $dispute->id]);
     }
 
     /**
@@ -44,6 +68,14 @@ class AdminDisputeController extends Controller
      */
     public function resolve(Request $request, OrderDispute $dispute): RedirectResponse
     {
+        $isAr = app()->getLocale() === 'ar';
+
+        if (in_array($dispute->status, ['resolved_refund', 'resolved_rejected', 'closed'], true)) {
+            return back()->with('error', $isAr
+                ? "النزاع #{$dispute->dispute_number} مغلق ومحلول بالفعل."
+                : "Dispute #{$dispute->dispute_number} has already been resolved.");
+        }
+
         $validated = $request->validate([
             'resolution' => ['required', 'in:refund_customer,reject_dispute,close'],
             'admin_resolution' => ['required', 'string', 'max:1000'],
@@ -55,13 +87,18 @@ class AdminDisputeController extends Controller
         $store = $dispute->store;
         $vendor = $store?->user;
 
-        DB::transaction(function () use ($dispute, $resolution, $validated, $customer, $store, $vendor) {
+        $alreadyResolved = DB::transaction(function () use ($dispute, $resolution, $validated, $customer, $store, $vendor) {
+            $lockedDispute = OrderDispute::where('id', $dispute->id)->lockForUpdate()->first();
+            if (! $lockedDispute || in_array($lockedDispute->status, ['resolved_refund', 'resolved_rejected', 'closed'], true)) {
+                return true;
+            }
+
             $status = 'closed';
             $refundAmount = 0.00;
 
             if ($resolution === 'refund_customer') {
                 $status = 'resolved_refund';
-                $refundAmount = (float) ($validated['refund_amount'] ?? $dispute->order->total);
+                $refundAmount = min((float) $dispute->order->total, (float) ($validated['refund_amount'] ?? $dispute->order->total));
 
                 // Credit customer wallet
                 $customer->increment('wallet_balance', $refundAmount);
@@ -74,7 +111,7 @@ class AdminDisputeController extends Controller
                 $status = 'resolved_rejected';
             }
 
-            $dispute->update([
+            $lockedDispute->update([
                 'status' => $status,
                 'admin_resolution' => $validated['admin_resolution'],
                 'refund_amount' => $refundAmount > 0 ? $refundAmount : null,
@@ -91,8 +128,18 @@ class AdminDisputeController extends Controller
                     meta: ['dispute_id' => $dispute->id, 'status' => $status]
                 ));
             }
+
+            return false;
         });
 
-        return back()->with('success', "Dispute #{$dispute->dispute_number} has been resolved.");
+        if ($alreadyResolved) {
+            return back()->with('error', $isAr
+                ? "النزاع #{$dispute->dispute_number} محلول بالفعل."
+                : "Dispute #{$dispute->dispute_number} has already been resolved.");
+        }
+
+        return back()->with('success', $isAr
+            ? "تم حل النزاع #{$dispute->dispute_number} بنجاح."
+            : "Dispute #{$dispute->dispute_number} has been resolved.");
     }
 }

@@ -30,7 +30,7 @@ class VendorProductController extends Controller
                 'store:id,name,slug',
                 'category:id,name',
                 'brand:id,name',
-                'images:id,product_id,image_path,is_primary,order',
+                'images:id,product_id,image_path,variant_color,is_primary,order',
             ]);
 
         if ($selectedStoreId && in_array($selectedStoreId, $storeIds->toArray(), true)) {
@@ -313,7 +313,16 @@ class VendorProductController extends Controller
         }
 
         if (! empty($galleryImages)) {
-            $product->images()->delete();
+            $newPaths = collect($galleryImages)->pluck('image_path')->filter()->values()->all();
+
+            // 1. Delete removed images via model delete so files on disk are cleaned up
+            $removedImages = $product->images()->whereNotIn('image_path', $newPaths)->get();
+            foreach ($removedImages as $removed) {
+                $removed->delete();
+            }
+
+            // 2. Clear remaining records from database using query delete so kept files on disk are NOT deleted
+            $product->images()->whereIn('image_path', $newPaths)->delete();
 
             $order = 0;
             $hasPrimary = false;
@@ -510,15 +519,21 @@ class VendorProductController extends Controller
             ? (int) $request->store_id
             : ($userStores->first()?->id);
 
+        $isAr = app()->getLocale() === 'ar';
+
         if (! $targetStoreId) {
-            return back()->with('error', 'You must have an approved store to import products.');
+            return back()->with('error', $isAr
+                ? 'يجب أن يكون لديك متجر معتمد لاستيراد المنتجات.'
+                : 'You must have an approved store to import products.');
         }
 
         $file = $request->file('csv_file');
         $handle = fopen($file->getRealPath(), 'r');
 
         if (! $handle) {
-            return back()->with('error', 'Could not read uploaded CSV file.');
+            return back()->with('error', $isAr
+                ? 'تعذّر قراءة ملف CSV المرفوع.'
+                : 'Could not read uploaded CSV file.');
         }
 
         // Detect BOM or skip header
@@ -539,11 +554,14 @@ class VendorProductController extends Controller
 
             $nameAr = ! empty($row[2]) ? trim($row[2]) : $nameEn;
             $sku = ! empty($row[3]) ? trim($row[3]) : 'SKU-' . strtoupper(Str::random(8));
-            $price = ! empty($row[4]) ? (float) preg_replace('/[^0-9.]/', '', $row[4]) : 10.00;
-            $stock = ! empty($row[5]) ? (int) $row[5] : 10;
+            if (Product::withTrashed()->where('sku', $sku)->exists()) {
+                $sku = $sku . '-' . strtoupper(Str::random(4));
+            }
+            $price = ! empty($row[4]) ? max(0.01, (float) preg_replace('/[^0-9.]/', '', $row[4])) : 10.00;
+            $stock = ! empty($row[5]) ? max(0, (int) $row[5]) : 10;
 
-            $slug = Str::slug($nameEn);
-            $slugExists = Product::where('slug', $slug)->exists();
+            $slug = Str::slug($nameEn) ?: 'product-' . strtolower(Str::random(6));
+            $slugExists = Product::withTrashed()->where('slug', $slug)->exists();
             if ($slugExists) {
                 $slug = $slug . '-' . strtolower(Str::random(4));
             }
@@ -555,20 +573,32 @@ class VendorProductController extends Controller
                     'en' => $nameEn,
                     'ar' => $nameAr,
                 ],
+                'description' => [
+                    'en' => $nameEn,
+                    'ar' => $nameAr,
+                ],
                 'slug' => $slug,
                 'sku' => $sku,
                 'price' => $price,
                 'stock_quantity' => $stock,
-                'status' => 'pending',
+                'status' => 'draft',
                 'is_featured' => false,
             ]);
 
-            AdminNotificationService::notifyProductCreated($product, $user);
+            AdminNotificationService::notifyAllAdmins(
+                type: 'product_created',
+                title: 'New Product Submitted via CSV',
+                message: "Vendor {$user->name} imported product '{$nameEn}' for admin approval.",
+                url: "/admin/products/{$product->id}",
+                meta: ['product_id' => $product->id, 'store_id' => $targetStoreId]
+            );
             $importedCount++;
         }
 
         fclose($handle);
 
-        return back()->with('status', "Successfully imported {$importedCount} products into your storefront! They are now submitted for admin approval.");
+        return back()->with('status', $isAr
+            ? "تم استيراد {$importedCount} منتج بنجاح! وهي الآن قيد مراجعة الإدارة."
+            : "Successfully imported {$importedCount} products into your storefront! They are now submitted for admin approval.");
     }
 }

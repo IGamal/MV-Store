@@ -69,6 +69,7 @@ export function useWishlist() {
     };
 
     const toggleWishlist = (productId: number) => {
+        const prevIds = ids;
         const isPresent = ids.includes(productId);
         const nextIds = isPresent
             ? ids.filter((id) => id !== productId)
@@ -76,33 +77,38 @@ export function useWishlist() {
 
         saveWishlist(nextIds);
 
-        // Notify server in background
+        // Notify server in background, rolling back on failure
         router.post(
             `/wishlist/toggle/${productId}`,
             {},
             {
                 preserveScroll: true,
                 preserveState: true,
+                onError: () => saveWishlist(prevIds),
             }
         );
     };
 
     const removeFromWishlist = (productId: number) => {
+        const prevIds = ids;
         const nextIds = ids.filter((id) => id !== productId);
         saveWishlist(nextIds);
 
         router.delete(`/wishlist/${productId}`, {
             preserveScroll: true,
             preserveState: true,
+            onError: () => saveWishlist(prevIds),
         });
     };
 
     const clearWishlist = () => {
+        const prevIds = ids;
         saveWishlist([]);
 
         router.delete('/wishlist-clear', {
             preserveScroll: true,
             preserveState: true,
+            onError: () => saveWishlist(prevIds),
         });
     };
 

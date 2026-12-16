@@ -16,6 +16,7 @@ class StoreReviewController extends Controller
      */
     public function store(Request $request, Store $store): RedirectResponse
     {
+        $isAr = app()->getLocale() === 'ar';
         $user = $request->user();
 
         $validated = $request->validate([
@@ -23,6 +24,15 @@ class StoreReviewController extends Controller
             'comment' => ['nullable', 'string', 'max:2000'],
             'order_id' => ['nullable', 'exists:orders,id'],
         ]);
+
+        if (! empty($validated['order_id'])) {
+            $ownsOrder = \App\Models\Order::where('id', $validated['order_id'])->where('user_id', $user->id)->exists();
+            if (! $ownsOrder) {
+                return back()->withErrors([
+                    'order_id' => $isAr ? 'الطلب المحدد غير مرتبط بحسابك.' : 'The selected order does not belong to your account.',
+                ]);
+            }
+        }
 
         $review = StoreReview::updateOrCreate(
             [
@@ -50,7 +60,9 @@ class StoreReviewController extends Controller
             ));
         }
 
-        return back()->with('success', 'Thank you! Your seller rating has been submitted.');
+        return back()->with('success', $isAr
+            ? 'شكراً لك! تم إرسال تقييمك للبائع بنجاح.'
+            : 'Thank you! Your seller rating has been submitted.');
     }
 
     /**

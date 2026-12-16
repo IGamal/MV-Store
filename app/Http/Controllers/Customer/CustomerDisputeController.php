@@ -24,6 +24,8 @@ class CustomerDisputeController extends Controller
             abort(403, 'Unauthorized order dispute request.');
         }
 
+        $isAr = app()->getLocale() === 'ar';
+
         $validated = $request->validate([
             'store_id' => ['required', 'exists:stores,id'],
             'reason' => ['required', 'string', 'max:100'],
@@ -31,6 +33,12 @@ class CustomerDisputeController extends Controller
             'evidence_images' => ['nullable', 'array'],
             'evidence_images.*' => ['string'],
         ]);
+
+        if ($order->items()->exists() && ! $order->items()->where('store_id', $validated['store_id'])->exists()) {
+            return back()->with('error', $isAr
+                ? 'المتجر المحدد غير مرتبط بهذا الطلب.'
+                : 'The selected store does not belong to this order.');
+        }
 
         $disputeNumber = 'DSP-' . date('Ymd') . '-' . strtoupper(Str::random(5));
 
@@ -58,7 +66,9 @@ class CustomerDisputeController extends Controller
             ));
         }
 
-        return back()->with('success', "Dispute #{$disputeNumber} has been logged. The vendor has been notified to respond.");
+        return back()->with('success', $isAr
+            ? "تم تسجيل النزاع #{$disputeNumber} بنجاح وإبلاغ البائع للرد."
+            : "Dispute #{$disputeNumber} has been logged. The vendor has been notified to respond.");
     }
 
     /**
@@ -66,10 +76,17 @@ class CustomerDisputeController extends Controller
      */
     public function escalate(Request $request, OrderDispute $dispute): RedirectResponse
     {
+        $isAr = app()->getLocale() === 'ar';
         $user = $request->user();
 
         if ($dispute->user_id !== $user->id) {
             abort(403, 'Unauthorized.');
+        }
+
+        if (in_array($dispute->status, ['resolved_refund', 'resolved_rejected', 'closed'], true)) {
+            return back()->with('error', $isAr
+                ? 'لا يمكن تصعيد نزاع مغلق أو محلول بالفعل.'
+                : 'Cannot escalate a dispute that has already been resolved or closed.');
         }
 
         $dispute->update([
@@ -88,6 +105,8 @@ class CustomerDisputeController extends Controller
             ));
         }
 
-        return back()->with('success', "Dispute #{$dispute->dispute_number} has been escalated to administration for mediation.");
+        return back()->with('success', $isAr
+            ? "تم تصعيد النزاع #{$dispute->dispute_number} إلى الإدارة للتحكيم."
+            : "Dispute #{$dispute->dispute_number} has been escalated to administration for mediation.");
     }
 }

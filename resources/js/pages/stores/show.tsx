@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import StorefrontLayout from '@/layouts/storefront-layout';
+import { PaginationBar } from '@/components/pagination-bar';
 import { useLocale } from '@/hooks/use-locale';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
+import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -39,7 +41,9 @@ import {
     Check,
     X,
     Filter,
+    Paperclip,
 } from 'lucide-react';
+import { ChatAttachmentInput } from '@/components/chat-attachment-renderer';
 
 interface ProductImage {
     id: number;
@@ -152,6 +156,7 @@ export default function StoreShow({
     sellerReviews = [],
 }: StoreShowProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
     const { addItem } = useCart();
     const { isInWishlist, toggleWishlist } = useWishlist();
 
@@ -165,6 +170,8 @@ export default function StoreShow({
 
     const [chatModalOpen, setChatModalOpen] = useState(false);
     const [chatMessage, setChatMessage] = useState('');
+    const [chatFiles, setChatFiles] = useState<File[]>([]);
+    const chatFileInputRef = useRef<HTMLInputElement>(null);
     const [sellerRating, setSellerRating] = useState(5);
     const [sellerComment, setSellerComment] = useState('');
     const [isSubmittingReview, setIsSubmittingReview] = useState(false);
@@ -180,19 +187,27 @@ export default function StoreShow({
 
     const handleSendMessage = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!chatMessage.trim()) return;
+        if (!chatMessage.trim() && chatFiles.length === 0) return;
         setIsSendingChat(true);
+
+        const fd = new FormData();
+        if (chatMessage.trim()) {
+            fd.append('message', chatMessage.trim());
+        }
+        chatFiles.forEach((f) => fd.append('files[]', f));
+
         router.post(
             `/stores/${store.id}/chat`,
-            { message: chatMessage },
+            fd,
             {
                 onSuccess: () => {
                     setChatModalOpen(false);
                     setChatMessage('');
-                    toast.success('Your message has been sent to the store owner.');
+                    setChatFiles([]);
+                    toast.success(isRtl ? 'تم إرسال رسالتك إلى صاحب المتجر.' : 'Your message has been sent to the store owner.');
                 },
                 onError: () => {
-                    toast.error('Failed to send message.');
+                    toast.error(isRtl ? 'فشل إرسال الرسالة.' : 'Failed to send message.');
                 },
                 onFinish: () => setIsSendingChat(false),
             }
@@ -215,10 +230,10 @@ export default function StoreShow({
             {
                 onSuccess: () => {
                     setSellerComment('');
-                    toast.success('Thank you! Your seller rating has been submitted.');
+                    toast.success(isRtl ? 'شكراً لك! تم إرسال تقييمك للبائع بنجاح.' : 'Thank you! Your seller rating has been submitted.');
                 },
                 onError: () => {
-                    toast.error('Failed to submit review.');
+                    toast.error(isRtl ? 'فشل إرسال التقييم.' : 'Failed to submit review.');
                 },
                 onFinish: () => setIsSubmittingReview(false),
             }
@@ -299,7 +314,7 @@ export default function StoreShow({
 
     return (
         <StorefrontLayout>
-            <Head title={`${storeName} - Verified Merchant Store`} />
+            <Head title={`${storeName} - ${isRtl ? 'متجر معتمد' : 'Verified Merchant Store'}`} />
 
             {/* 1. STORE HERO BANNER & IDENTITY SHOWCASE */}
             <div className="relative bg-muted/30 border-b border-border/70 overflow-hidden">
@@ -384,7 +399,7 @@ export default function StoreShow({
                                 className="rounded-xl text-xs font-bold gap-1.5 shadow-xs"
                             >
                                 <MessageSquare className="size-3.5" />
-                                <span>Message Merchant</span>
+                                <span>{isRtl ? 'مراسلة المتجر' : 'Message Merchant'}</span>
                             </Button>
                         </div>
                     </div>
@@ -524,7 +539,7 @@ export default function StoreShow({
                                     {t('store.no_products')}
                                 </h3>
                                 <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
-                                    Try clearing your search query or choosing another category.
+                                    {isRtl ? 'حاول مسح نص البحث أو اختيار قسم آخر.' : 'Try clearing your search query or choosing another category.'}
                                 </p>
                                 {(searchQuery || selectedCategory) && (
                                     <Button
@@ -537,7 +552,7 @@ export default function StoreShow({
                                         }}
                                         className="rounded-xl font-bold text-xs"
                                     >
-                                        Clear All Filters
+                                        {isRtl ? 'إعادة تعيين الفلاتر' : 'Clear All Filters'}
                                     </Button>
                                 )}
                             </div>
@@ -563,6 +578,9 @@ export default function StoreShow({
                                                             src={primaryImg}
                                                             alt={productName}
                                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                            onError={(e) => {
+                                                                (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop';
+                                                            }}
                                                         />
                                                     ) : (
                                                         <div className="w-full h-full flex items-center justify-center text-muted-foreground/40">
@@ -576,7 +594,7 @@ export default function StoreShow({
                                                     type="button"
                                                     onClick={() => toggleWishlist(product.id)}
                                                     className="absolute top-3 end-3 size-8 rounded-full bg-background/80 backdrop-blur-md border border-border/60 flex items-center justify-center text-muted-foreground hover:text-red-500 hover:scale-110 transition-all shadow-xs cursor-pointer z-10"
-                                                    aria-label="Toggle Wishlist"
+                                                    aria-label={t('nav.wishlist')}
                                                 >
                                                     <Heart
                                                         className={`size-4 ${
@@ -590,7 +608,7 @@ export default function StoreShow({
                                                 {/* Sale Badge */}
                                                 {product.compare_at_price && Number(product.compare_at_price) > Number(product.price) && (
                                                     <span className="absolute top-3 start-3 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-600 text-white shadow-xs">
-                                                        Sale
+                                                        {isRtl ? 'تخفيض' : 'Sale'}
                                                     </span>
                                                 )}
                                             </div>
@@ -625,20 +643,23 @@ export default function StoreShow({
                                                     <div className="flex items-center justify-between gap-2 pt-1">
                                                         <div>
                                                             <div className="font-black text-sm sm:text-base text-foreground">
-                                                                ${Number(product.price).toFixed(2)}
+                                                                {format(product.price)}
                                                             </div>
                                                             {product.compare_at_price && (
                                                                 <span className="text-[11px] text-muted-foreground line-through">
-                                                                    ${Number(product.compare_at_price).toFixed(2)}
+                                                                    {format(product.compare_at_price)}
                                                                 </span>
                                                             )}
                                                         </div>
 
                                                         <Button
+                                                            type="button"
                                                             size="sm"
-                                                            onClick={() => addItem(product as any)}
+                                                            disabled={product.stock_quantity <= 0}
+                                                            onClick={() => product.stock_quantity > 0 && addItem(product as any)}
                                                             className="size-8 sm:size-9 rounded-xl p-0 font-bold shrink-0 cursor-pointer"
-                                                            title="Add to cart"
+                                                            title={product.stock_quantity <= 0 ? (isRtl ? 'نفد من المخزون' : 'Out of stock') : (isRtl ? 'أضف إلى السلة' : 'Add to cart')}
+                                                            aria-label={isRtl ? 'أضف إلى السلة' : 'Add to cart'}
                                                         >
                                                             <ShoppingBag className="size-4" />
                                                         </Button>
@@ -653,27 +674,11 @@ export default function StoreShow({
 
                         {/* Pagination */}
                         {products.last_page > 1 && (
-                            <div className="p-4 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+                            <div className="p-4 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
                                 <span>
-                                    Page {products.current_page} of {products.last_page} ({products.total} products)
+                                    {isRtl ? `الصفحة ${products.current_page} من ${products.last_page} (${products.total} منتج)` : `Page ${products.current_page} of ${products.last_page} (${products.total} products)`}
                                 </span>
-                                <div className="flex items-center gap-1">
-                                    {products.links.map((link, idx) => (
-                                        <Link
-                                            key={idx}
-                                            href={link.url || '#'}
-                                            preserveState
-                                            className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                                                link.active
-                                                    ? 'bg-primary text-primary-foreground'
-                                                    : link.url
-                                                    ? 'hover:bg-muted text-foreground'
-                                                    : 'text-muted-foreground/40 cursor-not-allowed'
-                                            }`}
-                                            dangerouslySetInnerHTML={{ __html: link.label }}
-                                        />
-                                    ))}
-                                </div>
+                                <PaginationBar links={products.links} className="pt-0" />
                             </div>
                         )}
                     </div>
@@ -695,7 +700,7 @@ export default function StoreShow({
                                     {renderStars(stats.avg_rating, 'size-5')}
                                 </div>
                                 <p className="text-xs text-muted-foreground font-medium">
-                                    Based on {stats.reviews_count} verified reviews across products
+                                    {isRtl ? `بناءً على ${stats.reviews_count} تقييم موثق عبر المنتجات` : `Based on ${stats.reviews_count} verified reviews across products`}
                                 </p>
                             </div>
 
@@ -737,10 +742,10 @@ export default function StoreShow({
                                 <div>
                                     <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
                                         <ShieldCheck className="size-5 text-primary" />
-                                        <span>Seller Ratings & Experience</span>
+                                        <span>{isRtl ? 'تقييمات وتجربة البائع' : 'Seller Ratings & Experience'}</span>
                                     </h3>
                                     <p className="text-xs text-muted-foreground mt-0.5">
-                                        Customer ratings evaluating seller communication, shipping speed, and packaging.
+                                        {isRtl ? 'تقييمات العملاء لسرعة الشحن، جودة التغليف، والتواصل مع البائع.' : 'Customer ratings evaluating seller communication, shipping speed, and packaging.'}
                                     </p>
                                 </div>
                             </div>
@@ -748,10 +753,10 @@ export default function StoreShow({
                             {/* Submit Seller Review Form */}
                             <form onSubmit={handleSubmitSellerReview} className="p-4 sm:p-5 rounded-2xl bg-muted/20 border border-border/60 space-y-4">
                                 <h4 className="text-xs font-bold text-foreground">
-                                    {auth?.user ? 'Rate & Review This Seller' : 'Sign in to rate this seller'}
+                                    {auth?.user ? (isRtl ? 'تقييم وكتابة رأيك في هذا البائع' : 'Rate & Review This Seller') : (isRtl ? 'سجل الدخول لتقييم هذا البائع' : 'Sign in to rate this seller')}
                                 </h4>
                                 <div className="flex items-center gap-2">
-                                    <span className="text-xs text-muted-foreground">Rating:</span>
+                                    <span className="text-xs text-muted-foreground">{isRtl ? 'التقييم:' : 'Rating:'}</span>
                                     <div className="flex items-center gap-1">
                                         {[1, 2, 3, 4, 5].map((star) => (
                                             <button
@@ -771,14 +776,14 @@ export default function StoreShow({
                                         ))}
                                     </div>
                                     <span className="text-xs font-bold text-amber-500 ms-1">
-                                        {sellerRating} / 5 Stars
+                                        {sellerRating} / 5 {isRtl ? 'نجوم' : 'Stars'}
                                     </span>
                                 </div>
 
                                 <Textarea
                                     value={sellerComment}
                                     onChange={(e) => setSellerComment(e.target.value)}
-                                    placeholder="Share your experience with this vendor (e.g. fast dispatch, responsive communication, authentic packaging)..."
+                                    placeholder={isRtl ? 'شارك تجربتك مع هذا التاجر (سرعة الإرسال، سرعة الرد، التغليف الموثوق)...' : 'Share your experience with this vendor (e.g. fast dispatch, responsive communication, authentic packaging)...'}
                                     rows={3}
                                     className="text-xs resize-none"
                                     disabled={!auth?.user}
@@ -792,11 +797,11 @@ export default function StoreShow({
                                             disabled={isSubmittingReview || !sellerComment.trim()}
                                             className="rounded-xl text-xs font-bold"
                                         >
-                                            {isSubmittingReview ? 'Submitting...' : 'Submit Seller Review'}
+                                            {isSubmittingReview ? (isRtl ? 'جاري الإرسال...' : 'Submitting...') : (isRtl ? 'إرسال تقييم البائع' : 'Submit Seller Review')}
                                         </Button>
                                     ) : (
                                         <Button asChild size="sm" variant="outline" className="rounded-xl text-xs font-bold">
-                                            <Link href="/login">Sign in to Review</Link>
+                                            <Link href="/login">{isRtl ? 'تسجيل الدخول للتقييم' : 'Sign in to Review'}</Link>
                                         </Button>
                                     )}
                                 </div>
@@ -805,7 +810,7 @@ export default function StoreShow({
                             {/* Seller Reviews List */}
                             {sellerReviews.length === 0 ? (
                                 <p className="text-xs text-muted-foreground italic text-center py-4">
-                                    No seller-specific ratings yet. Be the first customer to leave feedback!
+                                    {isRtl ? 'لا توجد تقييمات مخصصة للبائع حتى الآن. كن أول من يشارك تجربته!' : 'No seller-specific ratings yet. Be the first customer to leave feedback!'}
                                 </p>
                             ) : (
                                 <div className="space-y-4">
@@ -843,7 +848,7 @@ export default function StoreShow({
                                                 <div className="ms-9 mt-2 p-3 rounded-xl bg-primary/5 border border-primary/20 space-y-1">
                                                     <div className="flex items-center gap-1.5 text-[11px] font-bold text-primary">
                                                         <StoreIcon className="size-3" />
-                                                        <span>Merchant Response</span>
+                                                        <span>{isRtl ? 'رد المتجر' : 'Merchant Response'}</span>
                                                     </div>
                                                     <p className="text-xs text-muted-foreground">
                                                         {sr.vendor_reply}
@@ -859,16 +864,16 @@ export default function StoreShow({
                         {/* Product Reviews Heading */}
                         <div className="pt-4 border-t border-border/60">
                             <h3 className="text-base font-bold text-foreground mb-4">
-                                Product Reviews from this Store
+                                {isRtl ? 'تقييمات المنتجات من هذا المتجر' : 'Product Reviews from this Store'}
                             </h3>
                         </div>
 
                         {/* Reviews Filter Active Pill */}
                         {selectedRating && (
                             <div className="flex items-center gap-2 text-xs">
-                                <span className="text-muted-foreground">Showing:</span>
+                                <span className="text-muted-foreground">{isRtl ? 'عرض:' : 'Showing:'}</span>
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary font-bold border border-primary/20">
-                                    <span>{selectedRating} Star Reviews</span>
+                                    <span>{selectedRating} {isRtl ? 'نجوم' : 'Star Reviews'}</span>
                                     <button
                                         type="button"
                                         onClick={() => handleRatingFilter('')}
@@ -888,7 +893,7 @@ export default function StoreShow({
                                     {t('store.no_reviews')}
                                 </h3>
                                 <p className="text-xs text-muted-foreground">
-                                    When customers review products bought from this store, their feedback will appear here.
+                                    {isRtl ? 'عندما يكتب العملاء تقييمات للمنتجات المشتراة من هذا المتجر، ستظهر هنا.' : 'When customers review products bought from this store, their feedback will appear here.'}
                                 </p>
                             </div>
                         ) : (
@@ -906,7 +911,7 @@ export default function StoreShow({
                                                 <div>
                                                     <div className="flex items-center gap-2">
                                                         <span className="font-bold text-xs text-foreground">
-                                                            {rev.user?.name || 'Customer'}
+                                                            {rev.user?.name || (isRtl ? 'عميل' : 'Customer')}
                                                         </span>
                                                         <span className="inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                                             <Check className="size-2.5" />
@@ -931,7 +936,7 @@ export default function StoreShow({
                                         {rev.product && (
                                             <div className="p-2.5 rounded-xl bg-muted/30 border border-border/50 flex items-center gap-3 text-xs">
                                                 <span className="text-[11px] text-muted-foreground shrink-0">
-                                                    Product:
+                                                    {isRtl ? 'المنتج:' : 'Product:'}
                                                 </span>
                                                 <Link
                                                     href={`/products/${rev.product.slug}`}
@@ -952,27 +957,11 @@ export default function StoreShow({
 
                                 {/* Reviews Pagination */}
                                 {reviews.last_page > 1 && (
-                                    <div className="p-4 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+                                    <div className="p-4 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
                                         <span>
-                                            Page {reviews.current_page} of {reviews.last_page} ({reviews.total} reviews)
+                                            {isRtl ? `الصفحة ${reviews.current_page} من ${reviews.last_page} (${reviews.total} تقييم)` : `Page ${reviews.current_page} of ${reviews.last_page} (${reviews.total} reviews)`}
                                         </span>
-                                        <div className="flex items-center gap-1">
-                                            {reviews.links.map((link, idx) => (
-                                                <Link
-                                                    key={idx}
-                                                    href={link.url || '#'}
-                                                    preserveState
-                                                    className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                                                        link.active
-                                                            ? 'bg-primary text-primary-foreground'
-                                                            : link.url
-                                                            ? 'hover:bg-muted text-foreground'
-                                                            : 'text-muted-foreground/40 cursor-not-allowed'
-                                                    }`}
-                                                    dangerouslySetInnerHTML={{ __html: link.label }}
-                                                />
-                                            ))}
-                                        </div>
+                                        <PaginationBar links={reviews.links} className="pt-0" />
                                     </div>
                                 )}
                             </div>
@@ -999,7 +988,7 @@ export default function StoreShow({
                                     <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-muted/30 border border-border/50">
                                         <Mail className="size-4 text-primary shrink-0" />
                                         <div className="min-w-0">
-                                            <span className="text-[11px] text-muted-foreground block">Email Support</span>
+                                            <span className="text-[11px] text-muted-foreground block">{isRtl ? 'البريد الإلكتروني للدعم' : 'Email Support'}</span>
                                             <span className="font-mono text-foreground truncate block">{store.email}</span>
                                         </div>
                                     </div>
@@ -1009,7 +998,7 @@ export default function StoreShow({
                                     <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-muted/30 border border-border/50">
                                         <Phone className="size-4 text-primary shrink-0" />
                                         <div className="min-w-0">
-                                            <span className="text-[11px] text-muted-foreground block">Phone</span>
+                                            <span className="text-[11px] text-muted-foreground block">{isRtl ? 'الهاتف' : 'Phone'}</span>
                                             <span className="font-mono text-foreground truncate block">{store.phone}</span>
                                         </div>
                                     </div>
@@ -1019,7 +1008,7 @@ export default function StoreShow({
                                     <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-muted/30 border border-border/50 sm:col-span-2">
                                         <MapPin className="size-4 text-primary shrink-0" />
                                         <div className="min-w-0">
-                                            <span className="text-[11px] text-muted-foreground block">Registered Business Address</span>
+                                            <span className="text-[11px] text-muted-foreground block">{isRtl ? 'عنوان العمل المسجل' : 'Registered Business Address'}</span>
                                             <span className="text-foreground truncate block">{store.address}</span>
                                         </div>
                                     </div>
@@ -1030,10 +1019,10 @@ export default function StoreShow({
                             <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs space-y-2">
                                 <div className="flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-400">
                                     <ShieldCheck className="size-4" />
-                                    <span>Platform Escrow Buyer Protection</span>
+                                    <span>{isRtl ? 'حماية المشتري عبر الضمان المالي للمنصة' : 'Platform Escrow Buyer Protection'}</span>
                                 </div>
                                 <p className="text-emerald-600 dark:text-emerald-300 leading-relaxed text-[11px]">
-                                    Orders placed through this merchant are protected by MV-Store Escrow. Payments are held safely until you receive and inspect your items. Return guarantees and dispute resolution are backed by platform customer support.
+                                    {isRtl ? 'الطلبات المشتراة من هذا التاجر محمية بنظام الضمان المالي لـ MV-Store. تظل أموالك آمنة حتى استلام مشترياتك وفحصها، مع ضمان الاسترجاع وحل النزاعات بدعم خدمة العملاء.' : 'Orders placed through this merchant are protected by MV-Store Escrow. Payments are held safely until you receive and inspect your items. Return guarantees and dispute resolution are backed by platform customer support.'}
                                 </p>
                             </div>
                         </div>
@@ -1047,27 +1036,61 @@ export default function StoreShow({
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-base font-bold">
                             <MessageSquare className="size-4 text-primary" />
-                            <span>Message {storeName}</span>
+                            <span>{isRtl ? `مراسلة ${storeName}` : `Message ${storeName}`}</span>
                         </DialogTitle>
                         <DialogDescription className="text-xs">
-                            Send a direct inquiry to the verified merchant. They will reply directly to your customer inbox.
+                            {isRtl ? 'أرسل استفساراً مباشراً إلى التاجر المعتمد، وسيصلك الرد في صندوق الرسائل الخاص بك.' : 'Send a direct inquiry to the verified merchant. They will reply directly to your customer inbox.'}
                         </DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleSendMessage} className="space-y-4 py-2">
                         <div className="space-y-1.5">
                             <Label htmlFor="store-chat-message" className="text-xs font-semibold">
-                                Your Message
+                                {isRtl ? 'رسالتك' : 'Your Message'}
                             </Label>
                             <Textarea
                                 id="store-chat-message"
                                 value={chatMessage}
                                 onChange={(e) => setChatMessage(e.target.value)}
-                                placeholder="Ask about shipping, product availability, bulk discounts, or order support..."
+                                placeholder={isRtl ? 'استفسر عن الشحن، توفر المنتجات، الخصومات للكميات، أو المساعدة في الطلب...' : 'Ask about shipping, product availability, bulk discounts, or order support...'}
                                 rows={4}
-                                required
                                 className="text-xs resize-none"
                             />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <ChatAttachmentInput
+                                files={chatFiles}
+                                onFilesChanged={setChatFiles}
+                                disabled={isSendingChat}
+                            />
+
+                            <input
+                                type="file"
+                                ref={chatFileInputRef}
+                                onChange={(e) => {
+                                    if (e.target.files) {
+                                        const arr = Array.from(e.target.files);
+                                        setChatFiles((prev) => [...prev, ...arr]);
+                                    }
+                                    e.target.value = '';
+                                }}
+                                multiple
+                                className="hidden"
+                                accept="image/*,.pdf,.doc,.docx,.txt,.zip"
+                            />
+
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => chatFileInputRef.current?.click()}
+                                disabled={isSendingChat}
+                                className="w-full text-xs gap-1.5 border-dashed"
+                            >
+                                <Paperclip className="size-3.5" />
+                                <span>{isRtl ? 'إرفاق صور أو وسائط أو مستندات' : 'Attach Photos, Media or Documents'}</span>
+                            </Button>
                         </div>
 
                         <DialogFooter className="gap-2 sm:gap-0">
@@ -1079,15 +1102,15 @@ export default function StoreShow({
                                 disabled={isSendingChat}
                                 className="text-xs"
                             >
-                                Cancel
+                                {isRtl ? 'إلغاء' : 'Cancel'}
                             </Button>
                             <Button
                                 type="submit"
                                 size="sm"
-                                disabled={isSendingChat || !chatMessage.trim()}
+                                disabled={isSendingChat || (!chatMessage.trim() && chatFiles.length === 0)}
                                 className="text-xs font-bold gap-1.5"
                             >
-                                {isSendingChat ? 'Sending...' : 'Send Message'}
+                                {isSendingChat ? (isRtl ? 'جاري الإرسال...' : 'Sending...') : (isRtl ? 'إرسال الرسالة' : 'Send Message')}
                             </Button>
                         </DialogFooter>
                     </form>

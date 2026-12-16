@@ -337,4 +337,24 @@ class WalletAndAdminCatalogDetailsTest extends TestCase
             return $mail->status === 'deleted' && $mail->hasTo($this->customer->email);
         });
     }
+
+    public function test_customer_can_access_wallet_dashboard(): void
+    {
+        $this->customer->update(['wallet_balance' => 45.00]);
+
+        $response = $this->actingAs($this->customer)->get('/wallet');
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('customer/wallet/index')
+            ->where('wallet_balance', 45)
+        );
+    }
+
+    public function test_customer_wallet_url_redirects_to_wallet(): void
+    {
+        $response = $this->get('/customer/wallet');
+
+        $response->assertRedirect('/wallet');
+    }
 }

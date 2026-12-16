@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
+import { PaginationBar } from '@/components/pagination-bar';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -20,14 +22,16 @@ import {
     CreditCard,
     ArrowRight,
     ArrowLeft,
+    RotateCcw,
 } from 'lucide-react';
 
 interface OrderItemRow {
     id: number;
-    product_name: string;
+    product_name: any;
     price: string | number;
     quantity: number;
-    vendor?: { id: number; name: string } | null;
+    vendor?: { id: number; name: any } | null;
+    store?: { id: number; name: any; slug?: string } | null;
 }
 
 interface SupportChatSnippet {
@@ -35,6 +39,13 @@ interface SupportChatSnippet {
     status: string;
     subject: string;
     priority: string;
+}
+
+interface ReturnRequestSnippet {
+    id: number;
+    return_number: string;
+    status: string;
+    refund_amount: string | number;
 }
 
 interface OrderRow {
@@ -49,6 +60,7 @@ interface OrderRow {
     user?: { id: number; name: string; email: string; phone?: string } | null;
     items: OrderItemRow[];
     support_chats: SupportChatSnippet[];
+    return_requests?: ReturnRequestSnippet[];
 }
 
 interface CSOrdersIndexProps {
@@ -66,9 +78,15 @@ interface CSOrdersIndexProps {
 }
 
 export default function CSOrdersIndex({ orders, filters }: CSOrdersIndexProps) {
-    const { t, isRtl } = useLocale();
+    const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
     const [searchQuery, setSearchQuery] = useState(filters.q || '');
     const [statusFilter, setStatusFilter] = useState(filters.status || 'all');
+
+    useEffect(() => {
+        setSearchQuery(filters.q || '');
+        setStatusFilter(filters.status || 'all');
+    }, [filters.q, filters.status]);
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
@@ -94,36 +112,42 @@ export default function CSOrdersIndex({ orders, filters }: CSOrdersIndexProps) {
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                         <Clock className="size-3" />
-                        <span>Pending</span>
+                        <span>{isRtl ? 'قيد الانتظار' : 'Pending'}</span>
                     </span>
                 );
             case 'processing':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                         <Package className="size-3" />
-                        <span>Processing</span>
+                        <span>{isRtl ? 'قيد التجهيز' : 'Processing'}</span>
                     </span>
                 );
             case 'shipped':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
                         <Truck className="size-3" />
-                        <span>Shipped</span>
+                        <span>{isRtl ? 'تم الشحن' : 'Shipped'}</span>
                     </span>
                 );
             case 'delivered':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                         <CheckCircle2 className="size-3" />
-                        <span>Delivered</span>
+                        <span>{isRtl ? 'تم التوصيل' : 'Delivered'}</span>
                     </span>
                 );
             case 'declined':
+                return (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-destructive/10 text-destructive border border-destructive/20">
+                        <XCircle className="size-3" />
+                        <span>{isRtl ? 'مرفوض' : 'Declined'}</span>
+                    </span>
+                );
             case 'cancelled':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-destructive/10 text-destructive border border-destructive/20">
                         <XCircle className="size-3" />
-                        <span>{status.charAt(0).toUpperCase() + status.slice(1)}</span>
+                        <span>{isRtl ? 'ملغي' : 'Cancelled'}</span>
                     </span>
                 );
             default:
@@ -132,6 +156,46 @@ export default function CSOrdersIndex({ orders, filters }: CSOrdersIndexProps) {
                         <span>{status}</span>
                     </span>
                 );
+        }
+    };
+
+    const getPaymentMethodLabel = (method: string) => {
+        if (!isRtl) return method.replace(/_/g, ' ');
+        switch (method) {
+            case 'cash_on_delivery':
+            case 'cod':
+                return 'الدفع عند الاستلام';
+            case 'card':
+            case 'credit_card':
+            case 'stripe':
+                return 'بطاقة بنكية';
+            case 'wallet':
+                return 'رصيد المحفظة';
+            case 'wire_transfer':
+            case 'bank_transfer':
+                return 'تحويل بنكي';
+            case 'paypal':
+                return 'PayPal';
+            default:
+                return method.replace(/_/g, ' ');
+        }
+    };
+
+    const getPaymentStatusLabel = (status: string) => {
+        if (!isRtl) return status;
+        switch (status) {
+            case 'paid':
+                return 'مدفوع';
+            case 'unpaid':
+                return 'غير مدفوع';
+            case 'pending':
+                return 'معلق';
+            case 'refunded':
+                return 'مسترد';
+            case 'failed':
+                return 'فشل الدفع';
+            default:
+                return status;
         }
     };
 
@@ -154,7 +218,7 @@ export default function CSOrdersIndex({ orders, filters }: CSOrdersIndexProps) {
                     <Button variant="outline" asChild className="rounded-xl font-bold text-xs gap-2">
                         <Link href="/cs/dashboard">
                             <MessageSquare className="size-3.5" />
-                            <span>Return to Live Chats</span>
+                            <span>{isRtl ? 'العودة للمحادثات المباشرة' : 'Return to Live Chats'}</span>
                         </Link>
                     </Button>
                 </div>
@@ -164,13 +228,13 @@ export default function CSOrdersIndex({ orders, filters }: CSOrdersIndexProps) {
                     {/* Status Tabs */}
                     <div className="flex flex-wrap items-center gap-1.5">
                         {[
-                            { key: 'all', label: 'All Orders' },
-                            { key: 'pending', label: 'Pending' },
-                            { key: 'processing', label: 'Processing' },
-                            { key: 'shipped', label: 'Shipped' },
-                            { key: 'delivered', label: 'Delivered' },
-                            { key: 'declined', label: 'Declined' },
-                            { key: 'cancelled', label: 'Cancelled' },
+                            { key: 'all', label: isRtl ? 'جميع الطلبات' : 'All Orders' },
+                            { key: 'pending', label: isRtl ? 'قيد الانتظار' : 'Pending' },
+                            { key: 'processing', label: isRtl ? 'قيد التجهيز' : 'Processing' },
+                            { key: 'shipped', label: isRtl ? 'تم الشحن' : 'Shipped' },
+                            { key: 'delivered', label: isRtl ? 'تم التسليم' : 'Delivered' },
+                            { key: 'declined', label: isRtl ? 'مرفوض' : 'Declined' },
+                            { key: 'cancelled', label: isRtl ? 'ملغي' : 'Cancelled' },
                         ].map((tab) => (
                             <button
                                 key={tab.key}
@@ -198,7 +262,7 @@ export default function CSOrdersIndex({ orders, filters }: CSOrdersIndexProps) {
                                 className="ps-10 h-11 rounded-xl text-xs bg-muted/20"
                             />
                         </div>
-                        <Button type="submit" className="h-11 px-5 rounded-xl font-bold text-xs">
+                        <Button type="submit" className="h-11 px-5 rounded-xl font-bold text-xs cursor-pointer">
                             <span>{t('cs.search_button')}</span>
                         </Button>
                     </form>
@@ -215,7 +279,7 @@ export default function CSOrdersIndex({ orders, filters }: CSOrdersIndexProps) {
                                 {t('cs.order_not_found')}
                             </h3>
                             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                                Check the order number or search terms and try again.
+                                {isRtl ? 'تحقق من رقم الطلب أو مصطلحات البحث وحاول مرة أخرى.' : 'Check the order number or search terms and try again.'}
                             </p>
                         </div>
                     ) : (
@@ -232,12 +296,18 @@ export default function CSOrdersIndex({ orders, filters }: CSOrdersIndexProps) {
                                             </span>
                                             {getOrderStatusBadge(order.status)}
                                             <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-muted text-muted-foreground border border-border">
-                                                {order.payment_method} ({order.payment_status})
+                                                {getPaymentMethodLabel(order.payment_method)} ({getPaymentStatusLabel(order.payment_status)})
                                             </span>
-                                            {order.support_chats.length > 0 && (
+                                            {order.support_chats && order.support_chats.length > 0 && (
                                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                                                     <MessageSquare className="size-3" />
-                                                    <span>{order.support_chats.length} Support Ticket(s)</span>
+                                                    <span>{order.support_chats.length} {isRtl ? 'تذكرة دعم' : 'Support Ticket(s)'}</span>
+                                                </span>
+                                            )}
+                                            {order.return_requests && order.return_requests.length > 0 && (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                                                    <RotateCcw className="size-3" />
+                                                    <span>{order.return_requests.length} {isRtl ? 'طلب إرجاع' : 'Return(s)'}</span>
                                                 </span>
                                             )}
                                         </div>
@@ -246,17 +316,19 @@ export default function CSOrdersIndex({ orders, filters }: CSOrdersIndexProps) {
                                         <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
                                             <div className="flex items-center gap-1.5 text-foreground font-semibold">
                                                 <User className="size-3.5 text-muted-foreground" />
-                                                <span>{order.user?.name || 'Customer'}</span>
-                                                <span className="text-muted-foreground font-normal font-mono">
-                                                    ({order.user?.email})
-                                                </span>
+                                                <span>{order.user?.name || (isRtl ? 'العميل' : 'Customer')}</span>
+                                                {order.user?.email && (
+                                                    <span className="text-muted-foreground font-normal font-mono" dir="ltr">
+                                                        ({order.user.email})
+                                                    </span>
+                                                )}
                                             </div>
                                             <span>•</span>
-                                            <span>{order.items.length} Product(s)</span>
+                                            <span>{order.items.length} {isRtl ? 'منتجات' : 'Product(s)'}</span>
                                             <span>•</span>
                                             <span>
-                                                Placed on{' '}
-                                                {new Date(order.created_at).toLocaleDateString([], {
+                                                {isRtl ? 'تاريخ الطلب: ' : 'Placed on '}
+                                                {new Date(order.created_at).toLocaleDateString(isRtl ? 'ar-EG' : undefined, {
                                                     year: 'numeric',
                                                     month: 'short',
                                                     day: 'numeric',
@@ -269,10 +341,10 @@ export default function CSOrdersIndex({ orders, filters }: CSOrdersIndexProps) {
                                         {/* Vendors involved */}
                                         <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-muted-foreground">
                                             <StoreIcon className="size-3 text-primary" />
-                                            <span>Vendors:</span>
-                                            {Array.from(new Set(order.items.map((i) => i.vendor?.name).filter(Boolean))).map((vName, idx) => (
+                                            <span>{isRtl ? 'التجار:' : 'Vendors:'}</span>
+                                            {Array.from(new Set(order.items.map((i) => resolveBilingual(i.vendor?.name || i.store?.name, isRtl ? 'متجر' : 'Store')).filter(Boolean))).map((vName, idx, arr) => (
                                                 <span key={idx} className="font-semibold text-foreground">
-                                                    {vName}{idx < order.items.length - 1 ? ',' : ''}
+                                                    {vName}{idx < arr.length - 1 ? '،' : ''}
                                                 </span>
                                             ))}
                                         </div>
@@ -281,16 +353,16 @@ export default function CSOrdersIndex({ orders, filters }: CSOrdersIndexProps) {
                                     {/* Right Side: Total Price & Inspect Button */}
                                     <div className="flex items-center justify-between lg:justify-end gap-4 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-border/50">
                                         <div className="text-start lg:text-end">
-                                            <span className="text-[11px] text-muted-foreground block">Grand Total:</span>
+                                            <span className="text-[11px] text-muted-foreground block">{isRtl ? 'الإجمالي الكلي:' : 'Grand Total:'}</span>
                                             <span className="text-lg font-black text-foreground">
-                                                ${Number(order.total).toFixed(2)}
+                                                {format(order.total)}
                                             </span>
                                         </div>
 
-                                        <Button asChild size="sm" className="rounded-xl font-bold text-xs gap-1.5 h-9">
+                                        <Button asChild size="sm" className="rounded-xl font-bold text-xs gap-1.5 h-9 cursor-pointer">
                                             <Link href={`/cs/orders/${order.order_number}`}>
                                                 <ExternalLink className="size-3.5" />
-                                                <span>Inspect Details</span>
+                                                <span>{isRtl ? 'معاينة التفاصيل' : 'Inspect Details'}</span>
                                             </Link>
                                         </Button>
                                     </div>
@@ -301,27 +373,13 @@ export default function CSOrdersIndex({ orders, filters }: CSOrdersIndexProps) {
 
                     {/* Pagination */}
                     {orders.last_page > 1 && (
-                        <div className="p-4 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+                        <div className="p-4 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
                             <span>
-                                Showing page {orders.current_page} of {orders.last_page} ({orders.total} orders)
+                                {isRtl
+                                    ? `عرض الصفحة ${orders.current_page} من ${orders.last_page} (${orders.total} طلب)`
+                                    : `Showing page ${orders.current_page} of ${orders.last_page} (${orders.total} orders)`}
                             </span>
-                            <div className="flex items-center gap-1">
-                                {orders.links.map((link, idx) => (
-                                    <Link
-                                        key={idx}
-                                        href={link.url || '#'}
-                                        preserveState
-                                        className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                                            link.active
-                                                ? 'bg-primary text-primary-foreground'
-                                                : link.url
-                                                ? 'hover:bg-muted text-foreground'
-                                                : 'text-muted-foreground/40 cursor-not-allowed'
-                                        }`}
-                                        dangerouslySetInnerHTML={{ __html: link.label }}
-                                    />
-                                ))}
-                            </div>
+                            <PaginationBar links={orders.links} className="pt-0" />
                         </div>
                     )}
                 </div>

@@ -1,7 +1,19 @@
 import { useState, useMemo } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import StorefrontLayout from '@/layouts/storefront-layout';
+import { PaginationBar } from '@/components/pagination-bar';
+import { toast } from 'sonner';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
+import { translateResolution, translateReturnReason } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -102,8 +114,11 @@ interface ReturnsIndexProps {
 
 export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }: ReturnsIndexProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
     const [selectedTab, setSelectedTab] = useState<string>('all');
     const [searchQuery, setSearchQuery] = useState<string>('');
+    const [cancelTarget, setCancelTarget] = useState<string | null>(null);
+    const [isCancelling, setIsCancelling] = useState(false);
 
     const ArrowIcon = isRtl ? ChevronLeft : ChevronRight;
 
@@ -183,9 +198,18 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
     };
 
     const handleCancel = (returnNumber: string) => {
-        if (confirm('Are you sure you want to cancel this return request?')) {
-            router.post(`/returns/${returnNumber}/cancel`);
-        }
+        setCancelTarget(returnNumber);
+    };
+
+    const confirmCancel = () => {
+        if (!cancelTarget || isCancelling) return;
+        setIsCancelling(true);
+        router.post(`/returns/${cancelTarget}/cancel`, {}, {
+            preserveScroll: true,
+            onSuccess: () => setCancelTarget(null),
+            onError: () => toast.error(isRtl ? 'تعذّر إلغاء طلب الإرجاع.' : 'Failed to cancel return request.'),
+            onFinish: () => setIsCancelling(false),
+        });
     };
 
     return (
@@ -252,14 +276,14 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
 
                         <div className="flex items-center gap-3 shrink-0">
                             <span className="text-xs font-semibold px-3 py-1.5 rounded-full bg-background/80 border border-border/80 shadow-2xs text-foreground">
-                                30 Days From Delivery
+                                {isRtl ? '30 يوماً من الاستلام' : '30 Days From Delivery'}
                             </span>
                         </div>
                     </div>
                 </div>
 
                 {/* Summary Metrics Row */}
-                <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 text-start">
                     <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-2xs">
                         <div className="text-xs text-muted-foreground">{t('returns.stats_total')}</div>
                         <div className="text-2xl font-extrabold text-foreground mt-1">{stats.total}</div>
@@ -278,21 +302,27 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                     </div>
                     <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-2xs col-span-2 lg:col-span-1">
                         <div className="text-xs text-muted-foreground">{t('returns.stats_refunded_amount')}</div>
-                        <div className="text-2xl font-extrabold text-foreground mt-1">${stats.refunded_amount.toFixed(2)}</div>
+                        <div className="text-2xl font-extrabold text-foreground mt-1">{format(stats.refunded_amount)}</div>
                     </div>
                 </div>
 
                 {/* Eligible Orders for Return (if any) */}
                 {eligibleOrders && eligibleOrders.length > 0 && (
-                    <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs space-y-4">
+                    <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs space-y-4 text-start">
                         <div className="flex items-center justify-between pb-3 border-b border-border/60">
                             <div>
                                 <h3 className="font-bold text-foreground text-sm sm:text-base flex items-center gap-2">
                                     <PackageCheck className="size-4 text-emerald-600" />
-                                    <span>Delivered Orders Eligible for Return ({eligibleOrders.length})</span>
+                                    <span>
+                                        {isRtl
+                                            ? `الطلبات المسلمة المؤهلة للإرجاع (${eligibleOrders.length})`
+                                            : `Delivered Orders Eligible for Return (${eligibleOrders.length})`}
+                                    </span>
                                 </h3>
                                 <p className="text-xs text-muted-foreground mt-0.5">
-                                    Delivered within the last 30 days. You can initiate a return or exchange anytime before the window closes.
+                                    {isRtl
+                                        ? 'تم تسليمها خلال الـ 30 يوماً الماضية. يمكنك بدء طلب إرجاع أو استبدال في أي وقت قبل انتهاء المهلة.'
+                                        : 'Delivered within the last 30 days. You can initiate a return or exchange anytime before the window closes.'}
                                 </p>
                             </div>
                         </div>
@@ -301,7 +331,7 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                             {eligibleOrders.map((ord) => (
                                 <div
                                     key={ord.id}
-                                    className="p-4 rounded-xl border border-border/70 bg-muted/20 hover:border-primary/40 transition-all flex flex-col justify-between gap-3"
+                                    className="p-4 rounded-xl border border-border/70 bg-muted/20 hover:border-primary/40 transition-all flex flex-col justify-between gap-3 text-start"
                                 >
                                     <div>
                                         <div className="flex items-center justify-between gap-2">
@@ -313,9 +343,9 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                                             </span>
                                         </div>
                                         <div className="text-xs text-muted-foreground mt-1.5 flex items-center gap-3">
-                                            <span>{ord.items_count} items</span>
+                                            <span>{isRtl ? `${ord.items_count} عناصر` : `${ord.items_count} items`}</span>
                                             <span>•</span>
-                                            <span className="font-bold text-foreground">${ord.total.toFixed(2)}</span>
+                                            <span className="font-bold text-foreground">{format(ord.total)}</span>
                                         </div>
                                     </div>
 
@@ -339,14 +369,15 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                         {[
-                            { id: 'all', label: 'All Returns' },
-                            { id: 'pending', label: 'Pending Review' },
-                            { id: 'in_progress', label: 'In Progress' },
-                            { id: 'completed', label: 'Completed' },
-                            { id: 'cancelled', label: 'Cancelled / Rejected' },
+                            { id: 'all', label: isRtl ? 'جميع الإرجاعات' : 'All Returns' },
+                            { id: 'pending', label: isRtl ? 'قيد المراجعة' : 'Pending Review' },
+                            { id: 'in_progress', label: isRtl ? 'قيد التنفيذ' : 'In Progress' },
+                            { id: 'completed', label: isRtl ? 'مكتمل' : 'Completed' },
+                            { id: 'cancelled', label: isRtl ? 'ملغي / مرفوض' : 'Cancelled / Rejected' },
                         ].map((tab) => (
                             <button
                                 key={tab.id}
+                                type="button"
                                 onClick={() => setSelectedTab(tab.id)}
                                 className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                                     selectedTab === tab.id
@@ -362,7 +393,7 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                     <div className="relative sm:w-72">
                         <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <Input
-                            placeholder="Search by Return # or Order #..."
+                            placeholder={isRtl ? 'بحث برقم الإرجاع أو رقم الطلب...' : 'Search by Return # or Order #...'}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="ps-9 h-9 rounded-full text-xs bg-card"
@@ -385,10 +416,10 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                             </p>
                         </div>
                         <div className="pt-2">
-                            <Button asChild size="sm" className="rounded-full gap-1.5 text-xs font-semibold">
+                            <Button asChild size="sm" className="rounded-full gap-1.5 text-xs font-semibold cursor-pointer">
                                 <Link href="/orders">
                                     <Package className="size-3.5" />
-                                    <span>Browse My Delivered Orders</span>
+                                    <span>{isRtl ? 'تصفح طلباتي المستلمة' : 'Browse My Delivered Orders'}</span>
                                 </Link>
                             </Button>
                         </div>
@@ -396,7 +427,7 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                 ) : (
                     <div className="space-y-4">
                         {filteredReturns.map((ret) => {
-                            const dateLabel = new Date(ret.requested_at || ret.created_at).toLocaleDateString(undefined, {
+                            const dateLabel = new Date(ret.requested_at || ret.created_at).toLocaleDateString(isRtl ? 'ar-EG' : undefined, {
                                 year: 'numeric',
                                 month: 'short',
                                 day: 'numeric',
@@ -405,7 +436,7 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                             return (
                                 <div
                                     key={ret.id}
-                                    className="rounded-2xl border border-border/70 bg-card p-5 sm:p-6 shadow-xs hover:border-border transition-all space-y-4"
+                                    className="rounded-2xl border border-border/70 bg-card p-5 sm:p-6 shadow-xs hover:border-border transition-all space-y-4 text-start"
                                 >
                                     {/* Top Bar: Return #, Order #, Status & Date */}
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border/60">
@@ -414,15 +445,17 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                                                 {ret.return_number}
                                             </span>
                                             {getStatusBadge(ret.status)}
-                                            <span className="text-xs text-muted-foreground">
-                                                for Order{' '}
-                                                <Link
-                                                    href={`/orders/${ret.order?.order_number}`}
-                                                    className="font-mono font-semibold text-foreground hover:text-primary transition-colors underline"
-                                                >
-                                                    #{ret.order?.order_number}
-                                                </Link>
-                                            </span>
+                                            {ret.order?.order_number && (
+                                                <span className="text-xs text-muted-foreground">
+                                                    {isRtl ? 'للطلب ' : 'for Order '}
+                                                    <Link
+                                                        href={`/orders/${ret.order.order_number}`}
+                                                        className="font-mono font-semibold text-foreground hover:text-primary transition-colors underline"
+                                                    >
+                                                        #{ret.order.order_number}
+                                                    </Link>
+                                                </span>
+                                            )}
                                         </div>
 
                                         <div className="flex items-center gap-4 text-xs text-muted-foreground">
@@ -431,7 +464,7 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                                                 <span>{dateLabel}</span>
                                             </div>
                                             <div className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-                                                ${Number(ret.refund_amount).toFixed(2)}
+                                                {format(ret.refund_amount)}
                                             </div>
                                         </div>
                                     </div>
@@ -445,7 +478,7 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                                                     'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop';
                                                 const name = item.order_item?.product?.name
                                                     ? resolveBilingual(item.order_item.product.name, 'Product')
-                                                    : 'Returned Item';
+                                                    : (isRtl ? 'عنصر مرتجع' : 'Returned Item');
 
                                                 return (
                                                     <div
@@ -461,23 +494,24 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                                                 );
                                             })}
 
-                                            <div className="text-xs text-muted-foreground ms-2">
+                                            <div className="text-xs text-muted-foreground ms-2 text-start">
                                                 <div>
                                                     <span className="font-semibold text-foreground capitalize">
-                                                        Reason: {ret.reason.replace(/_/g, ' ')}
+                                                        {isRtl ? 'السبب: ' : 'Reason: '}{translateReturnReason(ret.reason, isRtl)}
                                                     </span>
                                                 </div>
                                                 <div className="text-[11px] capitalize mt-0.5">
-                                                    Resolution: {ret.preferred_resolution.replace(/_/g, ' ')}
-                                                    {ret.shipping_carrier && ` • Carrier: ${ret.shipping_carrier}`}
+                                                    {isRtl ? 'الحل المفضل: ' : 'Resolution: '}{translateResolution(ret.preferred_resolution, isRtl)}
+                                                    {ret.shipping_carrier && ` • ${isRtl ? 'شركة الشحن: ' : 'Carrier: '}${ret.shipping_carrier}`}
                                                 </div>
                                             </div>
                                         </div>
 
                                         {/* Actions */}
-                                        <div className="flex items-center gap-2 shrink-0">
+                                        <div className="flex flex-wrap items-center gap-2 shrink-0">
                                             {ret.status === 'pending' && (
                                                 <Button
+                                                    type="button"
                                                     variant="outline"
                                                     size="sm"
                                                     onClick={() => handleCancel(ret.return_number)}
@@ -503,9 +537,31 @@ export default function CustomerReturnsIndex({ returns, stats, eligibleOrders }:
                                 </div>
                             );
                         })}
+                        <PaginationBar links={returns.links} />
                     </div>
                 )}
             </div>
+
+            <Dialog open={cancelTarget !== null} onOpenChange={(open) => !open && !isCancelling && setCancelTarget(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{t('returns.cancel_request')}</DialogTitle>
+                        <DialogDescription className="text-xs">
+                            {isRtl
+                                ? `هل أنت متأكد من رغبتك في إلغاء طلب الإرجاع #${cancelTarget}؟`
+                                : `Are you sure you want to cancel return request #${cancelTarget}?`}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button type="button" variant="outline" disabled={isCancelling} onClick={() => setCancelTarget(null)} className="cursor-pointer">
+                            {t('action.cancel')}
+                        </Button>
+                        <Button type="button" variant="destructive" disabled={isCancelling} onClick={confirmCancel} className="cursor-pointer font-bold">
+                            {isCancelling ? (isRtl ? 'جاري الإلغاء...' : 'Cancelling...') : t('returns.cancel_request')}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </StorefrontLayout>
     );
 }

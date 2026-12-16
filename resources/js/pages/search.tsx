@@ -5,6 +5,7 @@ import StoreSearchBar from '@/components/store-search-bar';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -71,6 +72,7 @@ interface ProductItem {
         name: Record<string, string>;
         slug: string;
         logo?: string | null;
+        is_verified?: boolean;
     };
     category?: {
         id: number;
@@ -89,6 +91,8 @@ interface ProductItem {
         image_path: string;
         is_primary?: boolean;
     }>;
+    is_sponsored?: boolean;
+    ad_campaign_id?: number;
 }
 
 interface PaginatedProducts {
@@ -106,6 +110,7 @@ interface PaginatedProducts {
 
 interface SearchProps {
     products: PaginatedProducts;
+    sponsoredProducts?: ProductItem[];
     categories: CategoryItem[];
     brands: BrandItem[];
     filters: {
@@ -123,6 +128,7 @@ interface SearchProps {
 
 export default function SearchPage({
     products,
+    sponsoredProducts = [],
     categories = [],
     brands = [],
     filters = {},
@@ -130,6 +136,7 @@ export default function SearchPage({
     activeBrand = null,
 }: SearchProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
+    const { format, currency } = useCurrency();
     const { addItem, toggleCart } = useCart();
     const { isInWishlist, toggleWishlist } = useWishlist();
 
@@ -387,7 +394,7 @@ export default function SearchPage({
                                             </span>
                                             {filters.q && (
                                                 <span className="text-xs text-muted-foreground">
-                                                    matching <span className="text-primary font-semibold">"{filters.q}"</span>
+                                                    {isRtl ? 'تطابق' : 'matching'} <span className="text-primary font-semibold">"{filters.q}"</span>
                                                 </span>
                                             )}
                                         </div>
@@ -411,7 +418,7 @@ export default function SearchPage({
                                             </span>
                                             {filters.q && (
                                                 <span className="text-xs text-muted-foreground">
-                                                    matching <span className="text-primary font-semibold">"{filters.q}"</span>
+                                                    {isRtl ? 'تطابق' : 'matching'} <span className="text-primary font-semibold">"{filters.q}"</span>
                                                 </span>
                                             )}
                                         </div>
@@ -452,9 +459,9 @@ export default function SearchPage({
                                     initialQuery={filters.q || ''}
                                     placeholder={
                                         activeCategory
-                                            ? `Search in ${activeCategoryName}...`
+                                            ? (isRtl ? `ابحث في ${activeCategoryName}...` : `Search in ${activeCategoryName}...`)
                                             : activeBrand
-                                            ? `Search in ${activeBrandName}...`
+                                            ? (isRtl ? `ابحث في ${activeBrandName}...` : `Search in ${activeBrandName}...`)
                                             : t('store.search_placeholder', 'Search products...')
                                     }
                                     size="sm"
@@ -468,7 +475,7 @@ export default function SearchPage({
                                     value={filters.sort || 'relevance'}
                                     onChange={(e) => handleSortChange(e.target.value)}
                                     className="h-9 px-3 rounded-xl border border-border/80 bg-card text-foreground text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-2xs"
-                                    aria-label="Sort products"
+                                    aria-label={isRtl ? 'ترتيب المنتجات' : 'Sort products'}
                                 >
                                     <option value="relevance">{t('search.sort_relevance', 'Relevance')}</option>
                                     <option value="price_asc">{t('search.sort_price_low', 'Price: Low to High')}</option>
@@ -492,8 +499,8 @@ export default function SearchPage({
                                     }
                                     aria-label={
                                         currentDirection === 'asc'
-                                            ? 'Switch to descending sort'
-                                            : 'Switch to ascending sort'
+                                            ? t('search.sort_direction_desc', 'Switch to descending sort')
+                                            : t('search.sort_direction_asc', 'Switch to ascending sort')
                                     }
                                     className={`h-9 px-2.5 rounded-xl border border-border/80 bg-card text-foreground hover:bg-muted hover:text-primary transition-all shadow-2xs gap-1.5 cursor-pointer ${
                                         currentDirection === 'asc' ? 'text-primary border-primary/40 bg-primary/5' : ''
@@ -505,7 +512,9 @@ export default function SearchPage({
                                         }`}
                                     />
                                     <span className="text-[11px] font-bold uppercase tracking-wider">
-                                        {currentDirection === 'asc' ? 'ASC' : 'DESC'}
+                                        {currentDirection === 'asc'
+                                            ? (isRtl ? 'تصاعدي' : 'ASC')
+                                            : (isRtl ? 'تنازلي' : 'DESC')}
                                     </span>
                                 </Button>
 
@@ -526,11 +535,11 @@ export default function SearchPage({
                     {/* Active Filters Pill Bar */}
                     {hasActiveFilters && (
                         <div className="flex flex-wrap items-center gap-2 mb-6 p-3 rounded-2xl bg-muted/40 border border-border/60 text-xs">
-                            <span className="font-semibold text-muted-foreground me-1">Active filters:</span>
+                            <span className="font-semibold text-muted-foreground me-1">{isRtl ? 'عوامل التصفية النشطة:' : 'Active filters:'}</span>
 
                             {filters.q && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary font-medium">
-                                    <span>Query: "{filters.q}"</span>
+                                    <span>{isRtl ? `البحث: "${filters.q}"` : `Query: "${filters.q}"`}</span>
                                     <button
                                         type="button"
                                         onClick={() => updateFilter({ q: '' })}
@@ -544,7 +553,7 @@ export default function SearchPage({
                             {filters.category && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-card border border-border/80 text-foreground font-medium">
                                     <span>
-                                        Category: {resolveBilingual(categories.find((c) => c.slug === filters.category)?.name || activeCategory?.name, filters.category)}
+                                        {isRtl ? 'الفئة:' : 'Category:'} {resolveBilingual(categories.find((c) => c.slug === filters.category)?.name || activeCategory?.name, filters.category)}
                                     </span>
                                     <button
                                         type="button"
@@ -559,7 +568,7 @@ export default function SearchPage({
                             {filters.brand && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-card border border-border/80 text-foreground font-medium">
                                     <span>
-                                        Brand: {resolveBilingual(brands.find((b) => b.slug === filters.brand)?.name || activeBrand?.name, filters.brand)}
+                                        {isRtl ? 'العلامة:' : 'Brand:'} {resolveBilingual(brands.find((b) => b.slug === filters.brand)?.name || activeBrand?.name, filters.brand)}
                                     </span>
                                     <button
                                         type="button"
@@ -574,7 +583,7 @@ export default function SearchPage({
                             {(filters.min_price || filters.max_price) && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-card border border-border/80 text-foreground font-medium">
                                     <span>
-                                        Price: ${filters.min_price || 0} - ${filters.max_price || '∞'}
+                                        {isRtl ? 'السعر:' : 'Price:'} {format(Number(filters.min_price || 0))} - {filters.max_price ? format(Number(filters.max_price)) : '∞'}
                                     </span>
                                     <button
                                         type="button"
@@ -593,7 +602,7 @@ export default function SearchPage({
                             {filters.sort && filters.sort !== 'relevance' && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-card border border-border/80 text-foreground font-medium capitalize">
                                     <span>
-                                        Sort: {filters.sort.replace(/_/g, ' ')} ({currentDirection.toUpperCase()})
+                                        {isRtl ? 'الترتيب:' : 'Sort:'} {filters.sort.replace(/_/g, ' ')} ({currentDirection.toUpperCase()})
                                     </span>
                                     <button
                                         type="button"
@@ -627,17 +636,30 @@ export default function SearchPage({
                             } lg:static lg:bg-transparent lg:p-0 space-y-6`}
                         >
                             {showMobileFilters && (
-                                <div className="flex items-center justify-between pb-4 border-b border-border/60 lg:hidden mb-4">
+                                <div className="sticky top-0 z-10 flex items-center justify-between pb-3 pt-1 bg-background/95 backdrop-blur-xs border-b border-border/60 lg:hidden mb-4">
                                     <h2 className="font-bold text-base text-foreground">
                                         {t('search.filter_categories', 'Filters')}
                                     </h2>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => setShowMobileFilters(false)}
-                                    >
-                                        <X className="size-4" />
-                                    </Button>
+                                    <div className="flex items-center gap-2">
+                                        {hasActiveFilters && (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={handleClearAll}
+                                                className="text-xs text-primary h-8 px-2"
+                                            >
+                                                {t('search.reset_filters', 'Reset')}
+                                            </Button>
+                                        )}
+                                        <Button
+                                            size="sm"
+                                            onClick={() => setShowMobileFilters(false)}
+                                            className="h-8 px-3 rounded-full text-xs font-semibold"
+                                        >
+                                            {isRtl ? `عرض (${products.total})` : `Show (${products.total})`}
+                                        </Button>
+                                    </div>
                                 </div>
                             )}
 
@@ -651,7 +673,7 @@ export default function SearchPage({
                                             onClick={() => updateFilter({ category: '' })}
                                             className="text-[11px] font-semibold text-primary hover:underline lowercase"
                                         >
-                                            clear
+                                            {isRtl ? 'مسح' : 'clear'}
                                         </button>
                                     )}
                                 </h3>
@@ -704,7 +726,7 @@ export default function SearchPage({
                                                 onClick={() => updateFilter({ brand: '' })}
                                                 className="text-[11px] font-semibold text-primary hover:underline lowercase"
                                             >
-                                                clear
+                                                {isRtl ? 'مسح' : 'clear'}
                                             </button>
                                         )}
                                     </h3>
@@ -756,7 +778,7 @@ export default function SearchPage({
                                     <div className="grid grid-cols-2 gap-2">
                                         <div>
                                             <label className="text-[10px] text-muted-foreground font-medium block mb-1">
-                                                {t('search.min_price', 'Min ($)')}
+                                                {t('search.min_price', `Min (${currency})`)}
                                             </label>
                                             <Input
                                                 type="number"
@@ -770,7 +792,7 @@ export default function SearchPage({
                                         </div>
                                         <div>
                                             <label className="text-[10px] text-muted-foreground font-medium block mb-1">
-                                                {t('search.max_price', 'Max ($)')}
+                                                {t('search.max_price', `Max (${currency})`)}
                                             </label>
                                             <Input
                                                 type="number"
@@ -794,18 +816,66 @@ export default function SearchPage({
                             </div>
 
                             {showMobileFilters && (
-                                <Button
-                                    size="sm"
-                                    onClick={() => setShowMobileFilters(false)}
-                                    className="w-full mt-4"
-                                >
-                                    Done
-                                </Button>
+                                <div className="sticky bottom-0 pt-3 pb-2 bg-background/95 backdrop-blur-xs border-t border-border/60 lg:hidden">
+                                    <Button
+                                        size="sm"
+                                        onClick={() => setShowMobileFilters(false)}
+                                        className="w-full rounded-full font-bold text-xs h-10"
+                                    >
+                                        {isRtl ? `عرض النتائج (${products.total})` : `View Results (${products.total})`}
+                                    </Button>
+                                </div>
                             )}
                         </aside>
 
                         {/* Products Grid */}
                         <div className="lg:col-span-3">
+                            {/* Promoted / Sponsored Products Showcase */}
+                            {sponsoredProducts && sponsoredProducts.length > 0 && (
+                                <div className="mb-6 p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-amber-500/10 via-primary/5 to-transparent border border-amber-500/20">
+                                    <div className="flex items-center gap-2 mb-3">
+                                        <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 bg-amber-500/15 px-2.5 py-0.5 rounded-full border border-amber-500/30">
+                                            <Sparkles className="size-3 text-amber-500" />
+                                            <span>{isRtl ? 'إعلان ممول' : 'Sponsored'}</span>
+                                        </span>
+                                        <span className="text-xs text-muted-foreground">{isRtl ? 'منتجات مروّجة من تجار السوق الموثوقين' : 'Promoted by verified marketplace merchants'}</span>
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                                        {sponsoredProducts.map((sp) => {
+                                            const spPrice = Number(sp.price);
+                                            const spImg = sp.thumbnail || sp.images?.find((i) => i.is_primary)?.image_path || sp.images?.[0]?.image_path || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop';
+                                            const spLink = sp.ad_campaign_id ? `/ads/click/${sp.ad_campaign_id}` : `/products/${sp.slug}`;
+                                            return (
+                                                <Link
+                                                    key={sp.id}
+                                                    href={spLink}
+                                                    className="group flex gap-3 p-3 rounded-2xl bg-card border border-border/70 hover:border-amber-500/40 hover:shadow-xs transition-all"
+                                                >
+                                                    <img
+                                                        src={spImg}
+                                                        alt=""
+                                                        className="size-16 rounded-xl object-cover shrink-0 border"
+                                                        onError={(e) => {
+                                                            (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop';
+                                                        }}
+                                                    />
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="text-xs font-semibold text-foreground truncate group-hover:text-primary transition-colors">
+                                                            {resolveBilingual(sp.name)}
+                                                        </div>
+                                                        <div className="text-[11px] text-muted-foreground truncate mt-0.5">
+                                                            {resolveBilingual(sp.store?.name, 'Store')}
+                                                        </div>
+                                                        <div className="font-bold text-sm text-foreground mt-1">
+                                                            {format(spPrice)}
+                                                        </div>
+                                                    </div>
+                                                </Link>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
                             {products.data.length === 0 ? (
                                 <div className="rounded-3xl border border-border/70 bg-card p-12 text-center max-w-md mx-auto my-12 shadow-xs">
                                     <div className="size-16 rounded-full bg-muted/80 flex items-center justify-center text-muted-foreground mx-auto mb-4">
@@ -862,7 +932,7 @@ export default function SearchPage({
                                                 >
                                                     {/* Discount pill */}
                                                     {discountPercent > 0 && (
-                                                        <div className="absolute top-4 start-4 z-10 px-2.5 py-0.5 rounded-full bg-red-600 text-white font-extrabold text-[10px] shadow-xs">
+                                                        <div className="absolute top-4 start-4 z-10 px-2.5 py-0.5 rounded-full bg-red-600 text-white font-extrabold text-[10px] shadow-xs" dir="ltr">
                                                             -{discountPercent}%
                                                         </div>
                                                     )}
@@ -878,8 +948,13 @@ export default function SearchPage({
                                                         className="absolute top-4 end-4 z-10 size-8 rounded-full bg-background/80 backdrop-blur-md border border-border/70 hover:bg-card transition-all flex items-center justify-center shadow-xs cursor-pointer group/heart"
                                                         title={
                                                             isInWishlist(p.id)
-                                                                ? 'Remove from wishlist'
-                                                                : 'Add to wishlist'
+                                                                ? (isRtl ? 'إزالة من المفضلة' : 'Remove from wishlist')
+                                                                : (isRtl ? 'إضافة إلى المفضلة' : 'Add to wishlist')
+                                                        }
+                                                        aria-label={
+                                                            isInWishlist(p.id)
+                                                                ? (isRtl ? 'إزالة من المفضلة' : 'Remove from wishlist')
+                                                                : (isRtl ? 'إضافة إلى المفضلة' : 'Add to wishlist')
                                                         }
                                                     >
                                                         <Heart
@@ -902,6 +977,9 @@ export default function SearchPage({
                                                                 alt={title}
                                                                 className="w-full h-full object-cover transition-transform duration-300 group-hover/img:scale-105"
                                                                 loading="lazy"
+                                                                onError={(e) => {
+                                                                    (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop';
+                                                                }}
                                                             />
                                                         </Link>
 
@@ -948,11 +1026,11 @@ export default function SearchPage({
                                                         <div className="flex items-baseline justify-between mb-3">
                                                             <div>
                                                                 <span className="text-xl font-black text-foreground">
-                                                                    ${price.toFixed(2)}
+                                                                    {format(price)}
                                                                 </span>
                                                                 {discountPercent > 0 && (
                                                                     <span className="ms-2 text-xs text-muted-foreground line-through">
-                                                                        ${compare.toFixed(2)}
+                                                                        {format(compare)}
                                                                     </span>
                                                                 )}
                                                             </div>
@@ -962,7 +1040,7 @@ export default function SearchPage({
                                                                 </span>
                                                             ) : p.stock_quantity < 5 ? (
                                                                 <span className="text-[11px] font-semibold text-amber-600">
-                                                                    Only {p.stock_quantity} left!
+                                                                    {isRtl ? `متبقي ${p.stock_quantity} فقط!` : `Only ${p.stock_quantity} left!`}
                                                                 </span>
                                                             ) : (
                                                                 <span className="text-[11px] font-semibold text-emerald-600">
@@ -996,12 +1074,12 @@ export default function SearchPage({
                                                                 {addedToast === p.id ? (
                                                                     <>
                                                                         <Check className="size-3.5" />
-                                                                        <span className="hidden sm:inline">Added</span>
+                                                                        <span className="hidden sm:inline">{t('store.added')}</span>
                                                                     </>
                                                                 ) : (
                                                                     <>
                                                                         <ShoppingBag className="size-3.5" />
-                                                                        <span className="hidden sm:inline">Add</span>
+                                                                        <span className="hidden sm:inline">{isRtl ? 'أضف' : 'Add'}</span>
                                                                     </>
                                                                 )}
                                                             </Button>

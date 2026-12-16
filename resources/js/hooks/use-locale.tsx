@@ -3,7 +3,6 @@ import { translations, type Locale, type TranslationKey } from '@/lang/translati
 
 const STORAGE_KEY = 'mvstore_locale';
 const listeners = new Set<() => void>();
-let currentLocale: Locale = 'en';
 
 const getStoredLocale = (): Locale => {
     if (typeof window === 'undefined') {
@@ -13,6 +12,12 @@ const getStoredLocale = (): Locale => {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === 'ar' || stored === 'en') {
         return stored;
+    }
+
+    // Check cookie as fallback
+    const match = document.cookie.match(/(?:^|;\s*)locale=(ar|en)/);
+    if (match) {
+        return match[1] as Locale;
     }
 
     // Default to document lang if set, otherwise 'en'
@@ -36,6 +41,11 @@ const applyLocale = (locale: Locale): void => {
         document.documentElement.classList.remove('rtl');
     }
 };
+
+let currentLocale: Locale = typeof window !== 'undefined' ? getStoredLocale() : 'en';
+if (typeof window !== 'undefined') {
+    applyLocale(currentLocale);
+}
 
 const subscribe = (callback: () => void) => {
     listeners.add(callback);

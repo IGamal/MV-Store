@@ -24,8 +24,19 @@ class FlashDealController extends Controller
         ->orderBy('ends_at')
         ->get();
 
+        $fallbackProducts = $flashDeals->isEmpty()
+            ? \App\Models\Product::with('images:id,product_id,image_path,is_primary', 'store:id,name,slug')
+                ->where('status', 'published')
+                ->whereNotNull('compare_at_price')
+                ->whereColumn('compare_at_price', '>', 'price')
+                ->latest()
+                ->take(12)
+                ->get()
+            : collect();
+
         return Inertia::render('storefront/flash-deals/index', [
             'flashDeals' => $flashDeals,
+            'fallbackProducts' => $fallbackProducts,
         ]);
     }
 }

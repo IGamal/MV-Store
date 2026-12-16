@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Traits\CleansUpOldImages;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Banner extends Model
 {
-    use HasFactory;
+    use CleansUpOldImages, HasFactory;
+
+    protected array $imageAttributes = ['image'];
 
     protected $fillable = [
         'title',

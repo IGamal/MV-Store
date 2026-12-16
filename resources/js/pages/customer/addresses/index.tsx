@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { toast } from 'sonner';
 import {
     Dialog,
     DialogContent,
@@ -58,6 +59,8 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
 
     // Delete modal state
     const [deleteId, setDeleteId] = useState<number | null>(null);
+    const [settingDefaultId, setSettingDefaultId] = useState<number | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     const form = useForm({
         type: 'shipping' as 'shipping' | 'billing',
@@ -73,6 +76,7 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
 
     const openCreateModal = () => {
         setEditingAddress(null);
+        form.clearErrors();
         form.setData({
             type: 'shipping',
             full_name: '',
@@ -89,6 +93,7 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
 
     const openEditModal = (addr: AddressData) => {
         setEditingAddress(addr);
+        form.clearErrors();
         form.setData({
             type: addr.type,
             full_name: addr.full_name,
@@ -107,24 +112,43 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
         e.preventDefault();
         if (editingAddress) {
             form.put(`/addresses/${editingAddress.id}`, {
-                onSuccess: () => setModalOpen(false),
+                onSuccess: (page: any) => {
+                    if (!page?.props?.flash?.error) setModalOpen(false);
+                },
+                onError: () => toast.error(isRtl ? 'يرجى التحقق من الحقول المدخلة.' : 'Please check the address fields.'),
             });
         } else {
             form.post('/addresses', {
-                onSuccess: () => setModalOpen(false),
+                onSuccess: (page: any) => {
+                    if (!page?.props?.flash?.error) setModalOpen(false);
+                },
+                onError: () => toast.error(isRtl ? 'يرجى التحقق من الحقول المدخلة.' : 'Please check the address fields.'),
             });
         }
     };
 
     const handleSetDefault = (id: number) => {
-        router.patch(`/addresses/${id}/default`, {}, { preserveScroll: true });
+        if (settingDefaultId !== null) return;
+        setSettingDefaultId(id);
+        router.patch(
+            `/addresses/${id}/default`,
+            {},
+            {
+                preserveScroll: true,
+                onError: () => toast.error(isRtl ? 'تعذّر تعيين العنوان كافتراضي.' : 'Failed to update default address.'),
+                onFinish: () => setSettingDefaultId(null),
+            }
+        );
     };
 
     const handleDelete = () => {
-        if (!deleteId) return;
+        if (!deleteId || isDeleting) return;
+        setIsDeleting(true);
         router.delete(`/addresses/${deleteId}`, {
             preserveScroll: true,
             onSuccess: () => setDeleteId(null),
+            onError: () => toast.error(isRtl ? 'تعذّر حذف العنوان.' : 'Failed to delete address.'),
+            onFinish: () => setIsDeleting(false),
         });
     };
 
@@ -219,16 +243,18 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                                             <button
                                                 type="button"
                                                 onClick={() => openEditModal(addr)}
-                                                className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors cursor-pointer"
+                                                className="p-2 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors cursor-pointer"
                                                 title={t('addresses.edit')}
+                                                aria-label={t('addresses.edit')}
                                             >
                                                 <Edit2 className="size-4" />
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => setDeleteId(addr.id)}
-                                                className="p-1.5 text-muted-foreground hover:text-red-600 rounded-lg hover:bg-red-500/10 transition-colors cursor-pointer"
+                                                className="p-2 text-muted-foreground hover:text-red-600 rounded-lg hover:bg-red-500/10 transition-colors cursor-pointer"
                                                 title={t('addresses.delete')}
+                                                aria-label={t('addresses.delete')}
                                             >
                                                 <Trash2 className="size-4" />
                                             </button>
@@ -270,8 +296,10 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                                 {!addr.is_default && (
                                     <div className="mt-5 pt-4 border-t border-border/60">
                                         <Button
+                                            type="button"
                                             variant="ghost"
                                             size="sm"
+                                            disabled={settingDefaultId === addr.id}
                                             onClick={() => handleSetDefault(addr.id)}
                                             className="w-full justify-center text-xs text-muted-foreground hover:text-foreground rounded-xl gap-1.5 h-8 cursor-pointer"
                                         >
@@ -305,7 +333,7 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                         {/* Address Type */}
                         <div>
                             <Label className="text-xs font-semibold text-foreground mb-1.5 block">
-                                Address Type
+                                {isRtl ? 'نوع العنوان' : 'Address Type'}
                             </Label>
                             <div className="grid grid-cols-2 gap-3">
                                 <button
@@ -331,6 +359,9 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                                     {t('addresses.type_billing')}
                                 </button>
                             </div>
+                            {form.errors.type && (
+                                <p className="text-[11px] text-red-500 mt-1">{form.errors.type}</p>
+                            )}
                         </div>
 
                         {/* Full Name & Phone */}
@@ -342,7 +373,7 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                                 <Input
                                     value={form.data.full_name}
                                     onChange={(e) => form.setData('full_name', e.target.value)}
-                                    placeholder="e.g. John Doe"
+                                    placeholder={isRtl ? 'مثال: محمد أحمد' : 'e.g. John Doe'}
                                     required
                                     className="h-9 text-xs rounded-xl"
                                 />
@@ -358,9 +389,11 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                                     {t('addresses.phone')} *
                                 </Label>
                                 <Input
+                                    type="tel"
+                                    dir="ltr"
                                     value={form.data.phone}
                                     onChange={(e) => form.setData('phone', e.target.value)}
-                                    placeholder="+1 555-0199"
+                                    placeholder={isRtl ? '+966 50 123 4567' : '+1 555-0199'}
                                     required
                                     className="h-9 text-xs rounded-xl"
                                 />
@@ -382,7 +415,7 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                                     form.setData('street_address', e.target.value)
                                 }
-                                placeholder="123 Market St, Suite 400"
+                                placeholder={isRtl ? 'شارع الملك فهد، مبنى 40' : '123 Market St, Suite 400'}
                                 required
                                 rows={2}
                                 className="text-xs rounded-xl"
@@ -403,10 +436,13 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                                 <Input
                                     value={form.data.city}
                                     onChange={(e) => form.setData('city', e.target.value)}
-                                    placeholder="New York"
+                                    placeholder={isRtl ? 'الرياض' : 'New York'}
                                     required
                                     className="h-9 text-xs rounded-xl"
                                 />
+                                {form.errors.city && (
+                                    <p className="text-[11px] text-red-500 mt-1">{form.errors.city}</p>
+                                )}
                             </div>
 
                             <div>
@@ -416,9 +452,12 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                                 <Input
                                     value={form.data.district}
                                     onChange={(e) => form.setData('district', e.target.value)}
-                                    placeholder="Manhattan"
+                                    placeholder={isRtl ? 'العليا' : 'Manhattan'}
                                     className="h-9 text-xs rounded-xl"
                                 />
+                                {form.errors.district && (
+                                    <p className="text-[11px] text-red-500 mt-1">{form.errors.district}</p>
+                                )}
                             </div>
                         </div>
 
@@ -431,10 +470,13 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                                 <Input
                                     value={form.data.country}
                                     onChange={(e) => form.setData('country', e.target.value)}
-                                    placeholder="United States"
+                                    placeholder={isRtl ? 'المملكة العربية السعودية' : 'United States'}
                                     required
                                     className="h-9 text-xs rounded-xl"
                                 />
+                                {form.errors.country && (
+                                    <p className="text-[11px] text-red-500 mt-1">{form.errors.country}</p>
+                                )}
                             </div>
 
                             <div>
@@ -444,9 +486,12 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                                 <Input
                                     value={form.data.postal_code}
                                     onChange={(e) => form.setData('postal_code', e.target.value)}
-                                    placeholder="10001"
+                                    placeholder={isRtl ? '12211' : '10001'}
                                     className="h-9 text-xs rounded-xl"
                                 />
+                                {form.errors.postal_code && (
+                                    <p className="text-[11px] text-red-500 mt-1">{form.errors.postal_code}</p>
+                                )}
                             </div>
                         </div>
 
@@ -456,8 +501,9 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                                 type="checkbox"
                                 id="is_default"
                                 checked={form.data.is_default}
+                                disabled={Boolean(editingAddress?.is_default)}
                                 onChange={(e) => form.setData('is_default', e.target.checked)}
-                                className="size-4 rounded text-primary focus:ring-primary border-border/80 cursor-pointer"
+                                className="size-4 rounded text-primary focus:ring-primary border-border/80 cursor-pointer disabled:opacity-60"
                             />
                             <Label
                                 htmlFor="is_default"
@@ -466,6 +512,9 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                                 {t('addresses.make_default')}
                             </Label>
                         </div>
+                        {form.errors.is_default && (
+                            <p className="text-[11px] text-red-500">{form.errors.is_default}</p>
+                        )}
 
                         <DialogFooter className="pt-4 gap-2">
                             <Button
@@ -502,6 +551,7 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
 
                     <DialogFooter className="mt-4 gap-2">
                         <Button
+                            type="button"
                             variant="outline"
                             onClick={() => setDeleteId(null)}
                             className="rounded-xl text-xs"
@@ -509,11 +559,13 @@ export default function AddressesIndex({ addresses = [] }: AddressesProps) {
                             {t('action.cancel')}
                         </Button>
                         <Button
+                            type="button"
                             variant="destructive"
+                            disabled={isDeleting}
                             onClick={handleDelete}
                             className="rounded-xl text-xs font-semibold"
                         >
-                            {t('addresses.delete')}
+                            {isDeleting ? (isRtl ? 'جاري الحذف...' : 'Deleting...') : t('addresses.delete')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

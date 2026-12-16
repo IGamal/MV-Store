@@ -7,6 +7,7 @@ import TwoFactorSetupModal from '@/components/two-factor-setup-modal';
 import { Button } from '@/components/ui/button';
 import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
 import { disable, enable } from '@/routes/two-factor';
+import { useLocale } from '@/hooks/use-locale';
 
 export type Props = {
     canManageTwoFactor?: boolean;
@@ -17,6 +18,7 @@ export type Props = {
 export default function ManageTwoFactor(props: Props) {
     const requiresConfirmation = props.requiresConfirmation ?? false;
     const twoFactorEnabled = props.twoFactorEnabled ?? false;
+    const { isRtl } = useLocale();
 
     const {
         qrCodeSvg,
@@ -48,15 +50,19 @@ export default function ManageTwoFactor(props: Props) {
         <div className="space-y-6">
             <Heading
                 variant="small"
-                title="Two-factor authentication"
-                description="Manage your two-factor authentication settings"
+                title={isRtl ? 'المصادقة الثنائية (2FA)' : 'Two-factor authentication'}
+                description={
+                    isRtl
+                        ? 'إدارة إعدادات المصادقة الثنائية لحماية حسابك من الاختراق'
+                        : 'Manage your two-factor authentication settings'
+                }
             />
             {twoFactorEnabled ? (
                 <div className="flex flex-col items-start justify-start space-y-4">
                     <p className="text-sm text-muted-foreground">
-                        You will be prompted for a secure, random pin during
-                        login, which you can retrieve from the TOTP-supported
-                        application on your phone.
+                        {isRtl
+                            ? 'سيُطلب منك إدخال رمز أمان عشوائي أثناء تسجيل الدخول، ويمكنك الحصول عليه من تطبيق المصادقة (TOTP) على هاتفك.'
+                            : 'You will be prompted for a secure, random pin during login, which you can retrieve from the TOTP-supported application on your phone.'}
                     </p>
 
                     <div className="relative inline">
@@ -66,8 +72,9 @@ export default function ManageTwoFactor(props: Props) {
                                     variant="destructive"
                                     type="submit"
                                     disabled={processing}
+                                    className="cursor-pointer font-bold"
                                 >
-                                    Disable 2FA
+                                    {isRtl ? 'تعطيل المصادقة الثنائية' : 'Disable 2FA'}
                                 </Button>
                             )}
                         </Form>
@@ -82,17 +89,16 @@ export default function ManageTwoFactor(props: Props) {
             ) : (
                 <div className="flex flex-col items-start justify-start space-y-4">
                     <p className="text-sm text-muted-foreground">
-                        When you enable two-factor authentication, you will be
-                        prompted for a secure pin during login. This pin can be
-                        retrieved from a TOTP-supported application on your
-                        phone.
+                        {isRtl
+                            ? 'عند تفعيل المصادقة الثنائية، سيُطلب منك إدخال رمز أمان أثناء تسجيل الدخول لحماية حسابك. يمكن استخراج هذا الرمز من تطبيق المصادقة المدعوم على هاتفك.'
+                            : 'When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.'}
                     </p>
 
                     <div>
                         {hasSetupData ? (
-                            <Button onClick={() => setShowSetupModal(true)}>
-                                <ShieldCheck />
-                                Continue setup
+                            <Button type="button" onClick={() => setShowSetupModal(true)} className="cursor-pointer font-bold gap-2">
+                                <ShieldCheck className="size-4" />
+                                <span>{isRtl ? 'متابعة الإعداد' : 'Continue setup'}</span>
                             </Button>
                         ) : (
                             <Form
@@ -100,8 +106,8 @@ export default function ManageTwoFactor(props: Props) {
                                 onSuccess={() => setShowSetupModal(true)}
                             >
                                 {({ processing }) => (
-                                    <Button type="submit" disabled={processing}>
-                                        Enable 2FA
+                                    <Button type="submit" disabled={processing} className="cursor-pointer font-bold">
+                                        {isRtl ? 'تفعيل المصادقة الثنائية' : 'Enable 2FA'}
                                     </Button>
                                 )}
                             </Form>

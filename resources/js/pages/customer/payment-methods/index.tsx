@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Head, Link, useForm, router } from '@inertiajs/react';
 import StorefrontLayout from '@/layouts/storefront-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -50,20 +52,23 @@ interface PaymentMethodsProps {
 
 export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance = 0 }: PaymentMethodsProps) {
     const { t, isRtl } = useLocale();
+    const { format } = useCurrency();
     const ArrowIcon = isRtl ? ChevronLeft : ChevronRight;
 
-    // Modals
+    // Modals & in-flight locks
     const [modalOpen, setModalOpen] = useState(false);
     const [editingItem, setEditingItem] = useState<PaymentMethodData | null>(null);
     const [deleteId, setDeleteId] = useState<number | null>(null);
+    const [settingDefaultId, setSettingDefaultId] = useState<number | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     // Form
     const currentYear = new Date().getFullYear();
     const form = useForm({
-        type: 'credit_card' as 'credit_card' | 'paypal',
+        type: 'credit_card' as 'credit_card' | 'paypal' | 'apple_pay' | 'cash_on_delivery',
         holder_name: '',
         card_number: '',
-        card_brand: 'Visa',
+        card_brand: '',
         expiry_month: new Date().getMonth() + 1,
         expiry_year: currentYear + 2,
         cvv: '',
@@ -73,11 +78,12 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
 
     const openCreateModal = () => {
         setEditingItem(null);
+        form.clearErrors();
         form.setData({
             type: 'credit_card',
             holder_name: '',
             card_number: '',
-            card_brand: 'Visa',
+            card_brand: '',
             expiry_month: 12,
             expiry_year: currentYear + 3,
             cvv: '',
@@ -89,11 +95,12 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
 
     const openEditModal = (item: PaymentMethodData) => {
         setEditingItem(item);
+        form.clearErrors();
         form.setData({
-            type: item.type === 'paypal' ? 'paypal' : 'credit_card',
+            type: item.type,
             holder_name: item.holder_name,
             card_number: item.last_four ? `•••• •••• •••• ${item.last_four}` : '',
-            card_brand: item.card_brand || 'Visa',
+            card_brand: item.card_brand || '',
             expiry_month: item.expiry_month || 12,
             expiry_year: item.expiry_year || currentYear + 2,
             cvv: '',
@@ -105,26 +112,65 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        form.transform((data) => {
+            if (data.type === 'paypal') {
+                return {
+                    type: data.type,
+                    holder_name: data.holder_name,
+                    paypal_email: data.paypal_email,
+                    is_default: data.is_default,
+                };
+            }
+            const payload: Record<string, any> = {
+                type: data.type,
+                holder_name: data.holder_name,
+                card_number: data.card_number,
+                expiry_month: data.expiry_month,
+                expiry_year: data.expiry_year,
+                cvv: data.cvv,
+                is_default: data.is_default,
+            };
+            if (data.card_brand) {
+                payload.card_brand = data.card_brand;
+            }
+            return payload;
+        });
+
         if (editingItem) {
             form.put(`/payment-methods/${editingItem.id}`, {
-                onSuccess: () => setModalOpen(false),
+                onSuccess: (p: any) => {
+                    if (!p?.props?.flash?.error) setModalOpen(false);
+                },
+                onError: () => toast.error(isRtl ? 'يرجى التحقق من بيانات وسيلة الدفع.' : 'Please verify your payment details.'),
             });
         } else {
             form.post('/payment-methods', {
-                onSuccess: () => setModalOpen(false),
+                onSuccess: (p: any) => {
+                    if (!p?.props?.flash?.error) setModalOpen(false);
+                },
+                onError: () => toast.error(isRtl ? 'يرجى التحقق من بيانات وسيلة الدفع.' : 'Please verify your payment details.'),
             });
         }
     };
 
     const handleSetDefault = (id: number) => {
-        router.patch(`/payment-methods/${id}/default`, {}, { preserveScroll: true });
+        if (settingDefaultId !== null) return;
+        setSettingDefaultId(id);
+        router.patch(`/payment-methods/${id}/default`, {}, {
+            preserveScroll: true,
+            onError: () => toast.error(isRtl ? 'تعذّر تحديث وسيلة الدفع الافتراضية.' : 'Failed to update default payment method.'),
+            onFinish: () => setSettingDefaultId(null),
+        });
     };
 
     const handleDelete = () => {
-        if (!deleteId) return;
+        if (!deleteId || isDeleting) return;
+        setIsDeleting(true);
         router.delete(`/payment-methods/${deleteId}`, {
             preserveScroll: true,
             onSuccess: () => setDeleteId(null),
+            onError: () => toast.error(isRtl ? 'تعذّر حذف وسيلة الدفع.' : 'Failed to delete payment method.'),
+            onFinish: () => setIsDeleting(false),
         });
     };
 
@@ -185,20 +231,24 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                 <Wallet className="size-7" />
                             </div>
                             <div>
-                                <span className="text-xs uppercase tracking-wider font-bold text-muted-foreground">Store Wallet & Refund Credit</span>
+                                <span className="text-xs uppercase tracking-wider font-bold text-muted-foreground">
+                                    {isRtl ? 'محفظة المتجر ورصيد الاسترداد' : 'Store Wallet & Refund Credit'}
+                                </span>
                                 <div className="text-3xl font-extrabold text-foreground font-mono mt-0.5">
-                                    ${Number(walletBalance).toFixed(2)}
+                                    {format(walletBalance)}
                                 </div>
                                 <p className="text-xs text-muted-foreground mt-1 max-w-lg">
-                                    Refunds from approved returns and store credits are deposited here. You can use this balance seamlessly at checkout to pay for new purchases.
+                                    {isRtl
+                                        ? 'تُودع هنا مبالغ الاسترداد الناتجة عن المرتجعات المقبولة ورصيد المتجر. يمكنك استخدام هذا الرصيد مباشرة وسلاسة عند إتمام الطلب للشراء مجدداً.'
+                                        : 'Refunds from approved returns and store credits are deposited here. You can use this balance seamlessly at checkout to pay for new purchases.'}
                                 </p>
                             </div>
                         </div>
                         <div className="shrink-0 flex items-center gap-2">
-                            <Button variant="outline" size="sm" asChild className="rounded-full text-xs font-semibold gap-1.5">
+                            <Button variant="outline" size="sm" asChild className="rounded-full text-xs font-semibold gap-1.5 cursor-pointer">
                                 <Link href="/#all-products-section">
                                     <Sparkles className="size-3.5 text-emerald-500" />
-                                    <span>Shop with Balance</span>
+                                    <span>{isRtl ? 'تسوق باستخدام الرصيد' : 'Shop with Balance'}</span>
                                 </Link>
                             </Button>
                         </div>
@@ -279,7 +329,7 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                                     {pm.paypal_email}
                                                 </p>
                                             ) : (
-                                                <p className="font-mono text-base tracking-widest text-white/95">
+                                                <p className="font-mono text-base tracking-widest text-white/95" dir="ltr">
                                                     •••• •••• •••• {pm.last_four || '••••'}
                                                 </p>
                                             )}
@@ -289,7 +339,7 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                         <div className="flex items-end justify-between z-10 text-[11px]">
                                             <div className="truncate max-w-[150px]">
                                                 <span className="block text-[9px] uppercase tracking-wider text-white/60">
-                                                    Cardholder
+                                                    {isRtl ? 'اسم حامل البطاقة' : 'Cardholder'}
                                                 </span>
                                                 <span className="font-semibold text-white truncate block">
                                                     {pm.holder_name}
@@ -299,7 +349,7 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                             {!isPaypal && pm.expiry_month && pm.expiry_year && (
                                                 <div className="text-end">
                                                     <span className="block text-[9px] uppercase tracking-wider text-white/60">
-                                                        Expires
+                                                        {isRtl ? 'الانتهاء' : 'Expires'}
                                                     </span>
                                                     <span className="font-mono font-semibold text-white">
                                                         {String(pm.expiry_month).padStart(2, '0')}/
@@ -314,8 +364,10 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                     <div className="mt-4 pt-3 border-t border-border/60 flex items-center justify-between gap-2">
                                         {!pm.is_default ? (
                                             <Button
+                                                type="button"
                                                 variant="ghost"
                                                 size="sm"
+                                                disabled={settingDefaultId === pm.id}
                                                 onClick={() => handleSetDefault(pm.id)}
                                                 className="h-8 text-xs text-muted-foreground hover:text-foreground rounded-xl gap-1.5 cursor-pointer px-2"
                                             >
@@ -333,16 +385,18 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                             <button
                                                 type="button"
                                                 onClick={() => openEditModal(pm)}
-                                                className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors cursor-pointer"
+                                                className="p-2 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors cursor-pointer"
                                                 title={t('payment.edit')}
+                                                aria-label={t('payment.edit')}
                                             >
                                                 <Edit2 className="size-4" />
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => setDeleteId(pm.id)}
-                                                className="p-1.5 text-muted-foreground hover:text-red-600 rounded-lg hover:bg-red-500/10 transition-colors cursor-pointer"
+                                                className="p-2 text-muted-foreground hover:text-red-600 rounded-lg hover:bg-red-500/10 transition-colors cursor-pointer"
                                                 title={t('payment.delete')}
+                                                aria-label={t('payment.delete')}
                                             >
                                                 <Trash2 className="size-4" />
                                             </button>
@@ -375,7 +429,7 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                         {!editingItem && (
                             <div>
                                 <Label className="text-xs font-semibold text-foreground mb-1.5 block">
-                                    Payment Method Type
+                                    {isRtl ? 'نوع طريقة الدفع' : 'Payment Method Type'}
                                 </Label>
                                 <div className="grid grid-cols-2 gap-3">
                                     <button
@@ -412,7 +466,7 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                             <Input
                                 value={form.data.holder_name}
                                 onChange={(e) => form.setData('holder_name', e.target.value)}
-                                placeholder="e.g. Johnathan Doe"
+                                placeholder={isRtl ? 'مثال: أحمد محمد' : 'e.g. Johnathan Doe'}
                                 required
                                 className="h-9 text-xs rounded-xl"
                             />
@@ -432,6 +486,7 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                             {t('payment.card_number')} *
                                         </Label>
                                         <Input
+                                            dir="ltr"
                                             value={form.data.card_number}
                                             onChange={(e) => form.setData('card_number', e.target.value)}
                                             placeholder="4242 •••• •••• 4242"
@@ -447,10 +502,10 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                     </div>
                                 )}
 
-                                <div className="grid grid-cols-3 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     <div>
                                         <Label className="text-xs font-semibold text-foreground mb-1 block">
-                                            Month *
+                                            {isRtl ? 'الشهر *' : 'Month *'}
                                         </Label>
                                         <select
                                             value={form.data.expiry_month}
@@ -465,11 +520,14 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                                 </option>
                                             ))}
                                         </select>
+                                        {form.errors.expiry_month && (
+                                            <p className="text-[11px] text-red-500 mt-1">{form.errors.expiry_month}</p>
+                                        )}
                                     </div>
 
                                     <div>
                                         <Label className="text-xs font-semibold text-foreground mb-1 block">
-                                            Year *
+                                            {isRtl ? 'السنة *' : 'Year *'}
                                         </Label>
                                         <select
                                             value={form.data.expiry_year}
@@ -478,37 +536,48 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                             }
                                             className="h-9 w-full rounded-xl border border-border/80 bg-background px-3 text-xs focus:ring-1 focus:ring-primary"
                                         >
-                                            {Array.from({ length: 12 }, (_, i) => currentYear + i).map(
-                                                (y) => (
-                                                    <option key={y} value={y}>
-                                                        {y}
-                                                    </option>
-                                                )
-                                            )}
+                                            {Array.from(
+                                                new Set([
+                                                    ...(form.data.expiry_year < currentYear ? [form.data.expiry_year] : []),
+                                                    ...Array.from({ length: 12 }, (_, i) => currentYear + i),
+                                                ])
+                                            ).map((y) => (
+                                                <option key={y} value={y}>
+                                                    {y}
+                                                </option>
+                                            ))}
                                         </select>
+                                        {form.errors.expiry_year && (
+                                            <p className="text-[11px] text-red-500 mt-1">{form.errors.expiry_year}</p>
+                                        )}
                                     </div>
 
                                     <div>
                                         <Label className="text-xs font-semibold text-foreground mb-1 block">
-                                            CVV
+                                            {isRtl ? 'رمز الأمان (CVV)' : 'CVV'}
                                         </Label>
                                         <Input
+                                            dir="ltr"
                                             value={form.data.cvv}
                                             onChange={(e) => form.setData('cvv', e.target.value)}
                                             placeholder="•••"
                                             maxLength={4}
                                             className="h-9 text-xs font-mono rounded-xl"
                                         />
+                                        {form.errors.cvv && (
+                                            <p className="text-[11px] text-red-500 mt-1">{form.errors.cvv}</p>
+                                        )}
                                     </div>
                                 </div>
                             </>
-                        ) : (
+                        ) : form.data.type === 'paypal' ? (
                             <div>
                                 <Label className="text-xs font-semibold text-foreground mb-1 block">
                                     {t('payment.paypal_email')} *
                                 </Label>
                                 <Input
                                     type="email"
+                                    dir="ltr"
                                     value={form.data.paypal_email}
                                     onChange={(e) => form.setData('paypal_email', e.target.value)}
                                     placeholder="your-paypal@email.com"
@@ -521,7 +590,7 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                     </p>
                                 )}
                             </div>
-                        )}
+                        ) : null}
 
                         {/* Is Default Checkbox */}
                         <div className="flex items-center gap-2 pt-2">
@@ -529,8 +598,9 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                 type="checkbox"
                                 id="payment_is_default"
                                 checked={form.data.is_default}
+                                disabled={Boolean(editingItem?.is_default)}
                                 onChange={(e) => form.setData('is_default', e.target.checked)}
-                                className="size-4 rounded text-primary focus:ring-primary border-border/80 cursor-pointer"
+                                className="size-4 rounded text-primary focus:ring-primary border-border/80 cursor-pointer disabled:opacity-60"
                             />
                             <Label
                                 htmlFor="payment_is_default"
@@ -539,6 +609,9 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                                 {t('payment.make_default')}
                             </Label>
                         </div>
+                        {form.errors.type && (
+                            <p className="text-[11px] text-red-500">{form.errors.type}</p>
+                        )}
 
                         <DialogFooter className="pt-4 gap-2">
                             <Button
@@ -575,6 +648,7 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
 
                     <DialogFooter className="mt-4 gap-2">
                         <Button
+                            type="button"
                             variant="outline"
                             onClick={() => setDeleteId(null)}
                             className="rounded-xl text-xs"
@@ -582,11 +656,13 @@ export default function PaymentMethodsIndex({ paymentMethods = [], walletBalance
                             {t('action.cancel')}
                         </Button>
                         <Button
+                            type="button"
                             variant="destructive"
+                            disabled={isDeleting}
                             onClick={handleDelete}
                             className="rounded-xl text-xs font-semibold"
                         >
-                            {t('payment.delete')}
+                            {isDeleting ? (isRtl ? 'جاري الحذف...' : 'Deleting...') : t('payment.delete')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

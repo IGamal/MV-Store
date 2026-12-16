@@ -20,7 +20,7 @@ export default function LanguageThemeControls({
     const { appearance, updateAppearance } = useAppearance();
 
     return (
-        <div className={`flex items-center gap-2 ${className}`}>
+        <div className={`flex items-center ${compact ? 'gap-1.5 sm:gap-2' : 'gap-2'} ${className}`}>
             {/* Language Switcher Dropdown */}
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>

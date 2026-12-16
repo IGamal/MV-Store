@@ -52,6 +52,14 @@ class AdminPayoutController extends Controller
      */
     public function updateStatus(Request $request, VendorPayout $payout): RedirectResponse
     {
+        $isAr = app()->getLocale() === 'ar';
+
+        if (in_array($payout->status, ['completed', 'rejected'], true)) {
+            return back()->with('error', $isAr
+                ? 'تمت معالجة طلب السحب هذا نهائياً بالفعل ولا يمكن تغييره.'
+                : 'This payout request has already been finalized and cannot be modified.');
+        }
+
         $validated = $request->validate([
             'status' => ['required', 'in:processing,completed,rejected'],
             'transaction_reference' => ['nullable', 'string', 'max:100'],
@@ -63,19 +71,21 @@ class AdminPayoutController extends Controller
         $vendor = $store?->user;
         $amountFormatted = number_format((float) $payout->amount, 2);
 
-        DB::transaction(function () use ($payout, $newStatus, $validated, $store, $vendor, $amountFormatted) {
-            if ($newStatus === 'rejected') {
-                // If rejected, refund the reserved balance back to the vendor's storefront
-                if ($payout->status !== 'rejected') {
-                    $store?->increment('balance', $payout->amount);
-                }
+        $alreadyFinalized = DB::transaction(function () use ($payout, $newStatus, $validated, $store, $vendor, $amountFormatted) {
+            $lockedPayout = VendorPayout::where('id', $payout->id)->lockForUpdate()->first();
+            if (! $lockedPayout || in_array($lockedPayout->status, ['completed', 'rejected'], true)) {
+                return true;
             }
 
-            $payout->update([
+            if ($newStatus === 'rejected') {
+                $store?->increment('balance', $lockedPayout->amount);
+            }
+
+            $lockedPayout->update([
                 'status' => $newStatus,
-                'transaction_reference' => $validated['transaction_reference'] ?? $payout->transaction_reference,
-                'admin_notes' => $validated['admin_notes'] ?? $payout->admin_notes,
-                'processed_at' => in_array($newStatus, ['completed', 'rejected']) ? now() : $payout->processed_at,
+                'transaction_reference' => $validated['transaction_reference'] ?? $lockedPayout->transaction_reference,
+                'admin_notes' => $validated['admin_notes'] ?? $lockedPayout->admin_notes,
+                'processed_at' => in_array($newStatus, ['completed', 'rejected']) ? now() : $lockedPayout->processed_at,
             ]);
 
             // Notify the vendor
@@ -85,7 +95,7 @@ class AdminPayoutController extends Controller
                     : ($newStatus === 'rejected' ? "Payout Rejected: \${$amountFormatted}" : "Payout Processing");
 
                 $statusMsg = $newStatus === 'completed'
-                    ? "Your withdrawal request of \${$amountFormatted} has been successfully transferred (Ref: " . ($payout->transaction_reference ?? 'N/A') . ")."
+                    ? "Your withdrawal request of \${$amountFormatted} has been successfully transferred (Ref: " . ($lockedPayout->transaction_reference ?? 'N/A') . ")."
                     : ($newStatus === 'rejected'
                         ? "Your withdrawal request of \${$amountFormatted} was rejected and funds were refunded back to your store balance. Reason: " . ($validated['admin_notes'] ?? 'Administrative review.')
                         : "Your withdrawal request of \${$amountFormatted} is currently being processed.");
@@ -96,17 +106,27 @@ class AdminPayoutController extends Controller
                     message: $statusMsg,
                     url: '/vendor/payouts',
                     meta: [
-                        'payout_id' => $payout->id,
+                        'payout_id' => $lockedPayout->id,
                         'status' => $newStatus,
-                        'amount' => $payout->amount,
+                        'amount' => $lockedPayout->amount,
                     ]
                 ));
             }
+
+            return false;
         });
 
+        if ($alreadyFinalized) {
+            return back()->with('error', $isAr
+                ? 'تمت معالجة طلب السحب هذا نهائياً بالفعل ولا يمكن تغييره.'
+                : 'This payout request has already been finalized and cannot be modified.');
+        }
+
         $message = $newStatus === 'completed'
-            ? "Payout #{$payout->id} marked as completed and vendor notified."
-            : ($newStatus === 'rejected' ? "Payout #{$payout->id} rejected and \${$amountFormatted} refunded to vendor store balance." : "Payout #{$payout->id} status updated.");
+            ? ($isAr ? "تمت الموافقة وإتمام السحب #{$payout->id} وإبلاغ البائع." : "Payout #{$payout->id} marked as completed and vendor notified.")
+            : ($newStatus === 'rejected'
+                ? ($isAr ? "تم رفض السحب #{$payout->id} واسترداد \${$amountFormatted} لرصيد المتجر." : "Payout #{$payout->id} rejected and \${$amountFormatted} refunded to vendor store balance.")
+                : ($isAr ? "تم تحديث حالة السحب #{$payout->id}." : "Payout #{$payout->id} status updated."));
 
         return back(status: 303)->with('status', $message);
     }

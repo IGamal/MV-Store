@@ -1,11 +1,14 @@
-import { useState, useMemo } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import StorefrontLayout from '@/layouts/storefront-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
+import { translateResolution } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { toast } from 'sonner';
 import {
     RotateCcw,
     ChevronRight,
@@ -65,9 +68,12 @@ interface SelectedItemState {
 }
 
 export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
+    const { errors } = usePage().props as { errors?: Record<string, string> };
     const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
     const ArrowIcon = isRtl ? ChevronLeft : ChevronRight;
     const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+    const previewUrlsRef = useRef<string[]>([]);
 
     // Track which items are checked and their return quantities/conditions
     const [selectedItems, setSelectedItems] = useState<Record<number, SelectedItemState>>(() => {
@@ -137,19 +143,50 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
     };
 
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (!e.target.files) return;
-        const files = Array.from(e.target.files).slice(0, 4); // Max 4 photos
-        setImageFiles(files);
+        const picked = e.target.files ? Array.from(e.target.files) : [];
+        e.target.value = '';
+        if (picked.length === 0) return;
 
-        // Previews
-        const previews = files.map((file) => URL.createObjectURL(file));
-        setImagePreviews(previews);
+        const validFiles: File[] = [];
+        for (const file of picked) {
+            if (file.size > 5 * 1024 * 1024) {
+                toast.error(isRtl ? `حجم الملف "${file.name}" يتجاوز الحد الأقصى 5 ميجابايت.` : `File "${file.name}" exceeds the 5MB limit.`);
+                continue;
+            }
+            validFiles.push(file);
+        }
+
+        const remaining = Math.max(0, 4 - imageFiles.length);
+        if (validFiles.length > remaining) {
+            toast.error(isRtl ? 'الحد الأقصى هو 4 صور إثبات فقط.' : 'Maximum 4 proof photos allowed.');
+        }
+
+        const accepted = validFiles.slice(0, remaining);
+        if (accepted.length === 0) return;
+
+        const newPreviews = accepted.map((file) => URL.createObjectURL(file));
+        previewUrlsRef.current.push(...newPreviews);
+        setImageFiles((prev) => [...prev, ...accepted]);
+        setImagePreviews((prev) => [...prev, ...newPreviews]);
     };
 
     const removeImage = (index: number) => {
+        const url = imagePreviews[index];
+        if (url && url.startsWith('blob:')) {
+            URL.revokeObjectURL(url);
+            previewUrlsRef.current = previewUrlsRef.current.filter((u) => u !== url);
+        }
         setImageFiles((prev) => prev.filter((_, i) => i !== index));
         setImagePreviews((prev) => prev.filter((_, i) => i !== index));
     };
+
+    useEffect(() => {
+        return () => {
+            previewUrlsRef.current.forEach((url) => {
+                if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+            });
+        };
+    }, []);
 
     // Calculate estimated refund
     const estimatedRefund = useMemo(() => {
@@ -168,7 +205,7 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
 
         const itemsList = Object.values(selectedItems);
         if (itemsList.length === 0) {
-            alert('Please select at least one item to return.');
+            toast.error(isRtl ? 'يرجى اختيار عنصر واحد على الأقل للإرجاع.' : 'Please select at least one item to return.');
             return;
         }
 
@@ -195,13 +232,17 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
         setIsSubmitting(true);
         router.post(`/orders/${order.order_number}/return`, formData, {
             forceFormData: true,
+            onError: (errs) => {
+                const firstErr = Object.values(errs)[0];
+                toast.error((typeof firstErr === 'string' && firstErr) || (isRtl ? 'يرجى التحقق من بيانات طلب الإرجاع.' : 'Please review your return request details.'));
+            },
             onFinish: () => setIsSubmitting(false),
         });
     };
 
     return (
         <StorefrontLayout>
-            <Head title={`Request Return - Order ${order.order_number} | MV-Store`} />
+            <Head title={`${isRtl ? 'طلب إرجاع - الطلب' : 'Request Return - Order'} ${order.order_number} | MV-Store`} />
 
             {/* Breadcrumb Navigation */}
             <nav className="bg-muted/30 border-b border-border/60 py-3.5 text-xs">
@@ -215,7 +256,7 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                     </Link>
                     <ArrowIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
                     <Link href={`/orders/${order.order_number}`} className="hover:text-foreground transition-colors font-medium">
-                        Order #{order.order_number}
+                        {isRtl ? `الطلب #${order.order_number}` : `Order #${order.order_number}`}
                     </Link>
                     <ArrowIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
                     <span className="font-semibold text-foreground">{t('returns.request_return')}</span>
@@ -229,7 +270,7 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                         <Button variant="ghost" size="sm" asChild className="mb-2 -ms-2 rounded-full gap-1.5 text-xs text-muted-foreground hover:text-foreground">
                             <Link href={`/orders/${order.order_number}`}>
                                 <BackIcon className="size-3.5" />
-                                <span>Back to Order #{order.order_number}</span>
+                                <span>{isRtl ? `العودة للطلب #${order.order_number}` : `Back to Order #${order.order_number}`}</span>
                             </Link>
                         </Button>
                         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
@@ -237,7 +278,9 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                             <span>{t('returns.request_return')}</span>
                         </h1>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            Select the product(s) you wish to return and tell us why. We will process your return quickly.
+                            {isRtl
+                                ? 'حدد المنتج (المنتجات) التي ترغب بإرجاعها مع بيان السبب. سنقوم بمعالجة طلبك على الفور.'
+                                : 'Select the product(s) you wish to return and tell us why. We will process your return quickly.'}
                         </p>
                     </div>
 
@@ -249,7 +292,7 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                     </div>
                 </div>
 
-                <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-8 text-start">
                     {/* Left 2 Columns: Items Selection & Reasons Form */}
                     <div className="lg:col-span-2 space-y-6">
                         {/* 1. Item Selection Section */}
@@ -260,7 +303,7 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                                     <span>{t('returns.select_items')}</span>
                                 </h2>
                                 <span className="text-xs text-muted-foreground">
-                                    {Object.keys(selectedItems).length} selected
+                                    {isRtl ? `تم تحديد ${Object.keys(selectedItems).length}` : `${Object.keys(selectedItems).length} selected`}
                                 </span>
                             </div>
 
@@ -308,10 +351,10 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                                                         )}
                                                         <span>•</span>
                                                         <span className="font-semibold text-foreground">
-                                                            ${item.price.toFixed(2)}
+                                                            {format(item.price)}
                                                         </span>
                                                         <span>•</span>
-                                                        <span>Returnable: {item.returnable_quantity} max</span>
+                                                        <span>{isRtl ? `الحد الأقصى للإرجاع: ${item.returnable_quantity}` : `Returnable: ${item.returnable_quantity} max`}</span>
                                                     </div>
 
                                                     {/* Quantity and Condition controls (when selected) */}
@@ -328,7 +371,7 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                                                                         size="sm"
                                                                         disabled={currentSelection.quantity <= 1}
                                                                         onClick={() => handleQuantityChange(item.id, currentSelection.quantity - 1, item.returnable_quantity)}
-                                                                        className="h-8 w-8 p-0"
+                                                                        className="h-8 w-8 p-0 cursor-pointer"
                                                                     >
                                                                         -
                                                                     </Button>
@@ -341,12 +384,12 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                                                                         size="sm"
                                                                         disabled={currentSelection.quantity >= item.returnable_quantity}
                                                                         onClick={() => handleQuantityChange(item.id, currentSelection.quantity + 1, item.returnable_quantity)}
-                                                                        className="h-8 w-8 p-0"
+                                                                        className="h-8 w-8 p-0 cursor-pointer"
                                                                     >
                                                                         +
                                                                     </Button>
                                                                     <span className="text-[11px] text-muted-foreground ms-1">
-                                                                        of {item.returnable_quantity}
+                                                                        {isRtl ? `من أصل ${item.returnable_quantity}` : `of ${item.returnable_quantity}`}
                                                                     </span>
                                                                 </div>
                                                             </div>
@@ -360,9 +403,15 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                                                                     onChange={(e) => handleConditionChange(item.id, e.target.value as any)}
                                                                     className="w-full text-xs rounded-lg border border-border bg-background px-2.5 py-1.5 focus:ring-1 focus:ring-primary"
                                                                 >
-                                                                    <option value="opened_like_new">Opened, Like New / Unused</option>
-                                                                    <option value="unopened">Unopened in Original Packaging</option>
-                                                                    <option value="damaged">Damaged or Defective</option>
+                                                                    <option value="opened_like_new">
+                                                                        {isRtl ? 'مفتوح بحالة كالجديد / غير مستخدم' : 'Opened, Like New / Unused'}
+                                                                    </option>
+                                                                    <option value="unopened">
+                                                                        {isRtl ? 'غير مفتوح بالتغليف الأصلي' : 'Unopened in Original Packaging'}
+                                                                    </option>
+                                                                    <option value="damaged">
+                                                                        {isRtl ? 'تالف أو معيب' : 'Damaged or Defective'}
+                                                                    </option>
                                                                 </select>
                                                             </div>
                                                         </div>
@@ -384,20 +433,34 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label className="text-xs font-bold text-foreground block mb-1.5">
-                                        Primary Reason for Return *
+                                        {isRtl ? 'السبب الرئيسي للإرجاع *' : 'Primary Reason for Return *'}
                                     </label>
                                     <select
                                         value={selectedReason}
                                         onChange={(e) => setSelectedReason(e.target.value)}
                                         className="w-full text-xs rounded-xl border border-border bg-background px-3 py-2.5 focus:ring-1 focus:ring-primary"
                                     >
-                                        <option value="damaged_or_defective">Damaged or Defective Item</option>
-                                        <option value="wrong_item">Received Wrong Item</option>
-                                        <option value="not_as_described">Does Not Match Description or Photos</option>
-                                        <option value="changed_mind">Changed Mind / No Longer Needed</option>
-                                        <option value="missing_parts">Missing Parts or Accessories</option>
-                                        <option value="quality_not_expected">Quality Not as Expected</option>
-                                        <option value="other">Other Reason</option>
+                                        <option value="damaged_or_defective">
+                                            {isRtl ? 'المنتج تالف أو به عيب' : 'Damaged or Defective Item'}
+                                        </option>
+                                        <option value="wrong_item">
+                                            {isRtl ? 'تم استلام منتج خاطئ' : 'Received Wrong Item'}
+                                        </option>
+                                        <option value="not_as_described">
+                                            {isRtl ? 'لا يطابق الوصف أو الصور' : 'Does Not Match Description or Photos'}
+                                        </option>
+                                        <option value="changed_mind">
+                                            {isRtl ? 'غيرت رأيي / لم أعد بحاجة إليه' : 'Changed Mind / No Longer Needed'}
+                                        </option>
+                                        <option value="missing_parts">
+                                            {isRtl ? 'أجزاء أو ملحقات مفقودة' : 'Missing Parts or Accessories'}
+                                        </option>
+                                        <option value="quality_not_expected">
+                                            {isRtl ? 'الجودة أقل من المتوقع' : 'Quality Not as Expected'}
+                                        </option>
+                                        <option value="other">
+                                            {isRtl ? 'سبب آخر' : 'Other Reason'}
+                                        </option>
                                     </select>
                                 </div>
 
@@ -419,7 +482,7 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
 
                             <div>
                                 <label className="text-xs font-bold text-foreground block mb-1.5">
-                                    Additional Comments / Explanation (Optional)
+                                    {isRtl ? 'ملاحظات إضافية / توضيح (اختياري)' : 'Additional Comments / Explanation (Optional)'}
                                 </label>
                                 <Textarea
                                     rows={3}
@@ -428,6 +491,9 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                                     onChange={(e) => setCustomerNotes(e.target.value)}
                                     className="text-xs rounded-xl"
                                 />
+                                {errors?.customer_notes && (
+                                    <p className="text-[11px] text-red-500 mt-1">{errors.customer_notes}</p>
+                                )}
                             </div>
 
                             {/* 3. Proof Photos Upload */}
@@ -438,10 +504,12 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                                 <div className="border-2 border-dashed border-border/80 rounded-2xl p-4 text-center hover:border-primary/50 transition-colors">
                                     <UploadCloud className="size-8 text-muted-foreground mx-auto mb-2" />
                                     <p className="text-xs text-muted-foreground">
-                                        Upload up to 4 photos showing condition or defects (PNG, JPG up to 5MB)
+                                        {isRtl
+                                            ? 'يمكنك رفع حتى 4 صور توضح حالة المنتج أو العيب (PNG, JPG حتى 5MB)'
+                                            : 'Upload up to 4 photos showing condition or defects (PNG, JPG up to 5MB)'}
                                     </p>
                                     <label className="mt-2.5 inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors cursor-pointer">
-                                        <span>Select Files</span>
+                                        <span>{isRtl ? 'اختيار الملفات' : 'Select Files'}</span>
                                         <input
                                             type="file"
                                             multiple
@@ -452,6 +520,11 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                                     </label>
                                 </div>
 
+                                {errors && Object.keys(errors).some((k) => k === 'images' || k.startsWith('images.')) && (
+                                    <p className="text-[11px] text-red-500 mt-1.5">
+                                        {errors.images || Object.entries(errors).find(([k]) => k.startsWith('images.'))?.[1]}
+                                    </p>
+                                )}
                                 {imagePreviews.length > 0 && (
                                     <div className="flex items-center gap-3 mt-3 flex-wrap">
                                         {imagePreviews.map((src, idx) => (
@@ -460,7 +533,7 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                                                 <button
                                                     type="button"
                                                     onClick={() => removeImage(idx)}
-                                                    className="absolute top-1 end-1 size-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-90 hover:opacity-100"
+                                                    className="absolute top-1 end-1 size-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-90 hover:opacity-100 cursor-pointer"
                                                 >
                                                     <X className="size-3" />
                                                 </button>
@@ -476,26 +549,26 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                     <div className="space-y-6">
                         <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-xs space-y-5 sticky top-24">
                             <h3 className="font-bold text-foreground text-base pb-3 border-b border-border/60">
-                                Return Summary
+                                {isRtl ? 'ملخص الإرجاع' : 'Return Summary'}
                             </h3>
 
                             <div className="space-y-3 text-xs">
                                 <div className="flex justify-between text-muted-foreground">
-                                    <span>Selected Items:</span>
+                                    <span>{isRtl ? 'العناصر المحددة:' : 'Selected Items:'}</span>
                                     <span className="font-bold text-foreground">
-                                        {Object.keys(selectedItems).length} item(s)
+                                        {isRtl ? `${Object.keys(selectedItems).length} عنصر` : `${Object.keys(selectedItems).length} item(s)`}
                                     </span>
                                 </div>
                                 <div className="flex justify-between text-muted-foreground">
-                                    <span>Return Window:</span>
+                                    <span>{isRtl ? 'فترة الإرجاع:' : 'Return Window:'}</span>
                                     <span className="font-bold text-amber-600 dark:text-amber-400">
-                                        {order.days_remaining} days left
+                                        {isRtl ? `متبقي ${order.days_remaining} يوم` : `${order.days_remaining} days left`}
                                     </span>
                                 </div>
                                 <div className="flex justify-between text-muted-foreground">
-                                    <span>Resolution:</span>
+                                    <span>{isRtl ? 'الحل:' : 'Resolution:'}</span>
                                     <span className="font-semibold text-foreground capitalize">
-                                        {preferredResolution.replace(/_/g, ' ')}
+                                        {translateResolution(preferredResolution, isRtl)}
                                     </span>
                                 </div>
                             </div>
@@ -505,7 +578,7 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                                     {t('returns.refund_amount')}:
                                 </span>
                                 <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">
-                                    ${estimatedRefund.toFixed(2)}
+                                    {format(estimatedRefund)}
                                 </span>
                             </div>
 
@@ -515,16 +588,18 @@ export default function CustomerReturnCreate({ order }: ReturnCreateProps) {
                                 className="w-full rounded-full gap-2 font-bold text-sm shadow-xs cursor-pointer"
                             >
                                 <RotateCcw className="size-4" />
-                                <span>{isSubmitting ? 'Submitting...' : t('returns.submit_request')}</span>
+                                <span>{isSubmitting ? (isRtl ? 'جاري الإرسال...' : 'Submitting...') : t('returns.submit_request')}</span>
                             </Button>
 
                             <div className="rounded-xl bg-muted/40 p-3.5 space-y-2 text-[11px] text-muted-foreground">
                                 <div className="flex items-center gap-2 font-semibold text-foreground">
                                     <ShieldCheck className="size-4 text-primary" />
-                                    <span>30-Day Hassle-Free Policy</span>
+                                    <span>{isRtl ? 'ضمان 30 يوماً بدون متاعب' : '30-Day Hassle-Free Policy'}</span>
                                 </div>
                                 <p className="leading-relaxed">
-                                    Once approved, you'll receive free return shipping instructions. Once received at our facility, refunds are processed within 2-3 business days.
+                                    {isRtl
+                                        ? 'بمجرد الموافقة، ستصلك تعليمات شحن الإرجاع مجاناً. وعند استلام الشحنة في مستودعنا، يتم رد المبالغ خلال 2-3 أيام عمل.'
+                                        : "Once approved, you'll receive free return shipping instructions. Once received at our facility, refunds are processed within 2-3 business days."}
                                 </p>
                             </div>
                         </div>

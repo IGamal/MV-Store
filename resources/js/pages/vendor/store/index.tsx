@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Head, useForm, router, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -60,6 +61,7 @@ interface VendorStoreProps {
 
 export default function VendorStoreIndex({ stores = [], store }: VendorStoreProps) {
     const { t, resolveBilingual, isRtl } = useLocale();
+    const { format } = useCurrency();
     const [createModalOpen, setCreateModalOpen] = useState(false);
     const [editingStore, setEditingStore] = useState<StoreData | null>(null);
     const [deletingStore, setDeletingStore] = useState<StoreData | null>(null);
@@ -113,6 +115,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
 
     const openEditModal = (targetStore: StoreData) => {
         setEditingStore(targetStore);
+        editForm.clearErrors();
         editForm.setData({
             name_en: targetStore.name?.en || '',
             name_ar: targetStore.name?.ar || '',
@@ -131,10 +134,13 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
     const handleCreateSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         createForm.post('/vendor/stores', {
-            onSuccess: () => {
-                setCreateModalOpen(false);
-                createForm.reset();
+            onSuccess: (p: any) => {
+                if (!p?.props?.flash?.error) {
+                    setCreateModalOpen(false);
+                    createForm.reset();
+                }
             },
+            onError: () => toast.error(isRtl ? 'يرجى التحقق من بيانات المتجر.' : 'Please verify the storefront details.'),
         });
     };
 
@@ -142,9 +148,12 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
         e.preventDefault();
         if (!editingStore) return;
         editForm.put(`/vendor/stores/${editingStore.id}`, {
-            onSuccess: () => {
-                setEditingStore(null);
+            onSuccess: (p: any) => {
+                if (!p?.props?.flash?.error) {
+                    setEditingStore(null);
+                }
             },
+            onError: () => toast.error(isRtl ? 'يرجى التحقق من بيانات المتجر.' : 'Please verify the storefront details.'),
         });
     };
 
@@ -171,9 +180,16 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
         });
     };
 
+    const statusLabels: Record<string, { en: string; ar: string }> = {
+        approved: { en: 'Approved', ar: 'معتمد' },
+        pending: { en: 'Pending Review', ar: 'قيد المراجعة' },
+        rejected: { en: 'Rejected', ar: 'مرفوض' },
+        suspended: { en: 'Suspended', ar: 'موقوف' },
+    };
+
     return (
-        <PanelLayout variant="vendor" title="Manage Storefronts">
-            <Head title="My Stores - Vendor Portal" />
+        <PanelLayout variant="vendor" title={isRtl ? 'إدارة المتاجر' : 'Manage Storefronts'}>
+            <Head title={isRtl ? 'متاجري - بوابة التاجر' : 'My Stores - Vendor Portal'} />
 
             <div className="space-y-6">
                 {/* Header */}
@@ -181,10 +197,12 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
                             <StoreIcon className="size-6 text-primary" />
-                            <span>My Storefronts</span>
+                            <span>{isRtl ? 'متاجري' : 'My Storefronts'}</span>
                         </h1>
                         <p className="text-sm text-muted-foreground mt-0.5">
-                            Create and manage multiple storefronts for your vendor account. Assign products to specific stores.
+                            {isRtl
+                                ? 'أنشئ وأدر واجهات متاجر متعددة لحسابك كتاجر. خصص المنتجات لمتاجر معينة بسهولة.'
+                                : 'Create and manage multiple storefronts for your vendor account. Assign products to specific stores.'}
                         </p>
                     </div>
 
@@ -197,7 +215,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                         className="gap-2 font-bold rounded-xl shadow-xs self-start sm:self-auto cursor-pointer"
                     >
                         <Plus className="size-4" />
-                        <span>Add New Storefront</span>
+                        <span>{isRtl ? 'إضافة متجر جديد' : 'Add New Storefront'}</span>
                     </Button>
                 </div>
 
@@ -205,17 +223,24 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                 {stores.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-border/80 bg-card p-12 text-center">
                         <StoreIcon className="size-12 text-muted-foreground/40 mx-auto mb-3" />
-                        <h3 className="text-lg font-bold text-foreground">No storefronts created</h3>
+                        <h3 className="text-lg font-bold text-foreground">
+                            {isRtl ? 'لا توجد متاجر مُنشأة' : 'No storefronts created'}
+                        </h3>
                         <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-4">
-                            You don't have any active storefronts yet. Create your first store to begin publishing products.
+                            {isRtl
+                                ? 'ليس لديك أي متاجر نشطة حالياً. أنشئ متجرك الأول للبدء بنشر المنتجات.'
+                                : "You don't have any active storefronts yet. Create your first store to begin publishing products."}
                         </p>
                         <Button
                             type="button"
-                            onClick={() => setCreateModalOpen(true)}
+                            onClick={() => {
+                                createForm.clearErrors();
+                                setCreateModalOpen(true);
+                            }}
                             className="gap-2 font-bold rounded-xl"
                         >
                             <Plus className="size-4" />
-                            <span>Create Your First Store</span>
+                            <span>{isRtl ? 'أنشئ متجرك الأول' : 'Create Your First Store'}</span>
                         </Button>
                     </div>
                 ) : (
@@ -224,6 +249,8 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             const isApproved = s.status === 'approved';
                             const titleEn = s.name?.en || (typeof s.name === 'string' ? s.name : 'Store');
                             const titleAr = s.name?.ar || '';
+                            const storeDisplayName = resolveBilingual(s.name, titleEn);
+                            const currentStatusLabel = statusLabels[s.status]?.[isRtl ? 'ar' : 'en'] || s.status;
 
                             return (
                                 <div
@@ -235,7 +262,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                         {s.banner ? (
                                             <img
                                                 src={s.banner}
-                                                alt={titleEn}
+                                                alt={storeDisplayName}
                                                 className="w-full h-full object-cover"
                                             />
                                         ) : (
@@ -250,10 +277,12 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                                 className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider backdrop-blur-md shadow-xs ${
                                                     isApproved
                                                         ? 'bg-emerald-500/90 text-white'
+                                                        : s.status === 'rejected' || s.status === 'suspended' || s.status === 'blocked'
+                                                        ? 'bg-red-600/90 text-white'
                                                         : 'bg-amber-500/90 text-white'
                                                 }`}
                                             >
-                                                {s.status}
+                                                {currentStatusLabel}
                                             </span>
                                         </div>
 
@@ -262,12 +291,12 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                             {s.logo ? (
                                                 <img
                                                     src={s.logo}
-                                                    alt={titleEn}
+                                                    alt={storeDisplayName}
                                                     className="w-full h-full object-cover"
                                                 />
                                             ) : (
                                                 <span className="font-extrabold text-primary text-xl">
-                                                    {titleEn.charAt(0).toUpperCase()}
+                                                    {(storeDisplayName || 'S').charAt(0).toUpperCase()}
                                                 </span>
                                             )}
                                         </div>
@@ -279,26 +308,34 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                             <div className="flex items-start justify-between gap-2">
                                                 <div>
                                                     <h3 className="text-base font-extrabold text-foreground group-hover:text-primary transition-colors">
-                                                        {titleEn}
+                                                        {isRtl ? (titleAr || titleEn) : titleEn}
                                                     </h3>
-                                                    {titleAr && (
-                                                        <p className="text-xs text-muted-foreground font-arabic">
-                                                            {titleAr}
-                                                        </p>
+                                                    {isRtl ? (
+                                                        titleAr && titleEn && (
+                                                            <p className="text-xs text-muted-foreground font-sans">
+                                                                {titleEn}
+                                                            </p>
+                                                        )
+                                                    ) : (
+                                                        titleAr && (
+                                                            <p className="text-xs text-muted-foreground font-arabic">
+                                                                {titleAr}
+                                                            </p>
+                                                        )
                                                     )}
                                                 </div>
                                                 <Link
                                                     href={`/stores/${s.slug}`}
                                                     className="text-muted-foreground hover:text-primary transition-colors p-1"
-                                                    title="View public storefront"
+                                                    title={isRtl ? 'عرض المتجر للعامة' : 'View public storefront'}
                                                 >
                                                     <ExternalLink className="size-4" />
                                                 </Link>
                                             </div>
 
-                                            {s.description?.en && (
+                                            {resolveBilingual(s.description, '') && (
                                                 <p className="text-xs text-muted-foreground line-clamp-2 mt-2">
-                                                    {s.description.en}
+                                                    {resolveBilingual(s.description, '')}
                                                 </p>
                                             )}
 
@@ -306,20 +343,20 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                                 <Link
                                                     href={`/vendor/products?store_id=${s.id}`}
                                                     className="flex items-center gap-1.5 text-muted-foreground hover:text-primary transition-colors group/stat"
-                                                    title="View products in this store"
+                                                    title={isRtl ? 'عرض منتجات هذا المتجر' : 'View products in this store'}
                                                 >
                                                     <Package className="size-3.5 text-primary" />
                                                     <span className="font-semibold text-foreground group-hover/stat:text-primary">
                                                         {s.products_count ?? 0}
                                                     </span>{' '}
-                                                    products
+                                                    <span>{isRtl ? 'منتجات' : 'products'}</span>
                                                 </Link>
                                                 <div className="flex items-center gap-1.5 text-muted-foreground">
                                                     <DollarSign className="size-3.5 text-emerald-600" />
                                                     <span className="font-semibold text-foreground">
-                                                        ${Number(s.balance || 0).toFixed(2)}
+                                                        {format(s.balance || 0)}
                                                     </span>{' '}
-                                                    balance
+                                                    <span>{isRtl ? 'الرصيد' : 'balance'}</span>
                                                 </div>
                                             </div>
 
@@ -334,7 +371,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                                     {s.phone && (
                                                         <div className="flex items-center gap-1.5">
                                                             <Phone className="size-3 shrink-0" />
-                                                            <span>{s.phone}</span>
+                                                            <span dir="ltr">{s.phone}</span>
                                                         </div>
                                                     )}
                                                 </div>
@@ -350,7 +387,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                                 className="w-full h-8 text-xs font-semibold rounded-xl gap-1.5 cursor-pointer hover:bg-accent"
                                             >
                                                 <Edit2 className="size-3.5" />
-                                                <span>Edit</span>
+                                                <span>{isRtl ? 'تعديل' : 'Edit'}</span>
                                             </Button>
 
                                             <Button
@@ -358,11 +395,11 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                                 variant="outline"
                                                 onClick={() => handleDeleteStore(s)}
                                                 disabled={stores.length <= 1}
-                                                title={stores.length <= 1 ? 'You must keep at least one storefront' : 'Delete store'}
+                                                title={stores.length <= 1 ? (isRtl ? 'يجب الاحتفاظ بمتجر واحد على الأقل' : 'You must keep at least one storefront') : (isRtl ? 'حذف المتجر' : 'Delete store')}
                                                 className="w-full h-8 text-xs font-semibold rounded-xl gap-1.5 text-destructive border-destructive/30 hover:bg-destructive hover:text-destructive-foreground cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                             >
                                                 <Trash2 className="size-3.5" />
-                                                <span>Delete</span>
+                                                <span>{isRtl ? 'حذف' : 'Delete'}</span>
                                             </Button>
                                         </div>
                                     </div>
@@ -375,26 +412,28 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
 
             {/* Modal: Create New Store */}
             <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <StoreIcon className="size-5 text-primary" />
-                            <span>Create New Storefront</span>
+                            <span>{isRtl ? 'إنشاء متجر جديد' : 'Create New Storefront'}</span>
                         </DialogTitle>
                         <DialogDescription>
-                            Add a new branded storefront under your vendor account. You can assign products specifically to this store.
+                            {isRtl
+                                ? 'أضف واجهة متجر جديدة تحت حسابك كتاجر. يمكنك تعيين المنتجات لمتجر معين على حدة.'
+                                : 'Add a new branded storefront under your vendor account. You can assign products specifically to this store.'}
                         </DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleCreateSubmit} className="space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                                <Label htmlFor="c_name_en">Store Title (English) *</Label>
+                                <Label htmlFor="c_name_en">{isRtl ? 'اسم المتجر (بالإنجليزية) *' : 'Store Title (English) *'}</Label>
                                 <Input
                                     id="c_name_en"
                                     value={createForm.data.name_en}
                                     onChange={(e) => createForm.setData('name_en', e.target.value)}
-                                    placeholder="e.g. Apex Electronics"
+                                    placeholder={isRtl ? 'مثال: Apex Electronics' : 'e.g. Apex Electronics'}
                                     required
                                 />
                                 {createForm.errors.name_en && (
@@ -403,7 +442,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="c_name_ar">اسم المتجر (بالعربية) *</Label>
+                                <Label htmlFor="c_name_ar">{isRtl ? 'اسم المتجر (بالعربية) *' : 'اسم المتجر (بالعربية) *'}</Label>
                                 <Input
                                     id="c_name_ar"
                                     value={createForm.data.name_ar}
@@ -418,12 +457,12 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             </div>
 
                             <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="c_slug">Store URL Slug (Optional)</Label>
+                                <Label htmlFor="c_slug">{isRtl ? 'الاسم اللطيف للرابط (اختياري)' : 'Store URL Slug (Optional)'}</Label>
                                 <Input
                                     id="c_slug"
                                     value={createForm.data.slug}
                                     onChange={(e) => createForm.setData('slug', e.target.value)}
-                                    placeholder="e.g. apex-electronics (auto-generated if empty)"
+                                    placeholder={isRtl ? 'مثال: apex-electronics (توليد تلقائي إن ترك فارغاً)' : 'e.g. apex-electronics (auto-generated if empty)'}
                                 />
                                 {createForm.errors.slug && (
                                     <p className="text-xs text-destructive">{createForm.errors.slug}</p>
@@ -431,7 +470,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="c_email">Store Email</Label>
+                                <Label htmlFor="c_email">{isRtl ? 'البريد الإلكتروني للمتجر' : 'Store Email'}</Label>
                                 <Input
                                     id="c_email"
                                     type="email"
@@ -445,7 +484,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="c_phone">Store Phone</Label>
+                                <Label htmlFor="c_phone">{isRtl ? 'هاتف المتجر' : 'Store Phone'}</Label>
                                 <Input
                                     id="c_phone"
                                     value={createForm.data.phone}
@@ -458,24 +497,24 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             </div>
 
                             <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="c_address">Physical Address</Label>
+                                <Label htmlFor="c_address">{isRtl ? 'العنوان الفعلي' : 'Physical Address'}</Label>
                                 <Input
                                     id="c_address"
                                     value={createForm.data.address}
                                     onChange={(e) => createForm.setData('address', e.target.value)}
-                                    placeholder="e.g. 123 Tech Boulevard, Silicon City"
+                                    placeholder={isRtl ? 'مثال: 123 شارع التكنولوجيا، مدينة الابتكار' : 'e.g. 123 Tech Boulevard, Silicon City'}
                                 />
                             </div>
 
                             <div className="space-y-1.5 sm:col-span-2">
                                 <ImageUploadField
                                     id="c_logo"
-                                    label="Store Logo"
+                                    label={isRtl ? 'شعار المتجر' : 'Store Logo'}
                                     value={createForm.data.logo}
                                     onChange={(url) => createForm.setData('logo', url)}
                                     folder="stores"
                                     aspect="square"
-                                    hint="Recommended 500x500px square logo"
+                                    hint={isRtl ? 'موصى بمقاس 500×500 بكسل مربع' : 'Recommended 500x500px square logo'}
                                     error={createForm.errors.logo}
                                 />
                             </div>
@@ -483,29 +522,29 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             <div className="space-y-1.5 sm:col-span-2">
                                 <ImageUploadField
                                     id="c_banner"
-                                    label="Store Cover Banner"
+                                    label={isRtl ? 'غلاف المتجر' : 'Store Cover Banner'}
                                     value={createForm.data.banner}
                                     onChange={(url) => createForm.setData('banner', url)}
                                     folder="banners"
                                     aspect="banner"
-                                    hint="Recommended 1200x400px wide cover image"
+                                    hint={isRtl ? 'موصى بمقاس 1200×400 بكسل عريض' : 'Recommended 1200x400px wide cover image'}
                                     error={createForm.errors.banner}
                                 />
                             </div>
 
                             <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="c_desc_en">Store Description (English)</Label>
+                                <Label htmlFor="c_desc_en">{isRtl ? 'وصف المتجر (بالإنجليزية)' : 'Store Description (English)'}</Label>
                                 <Textarea
                                     id="c_desc_en"
                                     value={createForm.data.description_en}
                                     onChange={(e) => createForm.setData('description_en', e.target.value)}
-                                    placeholder="Tell customers about your store, products, and brand mission..."
+                                    placeholder={isRtl ? 'أخبر العملاء عن متجرك ومنتجاتك ورسالة علامتك التجارية...' : 'Tell customers about your store, products, and brand mission...'}
                                     rows={3}
                                 />
                             </div>
 
                             <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="c_desc_ar">وصف المتجر (بالعربية)</Label>
+                                <Label htmlFor="c_desc_ar">{isRtl ? 'وصف المتجر (بالعربية)' : 'وصف المتجر (بالعربية)'}</Label>
                                 <Textarea
                                     id="c_desc_ar"
                                     value={createForm.data.description_ar}
@@ -520,12 +559,12 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             <div className="sm:col-span-2 pt-2 border-t border-border/60">
                                 <h3 className="text-xs font-bold text-foreground mb-2 flex items-center gap-1.5">
                                     <Package className="size-3.5 text-primary" />
-                                    <span>Store Shipping Policy</span>
+                                    <span>{isRtl ? 'سياسة الشحن للمتجر' : 'Store Shipping Policy'}</span>
                                 </h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div className="space-y-1">
                                         <Label htmlFor="c_flat_shipping" className="text-xs">
-                                            Flat Shipping Rate ($)
+                                            {isRtl ? 'سعر الشحن الثابت' : 'Flat Shipping Rate ($)'}
                                         </Label>
                                         <Input
                                             id="c_flat_shipping"
@@ -536,11 +575,13 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                             onChange={(e) => createForm.setData('flat_shipping_rate', e.target.value)}
                                             placeholder="0.00"
                                         />
-                                        <p className="text-[10px] text-muted-foreground">Standard delivery charge for orders.</p>
+                                        <p className="text-[10px] text-muted-foreground">
+                                            {isRtl ? 'تكلفة التوصيل القياسية للطلبات.' : 'Standard delivery charge for orders.'}
+                                        </p>
                                     </div>
                                     <div className="space-y-1">
                                         <Label htmlFor="c_free_shipping" className="text-xs">
-                                            Free Shipping Threshold ($)
+                                            {isRtl ? 'حد الشحن المجاني' : 'Free Shipping Threshold ($)'}
                                         </Label>
                                         <Input
                                             id="c_free_shipping"
@@ -549,9 +590,11 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                             min="0"
                                             value={createForm.data.free_shipping_threshold}
                                             onChange={(e) => createForm.setData('free_shipping_threshold', e.target.value)}
-                                            placeholder="e.g. 50.00 (Leave empty for none)"
+                                            placeholder={isRtl ? 'مثال: 50.00 (اتركه فارغاً لإلغائه)' : 'e.g. 50.00 (Leave empty for none)'}
                                         />
-                                        <p className="text-[10px] text-muted-foreground">Orders above this threshold qualify for free shipping.</p>
+                                        <p className="text-[10px] text-muted-foreground">
+                                            {isRtl ? 'الطلبات التي تتجاوز هذا الحد مؤهلة للشحن المجاني.' : 'Orders above this threshold qualify for free shipping.'}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
@@ -563,7 +606,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                 variant="outline"
                                 onClick={() => setCreateModalOpen(false)}
                             >
-                                Cancel
+                                {isRtl ? 'إلغاء' : 'Cancel'}
                             </Button>
                             <Button
                                 type="submit"
@@ -571,7 +614,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                 className="font-bold gap-1.5"
                             >
                                 <Save className="size-4" />
-                                <span>{createForm.processing ? 'Creating...' : 'Create Storefront'}</span>
+                                <span>{createForm.processing ? (isRtl ? 'جارٍ الإنشاء...' : 'Creating...') : (isRtl ? 'إنشاء المتجر' : 'Create Storefront')}</span>
                             </Button>
                         </DialogFooter>
                     </form>
@@ -580,21 +623,27 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
 
             {/* Modal: Edit Store */}
             <Dialog open={!!editingStore} onOpenChange={(open) => !open && setEditingStore(null)}>
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <Edit2 className="size-5 text-primary" />
-                            <span>Edit Store: {editingStore?.name?.en}</span>
+                            <span>
+                                {editingStore
+                                    ? (isRtl ? `تعديل المتجر: ${resolveBilingual(editingStore.name, '')}` : `Edit Store: ${editingStore.name?.en || ''}`)
+                                    : (isRtl ? 'تعديل المتجر' : 'Edit Store')}
+                            </span>
                         </DialogTitle>
                         <DialogDescription>
-                            Update your storefront details, contact information, and branding.
+                            {isRtl
+                                ? 'تحديث تفاصيل واجهة متجرك ومعلومات الاتصال والهوية التجارية.'
+                                : 'Update your storefront details, contact information, and branding.'}
                         </DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleEditSubmit} className="space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                                <Label htmlFor="e_name_en">Store Title (English) *</Label>
+                                <Label htmlFor="e_name_en">{isRtl ? 'اسم المتجر (بالإنجليزية) *' : 'Store Title (English) *'}</Label>
                                 <Input
                                     id="e_name_en"
                                     value={editForm.data.name_en}
@@ -607,7 +656,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="e_name_ar">اسم المتجر (بالعربية) *</Label>
+                                <Label htmlFor="e_name_ar">{isRtl ? 'اسم المتجر (بالعربية) *' : 'اسم المتجر (بالعربية) *'}</Label>
                                 <Input
                                     id="e_name_ar"
                                     value={editForm.data.name_ar}
@@ -621,7 +670,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="e_email">Store Email</Label>
+                                <Label htmlFor="e_email">{isRtl ? 'البريد الإلكتروني للمتجر' : 'Store Email'}</Label>
                                 <Input
                                     id="e_email"
                                     type="email"
@@ -634,32 +683,40 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="e_phone">Store Phone</Label>
+                                <Label htmlFor="e_phone">{isRtl ? 'هاتف المتجر' : 'Store Phone'}</Label>
                                 <Input
                                     id="e_phone"
+                                    type="tel"
+                                    dir="ltr"
                                     value={editForm.data.phone}
                                     onChange={(e) => editForm.setData('phone', e.target.value)}
                                 />
+                                {editForm.errors.phone && (
+                                    <p className="text-xs text-destructive">{editForm.errors.phone}</p>
+                                )}
                             </div>
 
                             <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="e_address">Physical Address</Label>
+                                <Label htmlFor="e_address">{isRtl ? 'العنوان الفعلي' : 'Physical Address'}</Label>
                                 <Input
                                     id="e_address"
                                     value={editForm.data.address}
                                     onChange={(e) => editForm.setData('address', e.target.value)}
                                 />
+                                {editForm.errors.address && (
+                                    <p className="text-xs text-destructive">{editForm.errors.address}</p>
+                                )}
                             </div>
 
                             <div className="space-y-1.5 sm:col-span-2">
                                 <ImageUploadField
                                     id="e_logo"
-                                    label="Store Logo"
+                                    label={isRtl ? 'شعار المتجر' : 'Store Logo'}
                                     value={editForm.data.logo}
                                     onChange={(url) => editForm.setData('logo', url)}
                                     folder="stores"
                                     aspect="square"
-                                    hint="Recommended 500x500px square logo"
+                                    hint={isRtl ? 'موصى بمقاس 500×500 بكسل مربع' : 'Recommended 500x500px square logo'}
                                     error={editForm.errors.logo}
                                 />
                             </div>
@@ -667,28 +724,31 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             <div className="space-y-1.5 sm:col-span-2">
                                 <ImageUploadField
                                     id="e_banner"
-                                    label="Store Cover Banner"
+                                    label={isRtl ? 'غلاف المتجر' : 'Store Cover Banner'}
                                     value={editForm.data.banner}
                                     onChange={(url) => editForm.setData('banner', url)}
                                     folder="banners"
                                     aspect="banner"
-                                    hint="Recommended 1200x400px wide cover image"
+                                    hint={isRtl ? 'موصى بمقاس 1200×400 بكسل عريض' : 'Recommended 1200x400px wide cover image'}
                                     error={editForm.errors.banner}
                                 />
                             </div>
 
                             <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="e_desc_en">Store Description (English)</Label>
+                                <Label htmlFor="e_desc_en">{isRtl ? 'وصف المتجر (بالإنجليزية)' : 'Store Description (English)'}</Label>
                                 <Textarea
                                     id="e_desc_en"
                                     value={editForm.data.description_en}
                                     onChange={(e) => editForm.setData('description_en', e.target.value)}
                                     rows={3}
                                 />
+                                {editForm.errors.description_en && (
+                                    <p className="text-xs text-destructive">{editForm.errors.description_en}</p>
+                                )}
                             </div>
 
                             <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="e_desc_ar">وصف المتجر (بالعربية)</Label>
+                                <Label htmlFor="e_desc_ar">{isRtl ? 'وصف المتجر (بالعربية)' : 'وصف المتجر (بالعربية)'}</Label>
                                 <Textarea
                                     id="e_desc_ar"
                                     value={editForm.data.description_ar}
@@ -696,18 +756,21 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                     rows={3}
                                     className="font-arabic"
                                 />
+                                {editForm.errors.description_ar && (
+                                    <p className="text-xs text-destructive">{editForm.errors.description_ar}</p>
+                                )}
                             </div>
 
                             {/* Shipping Rules */}
                             <div className="sm:col-span-2 pt-2 border-t border-border/60">
                                 <h3 className="text-xs font-bold text-foreground mb-2 flex items-center gap-1.5">
                                     <Package className="size-3.5 text-primary" />
-                                    <span>Store Shipping Policy</span>
+                                    <span>{isRtl ? 'سياسة الشحن للمتجر' : 'Store Shipping Policy'}</span>
                                 </h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div className="space-y-1">
                                         <Label htmlFor="e_flat_shipping" className="text-xs">
-                                            Flat Shipping Rate ($)
+                                            {isRtl ? 'سعر الشحن الثابت' : 'Flat Shipping Rate ($)'}
                                         </Label>
                                         <Input
                                             id="e_flat_shipping"
@@ -718,11 +781,16 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                             onChange={(e) => editForm.setData('flat_shipping_rate', e.target.value)}
                                             placeholder="0.00"
                                         />
-                                        <p className="text-[10px] text-muted-foreground">Standard delivery charge for orders.</p>
+                                        {editForm.errors.flat_shipping_rate && (
+                                            <p className="text-xs text-destructive">{editForm.errors.flat_shipping_rate}</p>
+                                        )}
+                                        <p className="text-[10px] text-muted-foreground">
+                                            {isRtl ? 'تكلفة التوصيل القياسية للطلبات.' : 'Standard delivery charge for orders.'}
+                                        </p>
                                     </div>
                                     <div className="space-y-1">
                                         <Label htmlFor="e_free_shipping" className="text-xs">
-                                            Free Shipping Threshold ($)
+                                            {isRtl ? 'حد الشحن المجاني' : 'Free Shipping Threshold ($)'}
                                         </Label>
                                         <Input
                                             id="e_free_shipping"
@@ -731,9 +799,14 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                             min="0"
                                             value={editForm.data.free_shipping_threshold}
                                             onChange={(e) => editForm.setData('free_shipping_threshold', e.target.value)}
-                                            placeholder="e.g. 50.00 (Leave empty for none)"
+                                            placeholder={isRtl ? 'مثال: 50.00 (اتركه فارغاً لإلغائه)' : 'e.g. 50.00 (Leave empty for none)'}
                                         />
-                                        <p className="text-[10px] text-muted-foreground">Orders above this threshold qualify for free shipping.</p>
+                                        {editForm.errors.free_shipping_threshold && (
+                                            <p className="text-xs text-destructive">{editForm.errors.free_shipping_threshold}</p>
+                                        )}
+                                        <p className="text-[10px] text-muted-foreground">
+                                            {isRtl ? 'الطلبات التي تتجاوز هذا الحد مؤهلة للشحن المجاني.' : 'Orders above this threshold qualify for free shipping.'}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
@@ -753,11 +826,11 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                         className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive gap-1.5 text-xs font-semibold"
                                     >
                                         <Trash2 className="size-3.5" />
-                                        <span>Delete Storefront</span>
+                                        <span>{isRtl ? 'حذف المتجر' : 'Delete Storefront'}</span>
                                     </Button>
                                 ) : (
                                     <span className="text-[11px] text-muted-foreground">
-                                        Primary storefront (must maintain at least one store)
+                                        {isRtl ? 'المتجر الرئيسي (يجب الاحتفاظ بمتجر واحد على الأقل)' : 'Primary storefront (must maintain at least one store)'}
                                     </span>
                                 )}
                             </div>
@@ -768,7 +841,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                     variant="outline"
                                     onClick={() => setEditingStore(null)}
                                 >
-                                    Cancel
+                                    {isRtl ? 'إلغاء' : 'Cancel'}
                                 </Button>
                                 <Button
                                     type="submit"
@@ -776,7 +849,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                     className="font-bold gap-1.5"
                                 >
                                     <Save className="size-4" />
-                                    <span>{editForm.processing ? 'Saving...' : 'Save Changes'}</span>
+                                    <span>{editForm.processing ? (isRtl ? 'جارٍ الحفظ...' : 'Saving...') : (isRtl ? 'حفظ التغييرات' : 'Save Changes')}</span>
                                 </Button>
                             </div>
                         </DialogFooter>
@@ -790,10 +863,10 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-destructive">
                             <Trash2 className="size-5" />
-                            <span>Delete Storefront</span>
+                            <span>{isRtl ? 'حذف المتجر' : 'Delete Storefront'}</span>
                         </DialogTitle>
                         <DialogDescription>
-                            Are you sure you want to permanently delete this storefront?
+                            {isRtl ? 'هل أنت متأكد من رغبتك في حذف هذا المتجر نهائياً؟' : 'Are you sure you want to permanently delete this storefront?'}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -804,16 +877,20 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                                     {resolveBilingual(deletingStore.name, deletingStore.slug)}
                                 </div>
                                 <div className="text-xs text-muted-foreground flex items-center gap-4">
-                                    <span>Slug: <code className="text-foreground">{deletingStore.slug}</code></span>
-                                    <span>Products: <strong className="text-foreground">{deletingStore.products_count ?? 0}</strong></span>
+                                    <span>{isRtl ? 'الرابط المختصر:' : 'Slug:'} <code className="text-foreground">{deletingStore.slug}</code></span>
+                                    <span>{isRtl ? 'المنتجات:' : 'Products:'} <strong className="text-foreground">{deletingStore.products_count ?? 0}</strong></span>
                                 </div>
                             </div>
 
                             <p className="text-xs text-muted-foreground">
-                                Products belonging to this store will be soft-deleted and removed from the active catalog. An administrator can restore the storefront and products if needed.
+                                {isRtl
+                                    ? 'سيتم حذف المنتجات التابعة لهذا المتجر مؤقتاً وإزالتها من الدليل النشط. يمكن للمسؤول استعادة المتجر ومنتجاته عند الحاجة.'
+                                    : 'Products belonging to this store will be soft-deleted and removed from the active catalog. An administrator can restore the storefront and products if needed.'}
                                 {(deletingStore.products_count ?? 0) > 0 && (
                                     <span className="block mt-1.5 text-amber-600 dark:text-amber-400 font-medium">
-                                        Warning: This store currently has {deletingStore.products_count} active products that will be soft-deleted.
+                                        {isRtl
+                                            ? `تنبيه: يحتوي هذا المتجر حالياً على ${deletingStore.products_count} منتج نشط سيتم حذفها مؤقتاً.`
+                                            : `Warning: This store currently has ${deletingStore.products_count} active products that will be soft-deleted.`}
                                     </span>
                                 )}
                             </p>
@@ -827,7 +904,7 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             onClick={() => setDeletingStore(null)}
                             disabled={isDeleting}
                         >
-                            Cancel
+                            {isRtl ? 'إلغاء' : 'Cancel'}
                         </Button>
                         <Button
                             type="button"
@@ -839,12 +916,12 @@ export default function VendorStoreIndex({ stores = [], store }: VendorStoreProp
                             {isDeleting ? (
                                 <>
                                     <Loader2 className="size-4 animate-spin" />
-                                    <span>Deleting...</span>
+                                    <span>{isRtl ? 'جارٍ الحذف...' : 'Deleting...'}</span>
                                 </>
                             ) : (
                                 <>
                                     <Trash2 className="size-4" />
-                                    <span>Confirm Delete</span>
+                                    <span>{isRtl ? 'تأكيد الحذف' : 'Confirm Delete'}</span>
                                 </>
                             )}
                         </Button>

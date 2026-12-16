@@ -1,8 +1,9 @@
 import { Link, usePage, router } from '@inertiajs/react';
 import { useLocale } from '@/hooks/use-locale';
-import { useRealtimeNotifications } from '@/hooks/use-realtime-notifications';
+import { useRealtimeNotifications, localizeNotificationTitle, localizeNotificationMessage } from '@/hooks/use-realtime-notifications';
 import { Toaster } from '@/components/ui/sonner';
 import LanguageThemeControls from '@/components/language-theme-controls';
+import CurrencySwitcher from '@/components/currency-switcher';
 import StoreLogo from '@/components/store-logo';
 import { Button } from '@/components/ui/button';
 import {
@@ -40,6 +41,10 @@ import {
     Flame,
     Image as ImageIcon,
     Activity,
+    Wallet,
+    Sparkles,
+    Crown,
+    Truck,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -56,6 +61,27 @@ interface NotificationItem {
 interface SharedPageProps {
     auth: { user: { name: string; email: string; role: string; avatar?: string } };
     pendingReviewsCount?: number;
+    adminBadges?: {
+        pendingStores: number;
+        pendingProducts?: number;
+        pendingPayouts: number;
+        escalatedDisputes: number;
+        pendingReturns: number;
+        pendingOrders: number;
+        pendingGoodwillCredits?: number;
+    } | null;
+    vendorBadges?: {
+        pendingOrders: number;
+        pendingReturns: number;
+        openDisputes: number;
+        unreadMessages: number;
+    } | null;
+    csBadges?: {
+        openChats: number;
+        myAcceptedChats: number;
+        pendingReturns: number;
+        pendingDisputes: number;
+    } | null;
     notifications?: {
         unreadCount: number;
         list: NotificationItem[];
@@ -78,6 +104,11 @@ interface PanelNavItem {
     badge?: number | string;
 }
 
+interface PanelNavSection {
+    title?: string;
+    items: PanelNavItem[];
+}
+
 export default function PanelLayout({
     variant,
     title,
@@ -86,7 +117,7 @@ export default function PanelLayout({
     children,
 }: PanelLayoutProps) {
     const pageProps = usePage<SharedPageProps>().props as any;
-    const { auth, pendingReviewsCount = 0, notifications: initialNotifications } = pageProps;
+    const { auth, pendingReviewsCount = 0, adminBadges, vendorBadges, csBadges, notifications: initialNotifications } = pageProps;
     const currentStore = pageProps.store || (pageProps.stores && pageProps.stores[0]);
     const storefrontUrl = currentStore?.slug ? `/stores/${currentStore.slug}` : (variant === 'vendor' ? '/vendor/stores' : '/');
 
@@ -104,50 +135,89 @@ export default function PanelLayout({
     const { t, isRtl } = useLocale();
     const [mobileOpen, setMobileOpen] = useState(false);
 
-    const adminNav: PanelNavItem[] = [
-        { label: t('panel.dashboard'), href: '/admin/dashboard', icon: LayoutDashboard },
-        { label: t('panel.categories'), href: '/admin/categories', icon: FolderTree },
-        { label: t('panel.brands'), href: '/admin/brands', icon: Tag },
-        { label: t('panel.vendors'), href: '/admin/vendors', icon: Users },
-        { label: t('panel.stores'), href: '/admin/stores', icon: Store },
-        { label: t('panel.products'), href: '/admin/products', icon: Package },
-        { label: t('panel.orders'), href: '/admin/orders', icon: ShoppingCart },
-        { label: t('panel.returns', 'Returns'), href: '/admin/returns', icon: RotateCcw },
+    const adminSections: PanelNavSection[] = [
         {
-            label: t('panel.reviews'),
-            href: '/admin/reviews',
-            icon: Star,
-            badge: pendingReviewsCount > 0 ? pendingReviewsCount : undefined,
+            items: [
+                { label: t('panel.dashboard'), href: '/admin/dashboard', icon: LayoutDashboard },
+            ],
         },
         {
-            label: t('panel.coupons'),
-            href: '/admin/coupons',
-            icon: Ticket,
+            title: isRtl ? 'الكتالوج' : 'Catalog',
+            items: [
+                { label: t('panel.categories'), href: '/admin/categories', icon: FolderTree },
+                { label: t('panel.brands'), href: '/admin/brands', icon: Tag },
+                {
+                    label: t('panel.products'),
+                    href: '/admin/products',
+                    icon: Package,
+                    badge: adminBadges?.pendingProducts || undefined,
+                },
+            ],
         },
         {
-            label: t('panel.payouts', 'Payouts'),
-            href: '/admin/payouts',
-            icon: DollarSign,
+            title: isRtl ? 'المتاجر والثقة' : 'Marketplace & Trust',
+            items: [
+                { label: t('panel.vendors'), href: '/admin/vendors', icon: Users },
+                {
+                    label: t('panel.stores'),
+                    href: '/admin/stores',
+                    icon: Store,
+                    badge: adminBadges?.pendingStores || undefined,
+                },
+                { label: t('panel.tiers', 'Vendor Tiers'), href: '/admin/tiers', icon: Crown },
+                {
+                    label: t('panel.reviews'),
+                    href: '/admin/reviews',
+                    icon: Star,
+                    badge: pendingReviewsCount > 0 ? pendingReviewsCount : undefined,
+                },
+            ],
         },
         {
-            label: t('panel.disputes', 'Disputes'),
-            href: '/admin/disputes',
-            icon: ShieldAlert,
+            title: isRtl ? 'الطلبات والدعم' : 'Orders & Support',
+            items: [
+                {
+                    label: t('panel.orders'),
+                    href: '/admin/orders',
+                    icon: ShoppingCart,
+                    badge: adminBadges?.pendingOrders || undefined,
+                },
+                { label: t('panel.shipments', 'Shipments & Logistics'), href: '/admin/shipments', icon: Truck },
+                {
+                    label: t('panel.returns', 'Returns'),
+                    href: '/admin/returns',
+                    icon: RotateCcw,
+                    badge: adminBadges?.pendingReturns || undefined,
+                },
+                {
+                    label: t('panel.disputes', 'Disputes'),
+                    href: '/admin/disputes',
+                    icon: ShieldAlert,
+                    badge: adminBadges?.escalatedDisputes || undefined,
+                },
+                {
+                    label: t('panel.goodwill_credits', 'Goodwill Credits'),
+                    href: '/admin/goodwill-credits',
+                    icon: Wallet,
+                    badge: adminBadges?.pendingGoodwillCredits || undefined,
+                },
+            ],
         },
         {
-            label: 'Flash Deals',
-            href: '/admin/flash-deals',
-            icon: Flame,
-        },
-        {
-            label: 'Banners CMS',
-            href: '/admin/banners',
-            icon: ImageIcon,
-        },
-        {
-            label: 'Audit Logs',
-            href: '/admin/audit-logs',
-            icon: Activity,
+            title: isRtl ? 'التسويق والمالية' : 'Growth, Finance & Logs',
+            items: [
+                { label: t('panel.flash_deals', 'Flash Deals'), href: '/admin/flash-deals', icon: Flame },
+                { label: t('panel.banners', 'Banners CMS'), href: '/admin/banners', icon: ImageIcon },
+                { label: t('panel.ads', 'Ad Campaigns'), href: '/admin/ads', icon: Sparkles },
+                { label: t('panel.coupons'), href: '/admin/coupons', icon: Ticket },
+                {
+                    label: t('panel.payouts', 'Payouts'),
+                    href: '/admin/payouts',
+                    icon: DollarSign,
+                    badge: adminBadges?.pendingPayouts || undefined,
+                },
+                { label: t('panel.audit_logs', 'Audit Logs'), href: '/admin/audit-logs', icon: Activity },
+            ],
         },
     ];
 
@@ -159,28 +229,97 @@ export default function PanelLayout({
             label: t('panel.orders'),
             href: '/vendor/orders',
             icon: ShoppingCart,
-            badge: newOrdersCount > 0 ? newOrdersCount : undefined,
+            badge: (vendorBadges?.pendingOrders || newOrdersCount) || undefined,
         },
-        { label: t('panel.returns'), href: '/vendor/returns', icon: RotateCcw },
+        {
+            label: t('panel.returns'),
+            href: '/vendor/returns',
+            icon: RotateCcw,
+            badge: vendorBadges?.pendingReturns || undefined,
+        },
         { label: t('panel.payouts', 'Payouts'), href: '/vendor/payouts', icon: DollarSign },
         { label: t('panel.analytics', 'Analytics'), href: '/vendor/analytics', icon: BarChart3 },
-        { label: t('panel.messages', 'Messages'), href: '/vendor/messages', icon: MessageSquare },
-        { label: t('panel.disputes', 'Disputes'), href: '/vendor/disputes', icon: ShieldAlert },
+        {
+            label: t('panel.messages', 'Messages'),
+            href: '/vendor/messages',
+            icon: MessageSquare,
+            badge: vendorBadges?.unreadMessages || undefined,
+        },
+        {
+            label: t('panel.disputes', 'Disputes'),
+            href: '/vendor/disputes',
+            icon: ShieldAlert,
+            badge: vendorBadges?.openDisputes || undefined,
+        },
+        {
+            label: t('panel.sponsored_ads', 'Sponsored Ads'),
+            href: '/vendor/ads',
+            icon: Sparkles,
+        },
+        {
+            label: t('panel.subscription', 'Membership Tier'),
+            href: '/vendor/subscription',
+            icon: Crown,
+        },
     ];
 
     const csNav: PanelNavItem[] = [
-        { label: t('cs.dashboard'), href: '/cs/dashboard', icon: LayoutDashboard },
         {
-            label: t('cs.support_chats'),
+            label: t('cs.dashboard_title', 'My Accepted Chats'),
             href: '/cs/dashboard',
-            icon: MessageSquare,
-            badge: openChatsCount > 0 ? openChatsCount : undefined,
+            icon: LayoutDashboard,
+            badge: csBadges?.myAcceptedChats && csBadges.myAcceptedChats > 0 ? csBadges.myAcceptedChats : undefined,
         },
-        { label: t('cs.order_lookup'), href: '/cs/orders', icon: Search },
+        {
+            label: t('cs.all_chats', 'All Chats'),
+            href: '/cs/chats',
+            icon: MessageSquare,
+            badge: csBadges?.openChats && csBadges.openChats > 0 ? csBadges.openChats : (openChatsCount > 0 ? openChatsCount : undefined),
+        },
+        { label: t('cs.order_lookup', 'Order Lookup'), href: '/cs/orders', icon: ShoppingCart },
+        { label: t('cs.returns', 'Return Requests'), href: '/cs/returns', icon: RotateCcw, badge: csBadges?.pendingReturns || undefined },
+        { label: t('panel.disputes', 'Disputes'), href: '/cs/disputes', icon: ShieldAlert, badge: csBadges?.pendingDisputes || undefined },
+        { label: t('cs.analytics', 'Performance & CSAT'), href: '/cs/analytics', icon: BarChart3 },
     ];
 
-    const navItems = variant === 'admin' ? adminNav : variant === 'vendor' ? vendorNav : csNav;
+    const navSections: PanelNavSection[] =
+        variant === 'admin'
+            ? adminSections
+            : [{ items: variant === 'vendor' ? vendorNav : csNav }];
     const currentPath = url.split('?')[0];
+
+    const isCsActive = (itemHref: string) => {
+        if (itemHref === '/cs/dashboard') {
+            return currentPath === '/cs/dashboard';
+        }
+        if (itemHref === '/cs/chats') {
+            return currentPath === '/cs/chats' || currentPath.startsWith('/cs/chats/');
+        }
+        if (itemHref === '/cs/orders') {
+            return currentPath === '/cs/orders' || currentPath.startsWith('/cs/orders/');
+        }
+        if (itemHref === '/cs/returns') {
+            return currentPath === '/cs/returns' || currentPath.startsWith('/cs/returns/');
+        }
+        if (itemHref === '/cs/disputes') {
+            return currentPath === '/cs/disputes' || currentPath.startsWith('/cs/disputes/');
+        }
+        if (itemHref === '/cs/analytics') {
+            return currentPath === '/cs/analytics' || currentPath.startsWith('/cs/analytics/');
+        }
+        return currentPath === itemHref;
+    };
+
+    const checkIsActive = (itemHref: string) => {
+        if (variant === 'cs') {
+            return isCsActive(itemHref);
+        }
+        return (
+            currentPath === itemHref ||
+            (itemHref !== '/admin/dashboard' && itemHref !== '/vendor/dashboard' && currentPath.startsWith(itemHref + '/')) ||
+            (itemHref === '/vendor/stores' && currentPath === '/vendor/store')
+        );
+    };
 
     const panelLabel =
         variant === 'admin'
@@ -192,25 +331,25 @@ export default function PanelLayout({
     return (
         <div className="min-h-screen bg-muted/20 flex flex-col selection:bg-primary selection:text-primary-foreground">
             {/* Top Bar for Panels */}
-            <header className="sticky top-0 z-40 h-16 border-b border-border/70 bg-card/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between">
-                <div className="flex items-center gap-3">
+            <header className="sticky top-0 z-40 h-16 border-b border-border/70 bg-card/95 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between gap-2 overflow-hidden">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                     {/* Mobile toggle */}
                     <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => setMobileOpen(!mobileOpen)}
-                        className="lg:hidden h-9 w-9 p-0"
+                        className="lg:hidden h-9 w-9 p-0 shrink-0"
                     >
                         {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
                     </Button>
 
-                    <Link href="/" className="flex items-center gap-2">
+                    <Link href="/" className="flex items-center gap-2 shrink-0">
                         <StoreLogo />
                     </Link>
 
-                    <div className="hidden sm:flex items-center gap-2 ms-4 ps-4 border-s border-border">
+                    <div className="hidden xl:flex items-center gap-2 ms-3 ps-3 border-s border-border shrink-0">
                         <span
-                            className={`text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+                            className={`text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full whitespace-nowrap ${
                                 variant === 'admin'
                                     ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20'
                                     : variant === 'vendor'
@@ -224,9 +363,9 @@ export default function PanelLayout({
                 </div>
 
                 {/* Right / Left actions */}
-                <div className="flex items-center gap-2 sm:gap-3">
+                <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                     {/* View Storefront */}
-                    <Button variant="ghost" size="sm" asChild className="hidden md:inline-flex text-xs font-medium">
+                    <Button variant="ghost" size="sm" asChild className="hidden xl:inline-flex text-xs font-medium px-2">
                         <Link href={storefrontUrl} target={storefrontUrl.startsWith('/stores/') ? '_blank' : undefined}>
                             <ExternalLink className="size-3.5 me-1.5" />
                             <span>{t('panel.view_storefront')}</span>
@@ -235,7 +374,7 @@ export default function PanelLayout({
 
                     {/* Vendor: Top Corner Edit Profile Shortcut */}
                     {variant === 'vendor' && (
-                        <Button variant="outline" size="sm" asChild className="h-8 text-xs font-medium border-border/80 bg-card">
+                        <Button variant="outline" size="sm" asChild className="hidden md:inline-flex h-8 text-xs font-medium border-border/80 bg-card px-2.5">
                             <Link href="/vendor/profile">
                                 <UserCheck className="size-3.5 me-1.5 text-primary" />
                                 <span>{t('panel.edit_profile')}</span>
@@ -243,8 +382,31 @@ export default function PanelLayout({
                         </Button>
                     )}
 
-                    {/* Real-time Notifications Bell (Admin & Vendor) */}
-                    {(variant === 'vendor' || variant === 'admin') && (
+                    {/* CS: Availability Status Toggle (Online / Away) */}
+                    {variant === 'cs' && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                const newStatus = (auth?.user?.cs_status || 'online') === 'online' ? 'away' : 'online';
+                                router.patch('/cs/agent-status', { status: newStatus }, { preserveScroll: true });
+                            }}
+                            className="h-8 px-2.5 text-xs font-bold rounded-xl border-border/80 bg-card gap-1.5 cursor-pointer hover:bg-muted/60 transition-all"
+                            title={isRtl ? 'تبديل حالة التوافر' : 'Toggle Availability Status'}
+                        >
+                            <span className={`size-2 rounded-full ${
+                                (auth?.user?.cs_status || 'online') === 'online' ? 'bg-emerald-500 shadow-xs shadow-emerald-500/50 animate-pulse' : 'bg-amber-500'
+                            }`} />
+                            <span className="capitalize">
+                                {(auth?.user?.cs_status || 'online') === 'online'
+                                    ? (isRtl ? 'متاح' : 'Online')
+                                    : (isRtl ? 'غير متواجد' : 'Away')}
+                            </span>
+                        </Button>
+                    )}
+
+                    {/* Real-time Notifications Bell (Admin, Vendor, Customer Service) */}
+                    {(variant === 'vendor' || variant === 'admin' || variant === 'cs') && (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button
@@ -283,7 +445,7 @@ export default function PanelLayout({
                                             className="text-[11px] text-muted-foreground hover:text-primary transition-colors flex items-center gap-1 cursor-pointer"
                                         >
                                             <CheckCheck className="size-3" />
-                                            <span>Mark all read</span>
+                                            <span>{isRtl ? 'تحديد الكل كمقروء' : 'Mark all read'}</span>
                                         </button>
                                     )}
                                 </div>
@@ -333,6 +495,13 @@ export default function PanelLayout({
                                                                 <RotateCcw className="size-3.5" />
                                                             </div>
                                                         );
+                                                    case 'new_customer_message':
+                                                    case 'cs_new_message':
+                                                        return (
+                                                            <div className="size-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                                                                <MessageSquare className="size-3.5" />
+                                                            </div>
+                                                        );
                                                     default:
                                                         return (
                                                             <div className="size-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-primary/10 text-primary">
@@ -358,14 +527,14 @@ export default function PanelLayout({
                                                         <div className="flex-1 min-w-0">
                                                             <div className="flex items-center justify-between gap-1">
                                                                 <span className={`text-xs truncate ${!item.read ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'}`}>
-                                                                    {item.title}
+                                                                    {localizeNotificationTitle(item, isRtl)}
                                                                 </span>
                                                                 {!item.read && (
                                                                     <span className="size-1.5 rounded-full bg-red-600 shrink-0" />
                                                                 )}
                                                             </div>
                                                             <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
-                                                                {item.message}
+                                                                {localizeNotificationMessage(item, isRtl)}
                                                             </p>
                                                             <span className="text-[10px] text-muted-foreground/70 block mt-1">
                                                                 {item.created_at}
@@ -382,7 +551,7 @@ export default function PanelLayout({
                                                     {newOrdersCount} {t('panel.new_orders_alert')}
                                                 </span>
                                                 <span className="text-[11px] text-muted-foreground">
-                                                    Click to view and accept customer orders.
+                                                    {isRtl ? 'اضغط لعرض وقبول طلبات العملاء الجديدة.' : 'Click to view and accept customer orders.'}
                                                 </span>
                                             </Link>
                                         </DropdownMenuItem>
@@ -398,28 +567,43 @@ export default function PanelLayout({
                                     {variant === 'admin' ? (
                                         <>
                                             <Link href="/admin/stores" className="text-primary hover:underline px-1.5 py-0.5 font-medium">
-                                                Stores
+                                                {isRtl ? 'المتاجر' : 'Stores'}
                                             </Link>
                                             <Link href="/admin/products" className="text-primary hover:underline px-1.5 py-0.5 font-medium">
-                                                Products
+                                                {isRtl ? 'المنتجات' : 'Products'}
                                             </Link>
                                             <Link href="/admin/reviews" className="text-primary hover:underline px-1.5 py-0.5 font-medium">
-                                                Reviews
+                                                {isRtl ? 'التقييمات' : 'Reviews'}
                                             </Link>
                                             <Link href="/admin/orders" className="text-primary hover:underline px-1.5 py-0.5 font-medium">
-                                                Orders
+                                                {isRtl ? 'الطلبات' : 'Orders'}
+                                            </Link>
+                                        </>
+                                    ) : variant === 'cs' ? (
+                                        <>
+                                            <Link href="/cs/dashboard" className="text-primary hover:underline px-1.5 py-0.5 font-medium">
+                                                {isRtl ? 'المحادثات' : 'Chats'}
+                                            </Link>
+                                            <Link href="/cs/orders" className="text-primary hover:underline px-1.5 py-0.5 font-medium">
+                                                {isRtl ? 'الطلبات' : 'Orders'}
+                                            </Link>
+                                            <Link href="/cs/returns" className="text-primary hover:underline px-1.5 py-0.5 font-medium">
+                                                {isRtl ? 'المرتجعات' : 'Returns'}
+                                            </Link>
+                                            <Link href="/cs/disputes" className="text-primary hover:underline px-1.5 py-0.5 font-medium">
+                                                {isRtl ? 'النزاعات' : 'Disputes'}
                                             </Link>
                                         </>
                                     ) : (
                                         <>
                                             <Link href="/vendor/orders" className="text-primary hover:underline px-2 py-0.5 font-medium">
-                                                All Orders
+                                                {isRtl ? 'كل الطلبات' : 'All Orders'}
                                             </Link>
                                             <Link href="/vendor/returns" className="text-primary hover:underline px-2 py-0.5 font-medium">
-                                                All Returns
+                                                {isRtl ? 'كل المرتجعات' : 'All Returns'}
                                             </Link>
                                             <Link href="/vendor/products" className="text-primary hover:underline px-2 py-0.5 font-medium">
-                                                All Products
+                                                {isRtl ? 'كل المنتجات' : 'All Products'}
                                             </Link>
                                         </>
                                     )}
@@ -427,6 +611,9 @@ export default function PanelLayout({
                             </DropdownMenuContent>
                         </DropdownMenu>
                     )}
+
+                    {/* Currency Switcher */}
+                    <CurrencySwitcher />
 
                     {/* Language & Theme Controls */}
                     <LanguageThemeControls compact />
@@ -463,48 +650,49 @@ export default function PanelLayout({
             </header>
 
             {/* Layout Body: Dynamic Sidebar (Left in English, Right in Arabic) + Content */}
-            <div className={`flex flex-1 ${isRtl ? 'flex-row-reverse' : 'flex-row'}`}>
+            <div className="flex flex-1">
                 {/* Desktop Sidebar */}
-                <aside
-                    className={`hidden lg:flex flex-col w-64 border-border/70 bg-card p-4 shrink-0 ${
-                        isRtl ? 'border-s' : 'border-e'
-                    }`}
-                >
+                <aside className="hidden lg:flex flex-col w-64 border-e border-border/70 bg-card p-4 shrink-0">
                     <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-3 mb-3">
                         {panelLabel}
                     </div>
 
-                    <nav className="flex flex-col gap-1 flex-1">
-                        {navItems.map((item) => {
-                            const Icon = item.icon;
-                            const isActive = currentPath === item.href ||
-                                currentPath.startsWith(item.href + '/') ||
-                                (item.href === '/vendor/stores' && currentPath === '/vendor/store');
-
-                            return (
-                                <Link
-                                    key={item.href}
-                                    href={item.href}
-                                    prefetch
-                                    preserveScroll
-                                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
-                                        isActive
-                                            ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
-                                            : 'text-muted-foreground hover:bg-muted/80 hover:text-foreground'
-                                    }`}
-                                >
-                                    <div className="flex items-center gap-2.5">
-                                        <Icon className="size-4 shrink-0" />
-                                        <span>{item.label}</span>
+                    <nav className="flex flex-col gap-3 flex-1 overflow-y-auto pe-0.5">
+                        {navSections.map((section, sectionIdx) => (
+                            <div key={section.title || sectionIdx} className="space-y-1">
+                                {section.title && (
+                                    <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/75">
+                                        {section.title}
                                     </div>
-                                    {item.badge && (
-                                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">
-                                            {item.badge}
-                                        </span>
-                                    )}
-                                </Link>
-                            );
-                        })}
+                                )}
+                                {section.items.map((item) => {
+                                    const Icon = item.icon;
+                                    const isActive = checkIsActive(item.href);
+
+                                    return (
+                                        <Link
+                                            key={item.href}
+                                            href={item.href}
+                                            className={`flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-medium transition-all ${
+                                                isActive
+                                                    ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                                                    : 'text-muted-foreground hover:bg-muted/80 hover:text-foreground'
+                                            }`}
+                                        >
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <Icon className="size-4 shrink-0" />
+                                                <span className="truncate">{item.label}</span>
+                                            </div>
+                                            {item.badge && (
+                                                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white shrink-0">
+                                                    {item.badge}
+                                                </span>
+                                            )}
+                                        </Link>
+                                    );
+                                })}
+                            </div>
+                        ))}
                     </nav>
                 </aside>
 
@@ -516,8 +704,8 @@ export default function PanelLayout({
                     >
                         <aside
                             className={`fixed inset-y-0 ${
-                                isRtl ? 'right-0' : 'left-0'
-                            } w-64 bg-card p-4 shadow-xl z-50 flex flex-col`}
+                                isRtl ? 'right-0 animate-in slide-in-from-right' : 'left-0 animate-in slide-in-from-left'
+                            } w-64 bg-card p-4 shadow-xl z-50 flex flex-col duration-200`}
                             onClick={(e) => e.stopPropagation()}
                         >
                             <div className="flex items-center justify-between mb-4 pb-3 border-b border-border">
@@ -529,37 +717,42 @@ export default function PanelLayout({
                                 </Button>
                             </div>
 
-                            <nav className="flex flex-col gap-1.5 flex-1">
-                                {navItems.map((item) => {
-                                    const Icon = item.icon;
-                                    const isActive = currentPath === item.href ||
-                                        currentPath.startsWith(item.href + '/') ||
-                                        (item.href === '/vendor/stores' && currentPath === '/vendor/store');
-                                    return (
-                                        <Link
-                                            key={item.href}
-                                            href={item.href}
-                                            prefetch
-                                            preserveScroll
-                                            onClick={() => setMobileOpen(false)}
-                                            className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium ${
-                                                isActive
-                                                    ? 'bg-primary text-primary-foreground font-semibold'
-                                                    : 'text-muted-foreground hover:bg-muted/80 hover:text-foreground'
-                                            }`}
-                                        >
-                                            <div className="flex items-center gap-2.5">
-                                                <Icon className="size-4" />
-                                                <span>{item.label}</span>
+                            <nav className="flex flex-col gap-3 flex-1 overflow-y-auto pe-0.5">
+                                {navSections.map((section, sectionIdx) => (
+                                    <div key={section.title || sectionIdx} className="space-y-1">
+                                        {section.title && (
+                                            <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/75">
+                                                {section.title}
                                             </div>
-                                            {item.badge && (
-                                                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">
-                                                    {item.badge}
-                                                </span>
-                                            )}
-                                        </Link>
-                                    );
-                                })}
+                                        )}
+                                        {section.items.map((item) => {
+                                            const Icon = item.icon;
+                                            const isActive = checkIsActive(item.href);
+                                            return (
+                                                <Link
+                                                    key={item.href}
+                                                    href={item.href}
+                                                    onClick={() => setMobileOpen(false)}
+                                                    className={`flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-medium ${
+                                                        isActive
+                                                            ? 'bg-primary text-primary-foreground font-semibold'
+                                                            : 'text-muted-foreground hover:bg-muted/80 hover:text-foreground'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                        <Icon className="size-4 shrink-0" />
+                                                        <span className="truncate">{item.label}</span>
+                                                    </div>
+                                                    {item.badge && (
+                                                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white shrink-0">
+                                                            {item.badge}
+                                                        </span>
+                                                    )}
+                                                </Link>
+                                            );
+                                        })}
+                                    </div>
+                                ))}
                             </nav>
                         </aside>
                     </div>
@@ -570,9 +763,6 @@ export default function PanelLayout({
                     {children}
                 </main>
             </div>
-
-            {/* In-app Toast Notifications */}
-            <Toaster />
         </div>
     );
 }

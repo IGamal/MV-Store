@@ -75,19 +75,19 @@ class ProductFactory extends Factory
                         'name' => ['en' => 'Midnight Black', 'ar' => 'أسود ليلي'],
                         'value' => 'black',
                         'hex' => '#18181b',
-                        'image' => 'https://picsum.photos/seed/' . Str::slug($nameEn) . '-black/800/800',
+                        'image' => 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80',
                     ],
                     [
                         'name' => ['en' => 'Titanium Silver', 'ar' => 'فضي تيتانيوم'],
                         'value' => 'silver',
                         'hex' => '#e4e4e7',
-                        'image' => 'https://picsum.photos/seed/' . Str::slug($nameEn) . '-silver/800/800',
+                        'image' => 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=80',
                     ],
                     [
                         'name' => ['en' => 'Ocean Blue', 'ar' => 'أزرق محيطي'],
                         'value' => 'blue',
                         'hex' => '#2563eb',
-                        'image' => 'https://picsum.photos/seed/' . Str::slug($nameEn) . '-blue/800/800',
+                        'image' => 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&auto=format&fit=crop&q=80',
                     ],
                 ],
                 'sizes' => [

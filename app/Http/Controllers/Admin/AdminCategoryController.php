@@ -96,6 +96,7 @@ class AdminCategoryController extends Controller
 
     public function update(Request $request, Category $category): RedirectResponse
     {
+        $isAr = app()->getLocale() === 'ar';
         $validated = $request->validate([
             'name_en' => 'required|string|max:255',
             'name_ar' => 'required|string|max:255',
@@ -108,6 +109,12 @@ class AdminCategoryController extends Controller
             'is_active' => 'boolean',
             'commission_rate' => 'nullable|numeric|min:0|max:100',
         ]);
+
+        if (! empty($validated['parent_id']) && (int) $validated['parent_id'] === (int) $category->id) {
+            return redirect()->back()->withErrors([
+                'parent_id' => $isAr ? 'لا يمكن تعيين الفئة كأب لنفسها.' : 'A category cannot be its own parent.',
+            ]);
+        }
 
         $slug = ! empty($validated['slug'])
             ? Str::slug($validated['slug'])

@@ -83,7 +83,7 @@ class Coupon extends Model
             return false;
         }
 
-        if ($this->store_id !== null && $storeId !== null && $this->store_id !== $storeId) {
+        if ($this->store_id !== null && ($storeId === null || (int) $this->store_id !== (int) $storeId)) {
             return false;
         }
 

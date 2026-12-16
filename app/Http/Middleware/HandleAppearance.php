@@ -18,6 +18,11 @@ class HandleAppearance
     {
         View::share('appearance', $request->cookie('appearance') ?? 'system');
 
+        $locale = $request->cookie('locale');
+        if ($locale && in_array($locale, ['ar', 'en'], true)) {
+            app()->setLocale($locale);
+        }
+
         return $next($request);
     }
 }

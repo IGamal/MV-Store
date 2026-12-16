@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Traits\CleansUpOldImages;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class FlashDeal extends Model
 {
-    use HasFactory;
+    use CleansUpOldImages, HasFactory;
+
+    protected array $imageAttributes = ['banner'];
 
     protected $fillable = [
         'title',
@@ -33,6 +36,8 @@ class FlashDeal extends Model
 
     public function products(): BelongsToMany
     {
-        return $this->belongsToMany(Product::class, 'flash_deal_products');
+        return $this->belongsToMany(Product::class, 'flash_deal_products')
+            ->withPivot('quantity')
+            ->withTimestamps();
     }
 }

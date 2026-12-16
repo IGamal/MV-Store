@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
+import { translatePaymentMethod, translateStatus } from '@/lib/labels';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { SortableHeader } from '@/components/ui/sortable-header';
 import { SortControlToolbar } from '@/components/ui/sort-control-toolbar';
@@ -43,7 +45,8 @@ interface OrderItem {
 }
 
 export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
-    const { t, resolveBilingual } = useLocale();
+    const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
     const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
 
     const { sortedItems, sortKey, sortDirection, handleSort, resetSort, setSortDirection } =
@@ -66,8 +69,8 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
     ];
 
     return (
-        <PanelLayout variant="admin" title="Customer Orders">
-            <Head title="Orders - Admin Console" />
+        <PanelLayout variant="admin" title={isRtl ? 'طلبات العملاء' : 'Customer Orders'}>
+            <Head title={isRtl ? 'الطلبات - لوحة الإدارة' : 'Orders - Admin Console'} />
 
             <div className="space-y-6">
                 {/* Header */}
@@ -78,7 +81,9 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                             <span>{t('panel.orders')}</span>
                         </h1>
                         <p className="text-sm text-muted-foreground mt-0.5">
-                            Full visibility into all orders placed by customers across all vendors.
+                            {isRtl
+                                ? 'اطلاع شامل على جميع الطلبات المقدمة من العملاء عبر جميع التجار.'
+                                : 'Full visibility into all orders placed by customers across all vendors.'}
                         </p>
                     </div>
 
@@ -89,20 +94,20 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                 variant={viewMode === 'table' ? 'default' : 'ghost'}
                                 size="sm"
                                 onClick={() => setViewMode('table')}
-                                className="h-7 px-2.5 text-xs gap-1.5"
+                                className="h-7 px-2.5 text-xs gap-1.5 cursor-pointer"
                             >
                                 <TableIcon className="size-3.5" />
-                                <span className="hidden sm:inline">Table</span>
+                                <span className="hidden sm:inline">{isRtl ? 'جدول' : 'Table'}</span>
                             </Button>
                             <Button
                                 type="button"
                                 variant={viewMode === 'cards' ? 'default' : 'ghost'}
                                 size="sm"
                                 onClick={() => setViewMode('cards')}
-                                className="h-7 px-2.5 text-xs gap-1.5"
+                                className="h-7 px-2.5 text-xs gap-1.5 cursor-pointer"
                             >
                                 <LayoutList className="size-3.5" />
-                                <span className="hidden sm:inline">Cards</span>
+                                <span className="hidden sm:inline">{isRtl ? 'بطاقات' : 'Cards'}</span>
                             </Button>
                         </div>
                     </div>
@@ -117,15 +122,15 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                     onToggleDirection={() => setSortDirection((d) => (d === 'asc' ? 'desc' : 'asc'))}
                     onReset={resetSort}
                     totalCount={orders.length}
-                    countLabel="Orders"
+                    countLabel={isRtl ? 'طلبات' : 'Orders'}
                 />
 
                 {/* View Mode: Table */}
                 {viewMode === 'table' ? (
                     <div className="rounded-2xl border border-border/70 bg-card overflow-hidden shadow-xs">
                         <div className="overflow-x-auto">
-                            <table className="w-full text-xs text-left">
-                                <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
+                            <table className="w-full text-xs text-start">
+                                <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
                                     <tr>
                                         <SortableHeader
                                             sortKey="order_number"
@@ -133,7 +138,7 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                             currentDirection={sortDirection}
                                             onSort={handleSort}
                                         >
-                                            Order #
+                                            {isRtl ? 'رقم الطلب' : 'Order #'}
                                         </SortableHeader>
                                         <SortableHeader
                                             sortKey="user.name"
@@ -141,7 +146,7 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                             currentDirection={sortDirection}
                                             onSort={handleSort}
                                         >
-                                            Customer
+                                            {isRtl ? 'العميل' : 'Customer'}
                                         </SortableHeader>
                                         <SortableHeader
                                             sortKey="created_at"
@@ -149,7 +154,7 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                             currentDirection={sortDirection}
                                             onSort={handleSort}
                                         >
-                                            Date
+                                            {t('sort.date')}
                                         </SortableHeader>
                                         <SortableHeader
                                             sortKey="items_count"
@@ -157,7 +162,7 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                             currentDirection={sortDirection}
                                             onSort={handleSort}
                                         >
-                                            Items
+                                            {isRtl ? 'المنتجات' : 'Items'}
                                         </SortableHeader>
                                         <SortableHeader
                                             sortKey="total"
@@ -165,7 +170,7 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                             currentDirection={sortDirection}
                                             onSort={handleSort}
                                         >
-                                            Total
+                                            {t('sort.total')}
                                         </SortableHeader>
                                         <SortableHeader
                                             sortKey="payment_status"
@@ -173,7 +178,7 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                             currentDirection={sortDirection}
                                             onSort={handleSort}
                                         >
-                                            Payment
+                                            {isRtl ? 'الدفع' : 'Payment'}
                                         </SortableHeader>
                                         <SortableHeader
                                             sortKey="status"
@@ -189,7 +194,7 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                     {sortedItems.length === 0 ? (
                                         <tr>
                                             <td colSpan={7} className="py-8 text-center text-muted-foreground">
-                                                No customer orders found.
+                                                {isRtl ? 'لم يتم العثور على طلبات للعملاء.' : 'No customer orders found.'}
                                             </td>
                                         </tr>
                                     ) : (
@@ -215,22 +220,30 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                                     </div>
                                                 </td>
                                                 <td className="py-3 px-4 text-muted-foreground whitespace-nowrap">
-                                                    {new Date(ord.created_at).toLocaleDateString()}
+                                                    {new Date(ord.created_at).toLocaleDateString(isRtl ? 'ar-SA' : 'en-US')}
                                                 </td>
                                                 <td className="py-3 px-4 font-medium">
-                                                    {ord.items?.length || 0} item(s)
+                                                    {ord.items?.length || 0} {isRtl ? 'عنصر' : 'item(s)'}
                                                 </td>
                                                 <td className="py-3 px-4 font-bold text-foreground">
-                                                    ${Number(ord.total).toFixed(2)}
+                                                    {format(ord.total)}
                                                 </td>
                                                 <td className="py-3 px-4">
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                                        {ord.payment_status}
+                                                    <span
+                                                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                                                            ord.payment_status === 'paid'
+                                                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                                                                : ord.payment_status === 'refunded' || ord.payment_status === 'failed' || ord.payment_status === 'partially_refunded'
+                                                                ? 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20'
+                                                                : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                                                        }`}
+                                                    >
+                                                        {translateStatus(ord.payment_status, isRtl)}
                                                     </span>
                                                 </td>
                                                 <td className="py-3 px-4">
                                                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-primary/10 text-primary border border-primary/20">
-                                                        {ord.status}
+                                                        {translateStatus(ord.status, isRtl)}
                                                     </span>
                                                 </td>
                                             </tr>
@@ -245,7 +258,7 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                     <div className="space-y-4">
                         {sortedItems.length === 0 ? (
                             <div className="rounded-2xl border border-border/70 bg-card p-12 text-center text-xs text-muted-foreground">
-                                No customer orders placed yet.
+                                {isRtl ? 'لم يتم تقديم أي طلبات حتى الآن.' : 'No customer orders placed yet.'}
                             </div>
                         ) : (
                             sortedItems.map((ord) => (
@@ -260,24 +273,32 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                                     href={`/admin/orders/${ord.order_number}`}
                                                     className="font-bold text-base text-foreground hover:text-primary inline-flex items-center gap-1.5 group transition-colors"
                                                 >
-                                                    <span>{ord.order_number}</span>
+                                                    <span dir="ltr" className="inline-block">{ord.order_number}</span>
                                                     <ExternalLink className="size-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
                                                 </Link>
                                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 uppercase">
-                                                    {ord.status}
+                                                    {translateStatus(ord.status, isRtl)}
                                                 </span>
                                             </div>
                                             <div className="text-xs text-muted-foreground mt-0.5">
-                                                Placed on {new Date(ord.created_at).toLocaleDateString()}
+                                                {isRtl ? 'تاريخ الطلب: ' : 'Placed on '}{new Date(ord.created_at).toLocaleDateString(isRtl ? 'ar-EG' : undefined)}
                                             </div>
                                         </div>
 
                                         <div className="text-start sm:text-end">
                                             <div className="text-lg font-bold text-foreground">
-                                                ${Number(ord.total).toFixed(2)}
+                                                {format(ord.total)}
                                             </div>
-                                            <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                                                Payment: {ord.payment_status} ({ord.payment_method})
+                                            <span
+                                                className={`text-xs font-medium ${
+                                                    ord.payment_status === 'paid'
+                                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                                        : ord.payment_status === 'refunded' || ord.payment_status === 'failed' || ord.payment_status === 'partially_refunded'
+                                                        ? 'text-red-600 dark:text-red-400'
+                                                        : 'text-amber-600 dark:text-amber-400'
+                                                }`}
+                                            >
+                                                {isRtl ? 'الدفع: ' : 'Payment: '}{translateStatus(ord.payment_status, isRtl)} ({translatePaymentMethod(ord.payment_method, isRtl)})
                                             </span>
                                         </div>
                                     </div>
@@ -285,18 +306,23 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-muted-foreground">
                                         <div className="flex items-start gap-2 bg-muted/30 p-3 rounded-xl border border-border/50">
                                             <User className="size-4 text-primary shrink-0 mt-0.5" />
-                                            <div>
-                                                <span className="font-semibold text-foreground">Customer:</span>{' '}
+                                            <div className="min-w-0">
+                                                <span className="font-semibold text-foreground">{isRtl ? 'العميل:' : 'Customer:'}</span>{' '}
                                                 {ord.user?.name} ({ord.user?.email})
-                                                {ord.user?.phone && <div>Phone: {ord.user.phone}</div>}
+                                                {ord.user?.phone && (
+                                                    <div>
+                                                        {isRtl ? 'الهاتف: ' : 'Phone: '}
+                                                        <span dir="ltr" className="inline-block">{ord.user.phone}</span>
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
 
                                         <div className="flex items-start gap-2 bg-muted/30 p-3 rounded-xl border border-border/50">
                                             <MapPin className="size-4 text-primary shrink-0 mt-0.5" />
                                             <div>
-                                                <span className="font-semibold text-foreground">Shipping Address:</span>{' '}
-                                                {ord.shipping_address?.street}, {ord.shipping_address?.city}
+                                                <span className="font-semibold text-foreground">{isRtl ? 'عنوان الشحن:' : 'Shipping Address:'}</span>{' '}
+                                                {[ord.shipping_address?.street, ord.shipping_address?.city].filter(Boolean).join(', ') || (isRtl ? 'غير متوفر' : 'Not specified')}
                                             </div>
                                         </div>
                                     </div>
@@ -304,7 +330,7 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                     {/* Items Breakdown */}
                                     <div className="pt-2">
                                         <div className="text-xs font-semibold text-foreground mb-2">
-                                            Order Items ({ord.items?.length || 0})
+                                            {isRtl ? `منتجات الطلب (${ord.items?.length || 0})` : `Order Items (${ord.items?.length || 0})`}
                                         </div>
                                         <div className="divide-y divide-border/50 rounded-xl border border-border/60 bg-background/50">
                                             {ord.items?.map((item) => (
@@ -315,17 +341,17 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
                                                     <div className="flex items-center gap-3">
                                                         <div>
                                                             <span className="font-semibold text-foreground">
-                                                                {resolveBilingual(item.product_name, 'Product')}
+                                                                {resolveBilingual(item.product_name, isRtl ? 'منتج' : 'Product')}
                                                             </span>
                                                             <div className="text-[11px] text-muted-foreground flex items-center gap-1">
                                                                 <Store className="size-3 text-primary" />
-                                                                <span>Vendor:</span>
+                                                                <span>{isRtl ? 'التاجر:' : 'Vendor:'}</span>
                                                                 {item.store?.slug ? (
                                                                     <Link href={`/stores/${item.store.slug}`} className="hover:text-primary hover:underline">
-                                                                        {resolveBilingual(item.store.name, 'Store')}
+                                                                        {resolveBilingual(item.store.name, isRtl ? 'متجر' : 'Store')}
                                                                     </Link>
                                                                 ) : (
-                                                                    <span>{resolveBilingual(item.store?.name, 'Store')}</span>
+                                                                    <span>{resolveBilingual(item.store?.name, isRtl ? 'متجر' : 'Store')}</span>
                                                                 )}
                                                             </div>
                                                         </div>
@@ -333,10 +359,10 @@ export default function AdminOrders({ orders = [] }: { orders: OrderItem[] }) {
 
                                                     <div className="text-end">
                                                         <div className="font-semibold text-foreground">
-                                                            {item.quantity} × ${Number(item.price).toFixed(2)}
+                                                            {item.quantity} × {format(item.price)}
                                                         </div>
                                                         <span className="text-[10px] text-muted-foreground uppercase">
-                                                            Status: {item.fulfillment_status}
+                                                            {isRtl ? 'الحالة: ' : 'Status: '}{translateStatus(item.fulfillment_status, isRtl)}
                                                         </span>
                                                     </div>
                                                 </div>

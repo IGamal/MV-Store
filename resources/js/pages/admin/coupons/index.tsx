@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Head, useForm, router } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { SortableHeader } from '@/components/ui/sortable-header';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { toast } from 'sonner';
 import {
     Ticket,
     Plus,
@@ -73,7 +75,8 @@ interface AdminCouponsProps {
 }
 
 export default function AdminCoupons({ coupons = [], stores = [], stats }: AdminCouponsProps) {
-    const { t, resolveBilingual } = useLocale();
+    const { t, resolveBilingual, isRtl } = useLocale();
+    const { format } = useCurrency();
 
     // Filters
     const [filterTab, setFilterTab] = useState<'all' | 'active' | 'inactive'>('all');
@@ -83,6 +86,16 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
     // Modal state
     const [modalOpen, setModalOpen] = useState(false);
     const [editingCoupon, setEditingCoupon] = useState<CouponItem | null>(null);
+    const [togglingId, setTogglingId] = useState<number | null>(null);
+    const [deleteTargetCoupon, setDeleteTargetCoupon] = useState<CouponItem | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
+
+    const isCouponExpired = (c: CouponItem) => {
+        if (!c.end_date) return false;
+        const datePart = c.end_date.slice(0, 10);
+        const endOfDay = new Date(`${datePart}T23:59:59.999`);
+        return !isNaN(endOfDay.getTime()) && endOfDay < new Date();
+    };
 
     const form = useForm({
         code: '',
@@ -102,10 +115,17 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
         is_active: true,
     });
 
-    const handleCopy = (code: string) => {
-        navigator.clipboard.writeText(code);
-        setCopiedCode(code);
-        setTimeout(() => setCopiedCode(null), 2000);
+    const handleCopy = async (code: string) => {
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(code);
+            }
+            setCopiedCode(code);
+            toast.success(isRtl ? 'تم نسخ رمز الكوبون.' : 'Coupon code copied.');
+            setTimeout(() => setCopiedCode(null), 2000);
+        } catch {
+            toast.error(isRtl ? 'تعذر النسخ التلقائي.' : 'Unable to copy automatically.');
+        }
     };
 
     const generateRandomCode = () => {
@@ -120,6 +140,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
     const openCreateModal = () => {
         setEditingCoupon(null);
         form.reset();
+        form.clearErrors();
         form.setData({
             code: '',
             name_en: '',
@@ -142,6 +163,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
 
     const openEditModal = (coupon: CouponItem) => {
         setEditingCoupon(coupon);
+        form.clearErrors();
         form.setData({
             code: coupon.code,
             name_en: coupon.name?.en || '',
@@ -166,36 +188,70 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
         e.preventDefault();
         if (editingCoupon) {
             form.put(`/admin/coupons/${editingCoupon.id}`, {
-                onSuccess: () => setModalOpen(false),
+                preserveScroll: true,
+                onSuccess: (page: any) => {
+                    if (!page?.props?.flash?.error) {
+                        setModalOpen(false);
+                        toast.success(isRtl ? 'تم تحديث الكوبون بنجاح.' : 'Coupon updated successfully.');
+                    }
+                },
+                onError: () => toast.error(isRtl ? 'يرجى مراجعة حقول الكوبون.' : 'Please check coupon fields.'),
             });
         } else {
             form.post('/admin/coupons', {
-                onSuccess: () => {
-                    setModalOpen(false);
-                    form.reset();
+                preserveScroll: true,
+                onSuccess: (page: any) => {
+                    if (!page?.props?.flash?.error) {
+                        setModalOpen(false);
+                        form.reset();
+                        toast.success(isRtl ? 'تم إنشاء الكوبون بنجاح.' : 'Coupon created successfully.');
+                    }
                 },
+                onError: () => toast.error(isRtl ? 'يرجى مراجعة حقول الكوبون.' : 'Please check coupon fields.'),
             });
         }
     };
 
     const toggleStatus = (coupon: CouponItem) => {
+        if (isCouponExpired(coupon)) {
+            toast.error(isRtl ? 'هذا الكوبون منتهي الصلاحية. عدّل تاريخ الانتهاء لإعادة تفعيله.' : 'This coupon is expired. Edit its end date to reactivate.');
+            return;
+        }
+        if (togglingId === coupon.id) return;
+        setTogglingId(coupon.id);
         router.patch(`/admin/coupons/${coupon.id}/toggle-status`, {}, {
             preserveScroll: true,
+            onSuccess: (page: any) => {
+                if (!page?.props?.flash?.error) {
+                    toast.success(isRtl ? 'تم تحديث حالة الكوبون.' : 'Coupon status updated.');
+                }
+            },
+            onError: () => toast.error(isRtl ? 'فشل تحديث حالة الكوبون.' : 'Failed to update coupon status.'),
+            onFinish: () => setTogglingId(null),
         });
     };
 
-    const handleDelete = (coupon: CouponItem) => {
-        if (confirm(t('coupon.confirm_delete'))) {
-            router.delete(`/admin/coupons/${coupon.id}`, {
-                preserveScroll: true,
-            });
-        }
+    const confirmDelete = () => {
+        if (!deleteTargetCoupon || isDeleting) return;
+        setIsDeleting(true);
+        router.delete(`/admin/coupons/${deleteTargetCoupon.id}`, {
+            preserveScroll: true,
+            onSuccess: (page: any) => {
+                if (!page?.props?.flash?.error) {
+                    toast.success(isRtl ? 'تم حذف الكوبون بنجاح.' : 'Coupon deleted successfully.');
+                }
+                setDeleteTargetCoupon(null);
+            },
+            onError: () => toast.error(isRtl ? 'فشل حذف الكوبون.' : 'Failed to delete coupon.'),
+            onFinish: () => setIsDeleting(false),
+        });
     };
 
     // Filter list
     const filteredCoupons = coupons.filter((c) => {
-        if (filterTab === 'active' && !c.is_active) return false;
-        if (filterTab === 'inactive' && c.is_active) return false;
+        const expired = isCouponExpired(c);
+        if (filterTab === 'active' && (!c.is_active || expired)) return false;
+        if (filterTab === 'inactive' && c.is_active && !expired) return false;
 
         if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase().trim();
@@ -225,14 +281,22 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
 
     return (
         <PanelLayout variant="admin" title={t('panel.coupons')}>
-            <Head title={`${t('panel.coupons')} | Admin`} />
+            <Head title={`${t('panel.coupons')} | ${t('role.admin')}`} />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+                        <Ticket className="size-6 text-primary" />
+                        <span>{t('coupon.coupons')}</span>
+                    </h1>
+                </div>
+            </div>
 
             {/* Top Metric Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
                 <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs flex items-center justify-between">
                     <div>
                         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Total Coupons
+                            {isRtl ? 'إجمالي الكوبونات' : 'Total Coupons'}
                         </span>
                         <div className="text-2xl font-black text-foreground mt-1">
                             {stats?.total ?? coupons.length}
@@ -246,7 +310,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                 <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs flex items-center justify-between">
                     <div>
                         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Active Coupons
+                            {isRtl ? 'الكوبونات النشطة' : 'Active Coupons'}
                         </span>
                         <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
                             {stats?.active ?? coupons.filter((c) => c.is_active).length}
@@ -260,7 +324,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                 <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs flex items-center justify-between">
                     <div>
                         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Total Redemptions
+                            {isRtl ? 'إجمالي مرات الاستخدام' : 'Total Redemptions'}
                         </span>
                         <div className="text-2xl font-black text-foreground mt-1">
                             {stats?.totalRedemptions ?? 0}
@@ -286,7 +350,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                     : 'text-muted-foreground hover:text-foreground'
                             }`}
                         >
-                            All ({coupons.length})
+                            {isRtl ? `الكل (${coupons.length})` : `All (${coupons.length})`}
                         </button>
                         <button
                             type="button"
@@ -297,7 +361,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                     : 'text-muted-foreground hover:text-foreground'
                             }`}
                         >
-                            Active ({coupons.filter((c) => c.is_active).length})
+                            {isRtl ? `نشط (${coupons.filter((c) => c.is_active && !isCouponExpired(c)).length})` : `Active (${coupons.filter((c) => c.is_active && !isCouponExpired(c)).length})`}
                         </button>
                         <button
                             type="button"
@@ -308,7 +372,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                     : 'text-muted-foreground hover:text-foreground'
                             }`}
                         >
-                            Paused / Expired ({coupons.filter((c) => !c.is_active).length})
+                            {isRtl ? `متوقف / منتهي (${coupons.filter((c) => !c.is_active || isCouponExpired(c)).length})` : `Paused / Expired (${coupons.filter((c) => !c.is_active || isCouponExpired(c)).length})`}
                         </button>
                     </div>
 
@@ -319,7 +383,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Search code or title..."
+                            placeholder={isRtl ? 'بحث بالرمز أو العنوان...' : 'Search code or title...'}
                             className="ps-8.5 h-9 text-xs rounded-xl"
                         />
                     </div>
@@ -338,7 +402,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
             <div className="rounded-2xl border border-border/70 bg-card overflow-hidden shadow-xs">
                 <div className="overflow-x-auto">
                     <table className="w-full text-start text-xs">
-                        <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
+                        <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
                             <tr>
                                 <SortableHeader
                                     sortKey="code"
@@ -348,7 +412,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                 >
                                     {t('coupon.code')}
                                 </SortableHeader>
-                                <th className="py-3 px-4">Title / Name</th>
+                                <th className="py-3 px-4 text-start">{isRtl ? 'العنوان / الاسم' : 'Title / Name'}</th>
                                 <SortableHeader
                                     sortKey="discount_value"
                                     currentKey={sortKey}
@@ -357,14 +421,14 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                 >
                                     {t('coupon.discount_value')}
                                 </SortableHeader>
-                                <th className="py-3 px-4">{t('coupon.scope')}</th>
+                                <th className="py-3 px-4 text-start">{t('coupon.scope')}</th>
                                 <SortableHeader
                                     sortKey="min_order_amount"
                                     currentKey={sortKey}
                                     currentDirection={sortDirection}
                                     onSort={handleSort}
                                 >
-                                    Min. Order
+                                    {isRtl ? 'الحد الأدنى للطلب' : 'Min. Order'}
                                 </SortableHeader>
                                 <SortableHeader
                                     sortKey="times_used"
@@ -374,7 +438,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                 >
                                     {t('coupon.times_used')}
                                 </SortableHeader>
-                                <th className="py-3 px-4">{t('coupon.dates')}</th>
+                                <th className="py-3 px-4 text-start">{t('coupon.dates')}</th>
                                 <SortableHeader
                                     sortKey="is_active"
                                     currentKey={sortKey}
@@ -397,7 +461,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                 </tr>
                             ) : (
                                 sortedItems.map((c) => {
-                                    const isExpired = c.end_date && new Date(c.end_date) < new Date();
+                                    const isExpired = isCouponExpired(c);
                                     return (
                                         <tr key={c.id} className="hover:bg-muted/30 transition-colors">
                                             {/* Code & Copy button */}
@@ -409,8 +473,8 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                                     <button
                                                         type="button"
                                                         onClick={() => handleCopy(c.code)}
-                                                        className="text-muted-foreground hover:text-foreground p-1 transition-colors"
-                                                        title="Copy code"
+                                                        className="text-muted-foreground hover:text-foreground p-1 transition-colors cursor-pointer"
+                                                        title={isRtl ? 'نسخ الكود' : 'Copy code'}
                                                     >
                                                         {copiedCode === c.code ? (
                                                             <Check className="size-3 text-emerald-500" />
@@ -424,10 +488,10 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                             {/* Bilingual Name */}
                                             <td className="py-3.5 px-4">
                                                 <div className="font-semibold text-foreground">
-                                                    {c.name?.en || 'Promo Coupon'}
+                                                    {isRtl ? (c.name?.ar || c.name?.en) : (c.name?.en || 'Promo Coupon')}
                                                 </div>
-                                                <div className="text-[11px] text-muted-foreground font-arabic">
-                                                    {c.name?.ar || 'كوبون خصم'}
+                                                <div className="text-[11px] text-muted-foreground">
+                                                    {isRtl ? c.name?.en : c.name?.ar}
                                                 </div>
                                             </td>
 
@@ -436,17 +500,17 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                                 {c.discount_type === 'percentage' ? (
                                                     <div className="flex items-center gap-1 text-primary">
                                                         <Percent className="size-3.5" />
-                                                        <span>{Number(c.discount_value)}% OFF</span>
+                                                        <span>{Number(c.discount_value)}% {isRtl ? 'خصم' : 'OFF'}</span>
                                                     </div>
                                                 ) : (
                                                     <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                                                         <DollarSign className="size-3.5" />
-                                                        <span>${Number(c.discount_value).toFixed(2)} OFF</span>
+                                                        <span>{format(c.discount_value)} {isRtl ? 'خصم' : 'OFF'}</span>
                                                     </div>
                                                 )}
                                                 {c.max_discount_amount && (
                                                     <div className="text-[10px] text-muted-foreground font-normal">
-                                                        Up to ${Number(c.max_discount_amount).toFixed(2)}
+                                                        {isRtl ? 'بحد أقصى ' : 'Up to '}{format(c.max_discount_amount)}
                                                     </div>
                                                 )}
                                             </td>
@@ -456,12 +520,12 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                                 {c.store ? (
                                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted text-foreground text-[11px] font-medium border border-border/60">
                                                         <StoreIcon className="size-3 text-primary" />
-                                                        <span>{resolveBilingual(c.store.name, 'Store')}</span>
+                                                        <span>{resolveBilingual(c.store.name, isRtl ? 'متجر' : 'Store')}</span>
                                                     </span>
                                                 ) : (
                                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-bold">
                                                         <Globe className="size-3" />
-                                                        <span>Platform-Wide</span>
+                                                        <span>{isRtl ? 'على مستوى المنصة' : 'Platform-Wide'}</span>
                                                     </span>
                                                 )}
                                             </td>
@@ -469,9 +533,9 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                             {/* Min Order */}
                                             <td className="py-3.5 px-4 font-medium">
                                                 {Number(c.min_order_amount) > 0 ? (
-                                                    <span>${Number(c.min_order_amount).toFixed(2)}</span>
+                                                    <span>{format(c.min_order_amount)}</span>
                                                 ) : (
-                                                    <span className="text-muted-foreground">No min.</span>
+                                                    <span className="text-muted-foreground">{isRtl ? 'بدون حد أدنى' : 'No min.'}</span>
                                                 )}
                                             </td>
 
@@ -492,12 +556,12 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                                         <span>{c.end_date.slice(0, 10)}</span>
                                                         {isExpired && (
                                                             <span className="text-red-500 font-bold ms-1">
-                                                                (Expired)
+                                                                {isRtl ? '(منتهي)' : '(Expired)'}
                                                             </span>
                                                         )}
                                                     </div>
                                                 ) : (
-                                                    <span>No expiration</span>
+                                                    <span>{isRtl ? 'بدون تاريخ انتهاء' : 'No expiration'}</span>
                                                 )}
                                             </td>
 
@@ -505,8 +569,9 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                             <td className="py-3.5 px-4">
                                                 <button
                                                     type="button"
+                                                    disabled={togglingId === c.id}
                                                     onClick={() => toggleStatus(c)}
-                                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-all ${
+                                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-all disabled:opacity-50 ${
                                                         c.is_active && !isExpired
                                                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20'
                                                             : 'bg-muted text-muted-foreground border border-border/80 hover:bg-muted/80'
@@ -520,7 +585,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                                     ) : (
                                                         <>
                                                             <XCircle className="size-3" />
-                                                            <span>{isExpired ? 'Expired' : t('coupon.paused')}</span>
+                                                            <span>{isExpired ? (isRtl ? 'منتهي' : 'Expired') : t('coupon.paused')}</span>
                                                         </>
                                                     )}
                                                 </button>
@@ -530,20 +595,24 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                             <td className="py-3.5 px-4 text-end">
                                                 <div className="flex items-center justify-end gap-1">
                                                     <Button
+                                                        type="button"
                                                         size="sm"
                                                         variant="ghost"
                                                         onClick={() => openEditModal(c)}
                                                         className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
-                                                        title="Edit coupon"
+                                                        title={isRtl ? 'تعديل الكوبون' : 'Edit coupon'}
+                                                        aria-label={isRtl ? 'تعديل الكوبون' : 'Edit coupon'}
                                                     >
                                                         <Edit2 className="size-3.5" />
                                                     </Button>
                                                     <Button
+                                                        type="button"
                                                         size="sm"
                                                         variant="ghost"
-                                                        onClick={() => handleDelete(c)}
+                                                        onClick={() => setDeleteTargetCoupon(c)}
                                                         className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive cursor-pointer"
-                                                        title="Delete coupon"
+                                                        title={isRtl ? 'حذف الكوبون' : 'Delete coupon'}
+                                                        aria-label={isRtl ? 'حذف الكوبون' : 'Delete coupon'}
                                                     >
                                                         <Trash2 className="size-3.5" />
                                                     </Button>
@@ -566,7 +635,9 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                             {editingCoupon ? t('coupon.edit') : t('coupon.create')}
                         </DialogTitle>
                         <DialogDescription className="text-xs">
-                            Define promotional discount rules, store targeting, and redemption limits.
+                            {isRtl
+                                ? 'تحديد قواعد الخصم الترويجي، واستهداف المتاجر، وحدود الاستخدام.'
+                                : 'Define promotional discount rules, store targeting, and redemption limits.'}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -652,16 +723,18 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                 </Label>
                                 <select
                                     value={form.data.discount_type}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'discount_type',
-                                            e.target.value as 'percentage' | 'fixed_amount'
-                                        )
-                                    }
+                                    onChange={(e) => {
+                                        const val = e.target.value as 'percentage' | 'fixed_amount';
+                                        form.setData((prev) => ({
+                                            ...prev,
+                                            discount_type: val,
+                                            max_discount_amount: val === 'fixed_amount' ? '' : prev.max_discount_amount,
+                                        }));
+                                    }}
                                     className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
                                 >
-                                    <option value="percentage">Percentage (%)</option>
-                                    <option value="fixed_amount">Fixed Amount ($)</option>
+                                    <option value="percentage">{isRtl ? 'نسبة مئوية (%)' : 'Percentage (%)'}</option>
+                                    <option value="fixed_amount">{isRtl ? 'مبلغ ثابت (USD $)' : 'Fixed Amount (USD $)'}</option>
                                 </select>
                             </div>
 
@@ -689,7 +762,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
 
                             <div>
                                 <Label htmlFor="max_discount_amount" className="text-xs font-bold mb-1 block">
-                                    Max Cap ($)
+                                    {isRtl ? 'الحد الأقصى للخصم (USD $)' : 'Max Cap (USD $)'}
                                 </Label>
                                 <Input
                                     id="max_discount_amount"
@@ -702,6 +775,9 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                     placeholder="e.g. 50.00"
                                     className="text-xs h-9 disabled:opacity-50"
                                 />
+                                {form.errors.max_discount_amount && (
+                                    <p className="text-[11px] text-destructive mt-1">{form.errors.max_discount_amount}</p>
+                                )}
                             </div>
                         </div>
 
@@ -709,7 +785,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
                                 <Label htmlFor="min_order_amount" className="text-xs font-bold mb-1 block">
-                                    Min. Cart Subtotal ($)
+                                    {isRtl ? 'الحد الأدنى لقيمة السلة (USD $)' : 'Min. Cart Subtotal (USD $)'}
                                 </Label>
                                 <Input
                                     id="min_order_amount"
@@ -721,11 +797,14 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                     placeholder="0.00"
                                     className="text-xs h-9"
                                 />
+                                {form.errors.min_order_amount && (
+                                    <p className="text-[11px] text-destructive mt-1">{form.errors.min_order_amount}</p>
+                                )}
                             </div>
 
                             <div>
                                 <Label htmlFor="usage_limit_total" className="text-xs font-bold mb-1 block">
-                                    Total Limit
+                                    {isRtl ? 'إجمالي مرات الاستخدام' : 'Total Limit'}
                                 </Label>
                                 <Input
                                     id="usage_limit_total"
@@ -733,14 +812,17 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                     min="1"
                                     value={form.data.usage_limit_total}
                                     onChange={(e) => form.setData('usage_limit_total', e.target.value)}
-                                    placeholder="Leave empty for unlimited"
+                                    placeholder={isRtl ? 'اتركه فارغاً لعدد غير محدود' : 'Leave empty for unlimited'}
                                     className="text-xs h-9"
                                 />
+                                {form.errors.usage_limit_total && (
+                                    <p className="text-[11px] text-destructive mt-1">{form.errors.usage_limit_total}</p>
+                                )}
                             </div>
 
                             <div>
                                 <Label htmlFor="usage_limit_per_user" className="text-xs font-bold mb-1 block">
-                                    Per-User Limit
+                                    {isRtl ? 'مرات الاستخدام لكل مستخدم' : 'Per-User Limit'}
                                 </Label>
                                 <Input
                                     id="usage_limit_per_user"
@@ -752,6 +834,9 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                     className="text-xs h-9"
                                     required
                                 />
+                                {form.errors.usage_limit_per_user && (
+                                    <p className="text-[11px] text-destructive mt-1">{form.errors.usage_limit_per_user}</p>
+                                )}
                             </div>
                         </div>
 
@@ -769,10 +854,13 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                 <option value="">{t('coupon.all_stores')}</option>
                                 {stores.map((s) => (
                                     <option key={s.id} value={s.id}>
-                                        Specific Store: {resolveBilingual(s.name, 'Store')}
+                                        {isRtl ? 'متجر محدد: ' : 'Specific Store: '}{resolveBilingual(s.name, isRtl ? 'متجر' : 'Store')}
                                     </option>
                                 ))}
                             </select>
+                            {form.errors.store_id && (
+                                <p className="text-[11px] text-destructive mt-1">{form.errors.store_id}</p>
+                            )}
                         </div>
 
                         {/* Row 6: Validity Dates */}
@@ -788,6 +876,9 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                     onChange={(e) => form.setData('start_date', e.target.value)}
                                     className="text-xs h-9"
                                 />
+                                {form.errors.start_date && (
+                                    <p className="text-[11px] text-destructive mt-1">{form.errors.start_date}</p>
+                                )}
                             </div>
 
                             <div>
@@ -801,6 +892,9 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                     onChange={(e) => form.setData('end_date', e.target.value)}
                                     className="text-xs h-9"
                                 />
+                                {form.errors.end_date && (
+                                    <p className="text-[11px] text-destructive mt-1">{form.errors.end_date}</p>
+                                )}
                             </div>
                         </div>
 
@@ -846,7 +940,7 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                 className="size-4 rounded text-primary border-border focus:ring-primary"
                             />
                             <Label htmlFor="is_active" className="text-xs font-bold cursor-pointer">
-                                Active (immediately available for customer redemption)
+                                {isRtl ? 'نشط (متاح للاستخدام الفوري من العملاء)' : 'Active (immediately available for customer redemption)'}
                             </Label>
                         </div>
 
@@ -864,10 +958,30 @@ export default function AdminCoupons({ coupons = [], stores = [], stats }: Admin
                                 disabled={form.processing}
                                 className="text-xs font-bold cursor-pointer"
                             >
-                                {form.processing ? 'Saving...' : t('action.save')}
+                                {form.processing ? (isRtl ? 'جارٍ الحفظ...' : 'Saving...') : t('action.save')}
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete Coupon Confirmation */}
+            <Dialog open={deleteTargetCoupon !== null} onOpenChange={(open) => { if (!open && !isDeleting) setDeleteTargetCoupon(null); }}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{isRtl ? 'حذف الكوبون' : 'Delete Coupon'}</DialogTitle>
+                        <DialogDescription>
+                            {t('coupon.confirm_delete')} {deleteTargetCoupon ? `(${deleteTargetCoupon.code})` : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button type="button" variant="outline" onClick={() => setDeleteTargetCoupon(null)} disabled={isDeleting}>
+                            {t('action.cancel')}
+                        </Button>
+                        <Button type="button" variant="destructive" onClick={confirmDelete} disabled={isDeleting}>
+                            {isDeleting ? (isRtl ? 'جاري الحذف...' : 'Deleting...') : (isRtl ? 'تأكيد الحذف' : 'Delete')}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </PanelLayout>

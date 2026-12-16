@@ -38,8 +38,10 @@ class StoreController extends Controller
 
         if ($search) {
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
+                $q->where('name->en', 'like', "%{$search}%")
+                    ->orWhere('name->ar', 'like', "%{$search}%")
+                    ->orWhere('description->en', 'like', "%{$search}%")
+                    ->orWhere('description->ar', 'like', "%{$search}%");
             });
         }
 
@@ -96,8 +98,10 @@ class StoreController extends Controller
 
         if ($search = $request->query('q')) {
             $productQuery->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
+                $q->where('name->en', 'like', "%{$search}%")
+                    ->orWhere('name->ar', 'like', "%{$search}%")
+                    ->orWhere('description->en', 'like', "%{$search}%")
+                    ->orWhere('description->ar', 'like', "%{$search}%");
             });
         }
 

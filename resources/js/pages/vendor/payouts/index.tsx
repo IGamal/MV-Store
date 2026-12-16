@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -75,11 +76,13 @@ interface VendorPayoutsProps {
 }
 
 export default function VendorPayoutsIndex({ payouts = [], stores = [], activeStore, stats }: VendorPayoutsProps) {
-    const { t, resolveBilingual } = useLocale();
+    const { t, resolveBilingual, isRtl } = useLocale();
+    const { format, currency } = useCurrency();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const [formStoreId, setFormStoreId] = useState<number>(activeStore?.id || stores[0]?.id || 0);
+    const eligibleStore = stores.find((s) => Number(s.balance) >= 10) || activeStore || stores[0];
+    const [formStoreId, setFormStoreId] = useState<number>(eligibleStore?.id || 0);
     const [amount, setAmount] = useState('');
     const [paymentMethod, setPaymentMethod] = useState<'bank_transfer' | 'paypal' | 'wise' | 'crypto_usdt'>('bank_transfer');
     const [accountName, setAccountName] = useState('');
@@ -87,9 +90,11 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
     const [bankName, setBankName] = useState('');
     const [swift, setSwift] = useState('');
     const [notes, setNotes] = useState('');
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
     const selectedStore = stores.find((s) => s.id === formStoreId) || activeStore;
     const currentStoreBalance = Number(selectedStore?.balance || 0);
+    const anyStoreEligible = stores.length > 0 ? stores.some((s) => Number(s.balance) >= 10) : currentStoreBalance >= 10;
 
     const handleMaxAmount = () => {
         setAmount(currentStoreBalance.toFixed(2));
@@ -100,26 +105,27 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
         const numAmount = Number(amount);
 
         if (!formStoreId) {
-            toast.error('Please select a store.');
+            toast.error(isRtl ? 'يرجى اختيار المتجر.' : 'Please select a store.');
             return;
         }
 
         if (numAmount < 10) {
-            toast.error('Minimum withdrawal amount is $10.00.');
+            toast.error(isRtl ? 'الحد الأدنى لطلب السحب هو 10.00$.' : 'Minimum withdrawal amount is $10.00.');
             return;
         }
 
         if (numAmount > currentStoreBalance) {
-            toast.error('Withdrawal amount exceeds your available store balance.');
+            toast.error(isRtl ? 'مبلغ السحب يتجاوز رصيد المتجر المتاح لديك.' : 'Withdrawal amount exceeds your available store balance.');
             return;
         }
 
         if (!accountName.trim() || !accountNumber.trim()) {
-            toast.error('Please fill in the required account holder name and account/IBAN number.');
+            toast.error(isRtl ? 'يرجى ملء اسم صاحب الحساب ورقم الحساب أو الآيبان المطلوب.' : 'Please fill in the required account holder name and account/IBAN number.');
             return;
         }
 
         setIsSubmitting(true);
+        setFieldErrors({});
         router.post('/vendor/payouts', {
             store_id: formStoreId,
             amount: numAmount,
@@ -134,13 +140,36 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
         }, {
             preserveScroll: true,
             onFinish: () => setIsSubmitting(false),
-            onSuccess: () => {
-                setIsModalOpen(false);
-                setAmount('');
-                setNotes('');
-                toast.success('Payout request submitted successfully!');
+            onSuccess: (p: any) => {
+                if (!p?.props?.flash?.error) {
+                    setIsModalOpen(false);
+                    setAmount('');
+                    setNotes('');
+                    toast.success(isRtl ? 'تم تقديم طلب السحب بنجاح وهو قيد المراجعة!' : 'Payout request submitted successfully!');
+                }
+            },
+            onError: (errs) => {
+                setFieldErrors(errs as Record<string, string>);
+                toast.error((Object.values(errs)[0] as string) || (isRtl ? 'تعذّر تقديم طلب السحب.' : 'Failed to submit payout request.'));
             },
         });
+    };
+
+    const getPaymentMethodLabel = (method: string) => {
+        switch (method) {
+            case 'bank_transfer':
+                return isRtl ? 'تحويل بنكي' : 'Bank Transfer';
+            case 'wire_transfer':
+                return isRtl ? 'حوالة بنكية' : 'Wire Transfer';
+            case 'paypal':
+                return 'PayPal';
+            case 'wise':
+                return 'Wise';
+            case 'crypto_usdt':
+                return isRtl ? 'محفظة USDT' : 'Crypto USDT';
+            default:
+                return method.replace(/_/g, ' ');
+        }
     };
 
     const getStatusBadge = (status: string) => {
@@ -149,28 +178,28 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                 return (
                     <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 font-bold uppercase gap-1 text-[11px]">
                         <CheckCircle2 className="size-3" />
-                        <span>Completed</span>
+                        <span>{isRtl ? 'مكتمل' : 'Completed'}</span>
                     </Badge>
                 );
             case 'pending':
                 return (
                     <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 font-bold uppercase gap-1 text-[11px]">
                         <Clock className="size-3" />
-                        <span>In Review</span>
+                        <span>{isRtl ? 'قيد المراجعة' : 'In Review'}</span>
                     </Badge>
                 );
             case 'processing':
                 return (
                     <Badge variant="outline" className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 font-bold uppercase gap-1 text-[11px]">
                         <Wallet className="size-3" />
-                        <span>Processing</span>
+                        <span>{isRtl ? 'قيد التحويل' : 'Processing'}</span>
                     </Badge>
                 );
             case 'rejected':
                 return (
                     <Badge variant="outline" className="bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20 font-bold uppercase gap-1 text-[11px]">
                         <XCircle className="size-3" />
-                        <span>Rejected (Refunded)</span>
+                        <span>{isRtl ? 'مرفوض (تمت إعادة الرصيد)' : 'Rejected (Refunded)'}</span>
                     </Badge>
                 );
             default:
@@ -179,8 +208,8 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
     };
 
     return (
-        <PanelLayout variant="vendor" title="Storefront Payouts">
-            <Head title="Payouts & Withdrawals - Vendor Portal" />
+        <PanelLayout variant="vendor" title={isRtl ? 'سحوبات ومستحقات المتاجر' : 'Storefront Payouts'}>
+            <Head title={isRtl ? 'المستحقات والسحوبات المالية - بوابة التاجر' : 'Payouts & Withdrawals - Vendor Portal'} />
 
             <div className="space-y-6">
                 {/* Header */}
@@ -188,20 +217,26 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
                             <Wallet className="size-6 text-primary" />
-                            <span>Withdrawals & Payouts</span>
+                            <span>{isRtl ? 'المستحقات والسحوبات المالية' : 'Withdrawals & Payouts'}</span>
                         </h1>
                         <p className="text-sm text-muted-foreground mt-0.5">
-                            Request store revenue withdrawals directly to your verified bank or payment account.
+                            {isRtl
+                                ? 'طلب سحب أرباح متاجرك مباشرة إلى حسابك البنكي أو وسيلة الدفع المعتمدة.'
+                                : 'Request store revenue withdrawals directly to your verified bank or payment account.'}
                         </p>
                     </div>
 
                     <Button
-                        onClick={() => setIsModalOpen(true)}
+                        type="button"
+                        onClick={() => {
+                            setFieldErrors({});
+                            setIsModalOpen(true);
+                        }}
                         className="gap-1.5 font-semibold bg-primary text-primary-foreground shadow-xs cursor-pointer"
-                        disabled={currentStoreBalance < 10}
+                        disabled={!anyStoreEligible}
                     >
                         <Plus className="size-4" />
-                        <span>Request Payout</span>
+                        <span>{isRtl ? 'طلب سحب رصيد' : 'Request Payout'}</span>
                     </Button>
                 </div>
 
@@ -211,12 +246,14 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                         <div>
                             <div className="text-xs text-muted-foreground font-semibold flex items-center gap-1.5">
                                 <DollarSign className="size-4 text-emerald-600 dark:text-emerald-400" />
-                                <span>Available Store Balance</span>
+                                <span>{isRtl ? 'رصيد المتجر المتاح' : 'Available Store Balance'}</span>
                             </div>
                             <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-                                ${stats.availableBalance.toFixed(2)}
+                                {format(stats.availableBalance)}
                             </div>
-                            <div className="text-[11px] text-muted-foreground mt-0.5">Ready for withdrawal</div>
+                            <div className="text-[11px] text-muted-foreground mt-0.5">
+                                {isRtl ? 'جاهز للسحب الفوري' : 'Ready for withdrawal'}
+                            </div>
                         </div>
                     </div>
 
@@ -224,12 +261,14 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                         <div>
                             <div className="text-xs text-muted-foreground font-semibold flex items-center gap-1.5">
                                 <Clock className="size-4 text-amber-500" />
-                                <span>Pending Approval</span>
+                                <span>{isRtl ? 'قيد المراجعة والموافقة' : 'Pending Approval'}</span>
                             </div>
                             <div className="text-2xl font-bold text-foreground mt-1">
-                                ${stats.pendingPayouts.toFixed(2)}
+                                {format(stats.pendingPayouts)}
                             </div>
-                            <div className="text-[11px] text-muted-foreground mt-0.5">Under administrator review</div>
+                            <div className="text-[11px] text-muted-foreground mt-0.5">
+                                {isRtl ? 'قيد مراجعة وتدقيق الإدارة' : 'Under administrator review'}
+                            </div>
                         </div>
                     </div>
 
@@ -237,12 +276,14 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                         <div>
                             <div className="text-xs text-muted-foreground font-semibold flex items-center gap-1.5">
                                 <CheckCircle2 className="size-4 text-primary" />
-                                <span>Total Paid Out</span>
+                                <span>{isRtl ? 'إجمالي المبالغ المسحوبة' : 'Total Paid Out'}</span>
                             </div>
                             <div className="text-2xl font-bold text-foreground mt-1">
-                                ${stats.totalWithdrawn.toFixed(2)}
+                                {format(stats.totalWithdrawn)}
                             </div>
-                            <div className="text-[11px] text-muted-foreground mt-0.5">Lifetime transferred earnings</div>
+                            <div className="text-[11px] text-muted-foreground mt-0.5">
+                                {isRtl ? 'إجمالي الأرباح المحولة' : 'Lifetime transferred earnings'}
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -253,10 +294,12 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                         <div>
                             <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                                 <FileText className="size-4 text-primary" />
-                                <span>Payout Requests History ({payouts.length})</span>
+                                <span>{isRtl ? `سجل طلبات السحب (${payouts.length})` : `Payout Requests History (${payouts.length})`}</span>
                             </h2>
                             <p className="text-xs text-muted-foreground">
-                                Complete timeline of your withdrawal requests and settlements.
+                                {isRtl
+                                    ? 'الجدول الزمني الكامل لطلبات السحب والتحويلات المالية الخاصة بمتجرك.'
+                                    : 'Complete timeline of your withdrawal requests and settlements.'}
                             </p>
                         </div>
                     </div>
@@ -265,25 +308,27 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                         <table className="w-full text-xs text-start">
                             <thead className="bg-muted/40 border-b border-border/60 text-muted-foreground font-semibold uppercase text-[11px]">
                                 <tr>
-                                    <th className="py-3 px-4 text-start">Request #</th>
-                                    <th className="py-3 px-4 text-start">Storefront</th>
-                                    <th className="py-3 px-4 text-start">Date</th>
-                                    <th className="py-3 px-4 text-start">Amount</th>
-                                    <th className="py-3 px-4 text-start">Method & Account</th>
-                                    <th className="py-3 px-4 text-center">Status</th>
-                                    <th className="py-3 px-4 text-start">Admin Remarks / Ref</th>
+                                    <th className="py-3 px-4 text-start">{isRtl ? 'رقم الطلب' : 'Request #'}</th>
+                                    <th className="py-3 px-4 text-start">{isRtl ? 'المتجر' : 'Storefront'}</th>
+                                    <th className="py-3 px-4 text-start">{isRtl ? 'التاريخ' : 'Date'}</th>
+                                    <th className="py-3 px-4 text-start">{isRtl ? 'المبلغ' : 'Amount'}</th>
+                                    <th className="py-3 px-4 text-start">{isRtl ? 'طريقة وحساب التحويل' : 'Method & Account'}</th>
+                                    <th className="py-3 px-4 text-center">{isRtl ? 'الحالة' : 'Status'}</th>
+                                    <th className="py-3 px-4 text-start">{isRtl ? 'ملاحظات الإدارة / المرجع' : 'Admin Remarks / Ref'}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border/60">
                                 {payouts.length === 0 ? (
                                     <tr>
                                         <td colSpan={7} className="py-12 text-center text-muted-foreground">
-                                            No payout requests submitted yet. Click "Request Payout" above once your store has completed sales.
+                                            {isRtl
+                                                ? 'لم يتم تقديم أي طلبات سحب حتى الآن. انقر على "طلب سحب رصيد" أعلاه عند إتمام مبيعات في متجرك.'
+                                                : 'No payout requests submitted yet. Click "Request Payout" above once your store has completed sales.'}
                                         </td>
                                     </tr>
                                 ) : (
                                     payouts.map((po) => {
-                                        const storeName = po.store ? (typeof po.store.name === 'object' ? resolveBilingual(po.store.name) : po.store.name) : 'Store';
+                                        const storeName = po.store ? (typeof po.store.name === 'object' ? resolveBilingual(po.store.name) : po.store.name) : (isRtl ? 'المتجر' : 'Store');
 
                                         return (
                                             <tr key={po.id} className="hover:bg-muted/20 transition-colors">
@@ -297,18 +342,21 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                                                     </div>
                                                 </td>
                                                 <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">
-                                                    {new Date(po.created_at).toLocaleDateString()}
+                                                    {new Date(po.created_at).toLocaleDateString(isRtl ? 'ar-EG' : undefined)}
                                                 </td>
                                                 <td className="py-3.5 px-4 font-bold text-foreground text-sm">
-                                                    ${Number(po.amount).toFixed(2)}
+                                                    {format(po.amount)}
                                                 </td>
                                                 <td className="py-3.5 px-4">
                                                     <div className="space-y-0.5">
                                                         <span className="font-semibold text-foreground uppercase tracking-wider text-[10px]">
-                                                            {po.payment_method.replace(/_/g, ' ')}
+                                                            {getPaymentMethodLabel(po.payment_method)}
                                                         </span>
                                                         <div className="text-[11px] text-muted-foreground">
-                                                            {po.payout_details?.account_name} ({po.payout_details?.account_number_or_iban})
+                                                            {po.payout_details?.account_name}
+                                                            {po.payout_details?.account_number_or_iban && (
+                                                                <> (<span dir="ltr" className="inline-block font-mono">{po.payout_details.account_number_or_iban}</span>)</>
+                                                            )}
                                                         </div>
                                                         {po.payout_details?.bank_name_or_platform && (
                                                             <div className="text-[10px] text-muted-foreground">
@@ -323,7 +371,7 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                                                 <td className="py-3.5 px-4 text-xs text-muted-foreground max-w-xs">
                                                     {po.transaction_reference && (
                                                         <div className="font-mono text-[11px] text-foreground font-semibold">
-                                                            Ref: {po.transaction_reference}
+                                                            {isRtl ? 'المرجع:' : 'Ref:'} <span dir="ltr" className="inline-block">{po.transaction_reference}</span>
                                                         </div>
                                                     )}
                                                     {po.admin_notes && (
@@ -351,10 +399,12 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <Wallet className="size-5 text-primary" />
-                            <span>Request Storefront Payout</span>
+                            <span>{isRtl ? 'طلب سحب رصيد المتجر' : 'Request Storefront Payout'}</span>
                         </DialogTitle>
                         <DialogDescription>
-                            Withdraw available earnings from your store balance. Minimum request is $10.00.
+                            {isRtl
+                                ? 'سحب الأرباح المتاحة من رصيد متجرك. الحد الأدنى للطلب هو 10.00$.'
+                                : 'Withdraw available earnings from your store balance. Minimum request is $10.00.'}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -362,7 +412,9 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                         {/* Store Selection if multiple */}
                         {stores.length > 1 && (
                             <div className="space-y-1.5">
-                                <label className="text-xs font-semibold text-foreground">Select Storefront *</label>
+                                <label className="text-xs font-semibold text-foreground">
+                                    {isRtl ? 'اختر المتجر *' : 'Select Storefront *'}
+                                </label>
                                 <select
                                     value={formStoreId}
                                     onChange={(e) => setFormStoreId(Number(e.target.value))}
@@ -370,7 +422,7 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                                 >
                                     {stores.map((st) => (
                                         <option key={st.id} value={st.id}>
-                                            {typeof st.name === 'object' ? resolveBilingual(st.name) : st.name} (Balance: ${Number(st.balance).toFixed(2)})
+                                            {typeof st.name === 'object' ? resolveBilingual(st.name) : st.name} ({isRtl ? 'الرصيد:' : 'Balance:'} {format(st.balance)})
                                         </option>
                                     ))}
                                 </select>
@@ -379,14 +431,16 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
 
                         {/* Amount */}
                         <div className="space-y-1.5">
-                            <div className="flex items-center justify-between">
-                                <label className="text-xs font-semibold text-foreground">Withdrawal Amount ($) *</label>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <label className="text-xs font-semibold text-foreground">
+                                    {isRtl ? 'مبلغ السحب (USD $) *' : 'Withdrawal Amount (USD $) *'}
+                                </label>
                                 <button
                                     type="button"
                                     onClick={handleMaxAmount}
-                                    className="text-[11px] text-primary hover:underline font-semibold"
+                                    className="text-[11px] text-primary hover:underline font-semibold cursor-pointer"
                                 >
-                                    Use Max (${currentStoreBalance.toFixed(2)})
+                                    {isRtl ? `استخدام الرصيد الأقصى ($${currentStoreBalance.toFixed(2)})` : `Use Max ($${currentStoreBalance.toFixed(2)})`}
                                 </button>
                             </div>
                             <Input
@@ -394,22 +448,27 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                                 step="0.01"
                                 min="10"
                                 max={currentStoreBalance}
+                                dir="ltr"
                                 value={amount}
                                 onChange={(e) => setAmount(e.target.value)}
-                                placeholder="e.g. 250.00"
+                                placeholder={isRtl ? 'مثال: 250.00' : 'e.g. 250.00'}
                                 required
                             />
+                            {fieldErrors.amount && <p className="text-[11px] text-destructive">{fieldErrors.amount}</p>}
+                            {fieldErrors.store_id && <p className="text-[11px] text-destructive">{fieldErrors.store_id}</p>}
                         </div>
 
                         {/* Payment Method */}
                         <div className="space-y-1.5">
-                            <label className="text-xs font-semibold text-foreground">Payment Method *</label>
+                            <label className="text-xs font-semibold text-foreground">
+                                {isRtl ? 'طريقة الاستلام والتحويل *' : 'Payment Method *'}
+                            </label>
                             <select
                                 value={paymentMethod}
                                 onChange={(e) => setPaymentMethod(e.target.value as any)}
                                 className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs font-medium focus:ring-1 focus:ring-primary"
                             >
-                                <option value="bank_transfer">Direct Bank Transfer / Wire (ACH/SWIFT)</option>
+                                <option value="bank_transfer">{isRtl ? 'تحويل بنكي مباشر (ACH/SWIFT/آيبان)' : 'Direct Bank Transfer / Wire (ACH/SWIFT)'}</option>
                                 <option value="paypal">PayPal</option>
                                 <option value="wise">Wise (TransferWise)</option>
                                 <option value="crypto_usdt">Crypto USDT (TRC-20 / ERC-20)</option>
@@ -419,13 +478,15 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                         {/* Account Name */}
                         <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-foreground">
-                                {paymentMethod === 'paypal' ? 'PayPal Full Name *' : 'Account Beneficiary Name *'}
+                                {paymentMethod === 'paypal'
+                                    ? (isRtl ? 'اسم صاحب حساب بايبال *' : 'PayPal Full Name *')
+                                    : (isRtl ? 'اسم المستفيد / صاحب الحساب البنكي *' : 'Account Beneficiary Name *')}
                             </label>
                             <Input
                                 type="text"
                                 value={accountName}
                                 onChange={(e) => setAccountName(e.target.value)}
-                                placeholder="e.g. John Doe / Apex Labs LLC"
+                                placeholder={isRtl ? 'مثال: محمد أحمد / شركة الأفق' : 'e.g. John Doe / Apex Labs LLC'}
                                 required
                             />
                         </div>
@@ -434,14 +495,14 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                         <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-foreground">
                                 {paymentMethod === 'paypal'
-                                    ? 'PayPal Email Address *'
-                                    : (paymentMethod === 'crypto_usdt' ? 'USDT Wallet Address *' : 'IBAN or Account Number *')}
+                                    ? (isRtl ? 'البريد الإلكتروني لحساب بايبال *' : 'PayPal Email Address *')
+                                    : (paymentMethod === 'crypto_usdt' ? (isRtl ? 'عنوان محفظة USDT *' : 'USDT Wallet Address *') : (isRtl ? 'رقم الآيبان IBAN أو رقم الحساب *' : 'IBAN or Account Number *'))}
                             </label>
                             <Input
                                 type="text"
                                 value={accountNumber}
                                 onChange={(e) => setAccountNumber(e.target.value)}
-                                placeholder={paymentMethod === 'paypal' ? 'payouts@mybusiness.com' : 'IBAN / Account Number'}
+                                placeholder={paymentMethod === 'paypal' ? 'payouts@mybusiness.com' : (isRtl ? 'رقم الآيبان أو الحساب البنكي' : 'IBAN / Account Number')}
                                 required
                             />
                         </div>
@@ -450,21 +511,21 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                         {(paymentMethod === 'bank_transfer' || paymentMethod === 'wise') && (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
-                                    <label className="text-xs font-semibold text-foreground">Bank Name</label>
+                                    <label className="text-xs font-semibold text-foreground">{isRtl ? 'اسم البنك' : 'Bank Name'}</label>
                                     <Input
                                         type="text"
                                         value={bankName}
                                         onChange={(e) => setBankName(e.target.value)}
-                                        placeholder="e.g. Chase / HSBC"
+                                        placeholder={isRtl ? 'مثال: بنك الراجحي / الأهلي / HSBC' : 'e.g. Chase / Al Rajhi / HSBC'}
                                     />
                                 </div>
                                 <div className="space-y-1.5">
-                                    <label className="text-xs font-semibold text-foreground">SWIFT / BIC / Routing</label>
+                                    <label className="text-xs font-semibold text-foreground">{isRtl ? 'رمز السويفت SWIFT / BIC' : 'SWIFT / BIC / Routing'}</label>
                                     <Input
                                         type="text"
                                         value={swift}
                                         onChange={(e) => setSwift(e.target.value)}
-                                        placeholder="e.g. CHASUS33"
+                                        placeholder={isRtl ? 'مثال: RJHISA22' : 'e.g. RJHISA22'}
                                     />
                                 </div>
                             </div>
@@ -472,12 +533,14 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
 
                         {/* Notes */}
                         <div className="space-y-1.5">
-                            <label className="text-xs font-semibold text-foreground">Additional Notes (Optional)</label>
+                            <label className="text-xs font-semibold text-foreground">
+                                {isRtl ? 'ملاحظات إضافية للقسم المالي (اختياري)' : 'Additional Notes (Optional)'}
+                            </label>
                             <Textarea
                                 rows={2}
                                 value={notes}
                                 onChange={(e) => setNotes(e.target.value)}
-                                placeholder="Any special transfer instructions for the financial team..."
+                                placeholder={isRtl ? 'أي تعليمات تحويل خاصة للمسؤول المالي...' : 'Any special transfer instructions for the financial team...'}
                             />
                         </div>
 
@@ -488,14 +551,16 @@ export default function VendorPayoutsIndex({ payouts = [], stores = [], activeSt
                                 onClick={() => setIsModalOpen(false)}
                                 disabled={isSubmitting}
                             >
-                                Cancel
+                                {isRtl ? 'إلغاء' : 'Cancel'}
                             </Button>
                             <Button
                                 type="submit"
                                 disabled={isSubmitting}
                                 className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                             >
-                                {isSubmitting ? 'Submitting...' : 'Confirm & Submit Payout'}
+                                {isSubmitting
+                                    ? (isRtl ? 'جاري التقديم...' : 'Submitting...')
+                                    : (isRtl ? 'تأكيد وتقديم طلب السحب' : 'Confirm & Submit Payout')}
                             </Button>
                         </DialogFooter>
                     </form>

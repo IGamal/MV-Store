@@ -19,6 +19,7 @@ class VendorDisputeController extends Controller
     {
         $user = $request->user();
         $storeIds = $user->stores()->pluck('id')->toArray();
+        $selectedDisputeId = $request->query('dispute');
 
         $disputes = OrderDispute::with([
             'order:id,order_number,total,status',
@@ -31,7 +32,23 @@ class VendorDisputeController extends Controller
 
         return Inertia::render('vendor/disputes/index', [
             'disputes' => $disputes,
+            'selectedDisputeId' => $selectedDisputeId ? (int) $selectedDisputeId : null,
         ]);
+    }
+
+    /**
+     * Show / redirect to specific dispute response view.
+     */
+    public function show(Request $request, OrderDispute $dispute): RedirectResponse
+    {
+        $user = $request->user();
+        $storeIds = $user->stores()->pluck('id')->toArray();
+
+        if (!in_array($dispute->store_id, $storeIds)) {
+            abort(403, 'Unauthorized dispute action.');
+        }
+
+        return redirect()->route('vendor.disputes.index', ['dispute' => $dispute->id]);
     }
 
     /**
@@ -46,6 +63,13 @@ class VendorDisputeController extends Controller
             abort(403, 'Unauthorized dispute action.');
         }
 
+        $isAr = app()->getLocale() === 'ar';
+        if (in_array($dispute->status, ['resolved_refund', 'resolved_rejected', 'closed'], true)) {
+            return back()->with('error', $isAr
+                ? 'لا يمكن الرد على نزاع تم حله أو إغلاقه بالفعل.'
+                : 'Cannot reply to a dispute that has already been resolved or closed.');
+        }
+
         $validated = $request->validate([
             'vendor_reply' => ['required', 'string', 'max:3000'],
         ]);
@@ -53,9 +77,11 @@ class VendorDisputeController extends Controller
         $dispute->update([
             'vendor_reply' => $validated['vendor_reply'],
             'vendor_replied_at' => now(),
-            'status' => 'vendor_replied',
+            'status' => $dispute->status === 'escalated' ? 'escalated' : 'vendor_replied',
         ]);
 
-        return back()->with('success', 'Your response to the dispute has been registered.');
+        return back()->with('success', $isAr
+            ? 'تم تسجيل ردك على النزاع بنجاح.'
+            : 'Your response to the dispute has been registered.');
     }
 }

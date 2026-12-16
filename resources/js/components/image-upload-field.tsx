@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Upload, X, Image as ImageIcon, Link as LinkIcon, Loader2, RefreshCw } from 'lucide-react';
+import { useLocale } from '@/hooks/use-locale';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,6 +15,7 @@ interface ImageUploadFieldProps {
     hint?: string;
     error?: string;
     required?: boolean;
+    uploadUrl?: string;
 }
 
 export function ImageUploadField({
@@ -26,7 +28,9 @@ export function ImageUploadField({
     hint,
     error,
     required = false,
+    uploadUrl,
 }: ImageUploadFieldProps) {
+    const { isRtl } = useLocale();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
     const [uploadError, setUploadError] = useState<string | null>(null);
@@ -52,12 +56,12 @@ export function ImageUploadField({
 
     const handleFileSelected = async (file: File) => {
         if (!file.type.startsWith('image/')) {
-            setUploadError('Please select a valid image file (PNG, JPG, WEBP, GIF, SVG).');
+            setUploadError(isRtl ? 'يرجى اختيار ملف صورة صالح (PNG, JPG, WEBP, GIF, SVG).' : 'Please select a valid image file (PNG, JPG, WEBP, GIF, SVG).');
             return;
         }
 
         if (file.size > 5 * 1024 * 1024) {
-            setUploadError('Image size must be less than 5MB.');
+            setUploadError(isRtl ? 'يجب أن يكون حجم الصورة أقل من 5 ميجابايت.' : 'Image size must be less than 5MB.');
             return;
         }
 
@@ -68,8 +72,14 @@ export function ImageUploadField({
         formData.append('image', file);
         formData.append('folder', folder);
 
+        const resolvedUploadUrl =
+            uploadUrl ||
+            (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+                ? '/admin/upload-image'
+                : '/vendor/upload-image');
+
         try {
-            const res = await fetch('/vendor/upload-image', {
+            const res = await fetch(resolvedUploadUrl, {
                 method: 'POST',
                 headers: {
                     'X-CSRF-TOKEN': getCsrfToken(),
@@ -125,7 +135,7 @@ export function ImageUploadField({
                                 : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
-                        Upload File
+                        {isRtl ? 'رفع ملف' : 'Upload File'}
                     </button>
                     <span className="text-muted-foreground/40">|</span>
                     <button
@@ -137,7 +147,7 @@ export function ImageUploadField({
                                 : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
-                        Image URL
+                        {isRtl ? 'رابط صورة' : 'Image URL'}
                     </button>
                 </div>
             </div>
@@ -179,7 +189,7 @@ export function ImageUploadField({
                         <div className="flex items-center gap-2">
                             <span className="text-xs font-semibold text-foreground truncate">{label}</span>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                                Set
+                                {isRtl ? 'تم التعيين' : 'Set'}
                             </span>
                         </div>
                         <p className="text-[11px] text-muted-foreground truncate max-w-xs">{value}</p>
@@ -194,7 +204,7 @@ export function ImageUploadField({
                                 className="h-7 text-xs rounded-lg gap-1 cursor-pointer"
                             >
                                 <RefreshCw className={`size-3 ${uploading ? 'animate-spin' : ''}`} />
-                                <span>Change Image</span>
+                                <span>{isRtl ? 'تغيير الصورة' : 'Change Image'}</span>
                             </Button>
                             <Button
                                 type="button"
@@ -204,7 +214,7 @@ export function ImageUploadField({
                                 className="h-7 text-xs text-destructive hover:bg-destructive/10 rounded-lg gap-1 cursor-pointer"
                             >
                                 <X className="size-3" />
-                                <span>Remove</span>
+                                <span>{isRtl ? 'إزالة' : 'Remove'}</span>
                             </Button>
                         </div>
                     </div>
@@ -227,7 +237,7 @@ export function ImageUploadField({
                     {uploading ? (
                         <div className="py-3 flex flex-col items-center justify-center gap-2">
                             <Loader2 className="size-6 text-primary animate-spin" />
-                            <p className="text-xs font-semibold text-foreground">Uploading image...</p>
+                            <p className="text-xs font-semibold text-foreground">{isRtl ? 'جاري رفع الصورة...' : 'Uploading image...'}</p>
                         </div>
                     ) : (
                         <div className="py-2 flex flex-col items-center justify-center gap-1.5">
@@ -235,10 +245,10 @@ export function ImageUploadField({
                                 <Upload className="size-5" />
                             </div>
                             <div className="text-xs font-semibold text-foreground">
-                                Click or drag & drop to upload {label.toLowerCase()}
+                                {isRtl ? `اضغط أو اسحب الملف هنا لرفع ${label}` : `Click or drag & drop to upload ${label.toLowerCase()}`}
                             </div>
                             <p className="text-[11px] text-muted-foreground">
-                                Supports PNG, JPG, WEBP, GIF, SVG up to 5MB
+                                {isRtl ? 'يدعم PNG، JPG، WEBP، GIF، SVG حتى 5 ميجابايت' : 'Supports PNG, JPG, WEBP, GIF, SVG up to 5MB'}
                             </p>
                         </div>
                     )}

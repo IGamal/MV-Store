@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
+import { PaginationBar } from '@/components/pagination-bar';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -15,16 +17,15 @@ import {
     Package,
     ArrowRight,
     ArrowLeft,
-    Filter,
     Flame,
-    Ticket,
     ExternalLink,
+    Sparkles,
 } from 'lucide-react';
 
 interface SupportChatRow {
     id: number;
     subject: string;
-    category: string;
+    category?: string | null;
     status: 'open' | 'in_progress' | 'resolved' | 'closed';
     priority: 'low' | 'medium' | 'high' | 'urgent';
     guest_name?: string | null;
@@ -46,11 +47,14 @@ interface CSDashboardProps {
         links: { url?: string | null; label: string; active: boolean }[];
     };
     stats: {
-        open: number;
+        active: number;
         in_progress: number;
+        open: number;
         resolved: number;
         total: number;
-        mine: number;
+        unassigned_queue: number;
+        global_open: number;
+        global_total: number;
     };
     filters: {
         status: string;
@@ -61,8 +65,14 @@ interface CSDashboardProps {
 
 export default function CSDashboard({ chats, stats, filters }: CSDashboardProps) {
     const { t, isRtl } = useLocale();
+    const { format } = useCurrency();
     const [searchQuery, setSearchQuery] = useState(filters.q || '');
     const [priorityFilter, setPriorityFilter] = useState(filters.priority || 'all');
+
+    useEffect(() => {
+        setSearchQuery(filters.q || '');
+        setPriorityFilter(filters.priority || 'all');
+    }, [filters.q, filters.priority]);
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
@@ -102,12 +112,6 @@ export default function CSDashboard({ chats, stats, filters }: CSDashboardProps)
         );
     };
 
-    const handleQuickAssign = (e: React.MouseEvent, chatId: number) => {
-        e.preventDefault();
-        e.stopPropagation();
-        router.patch(`/cs/chats/${chatId}/assign`, {}, { preserveScroll: true });
-    };
-
     const getPriorityBadge = (p: string) => {
         switch (p) {
             case 'urgent':
@@ -138,6 +142,36 @@ export default function CSDashboard({ chats, stats, filters }: CSDashboardProps)
                     </span>
                 );
         }
+    };
+
+    const getCategoryLabel = (category?: string | null) => {
+        if (!isRtl) return (category || 'general').replace(/_/g, ' ');
+        switch (category) {
+            case 'order_inquiry':
+                return 'استفسار عن طلب';
+            case 'refund_return':
+            case 'returns':
+                return 'مرتجع واسترداد';
+            case 'payment':
+                return 'الدفع والتحصيل';
+            case 'shipping':
+                return 'الشحن والتوصيل';
+            case 'technical':
+                return 'مشكلة تقنية';
+            case 'general':
+            default:
+                return 'عام / استفسار عام';
+        }
+    };
+
+    const localizeSubject = (subject: string) => {
+        if (!isRtl || !subject) return subject;
+        const inquiryMatch = subject.match(/^Inquiry on Order #([A-Za-z0-9\-]+)(?:\s*\((.*?)\))?/i);
+        if (inquiryMatch) {
+            const storePart = inquiryMatch[2] ? ` (${inquiryMatch[2]})` : '';
+            return `استفسار بخصوص الطلب #${inquiryMatch[1]}${storePart}`;
+        }
+        return subject;
     };
 
     const getStatusBadge = (status: string) => {
@@ -174,45 +208,85 @@ export default function CSDashboard({ chats, stats, filters }: CSDashboardProps)
     };
 
     return (
-        <PanelLayout variant="cs" openChatsCount={stats.open}>
-            <Head title={t('cs.title')} />
+        <PanelLayout variant="cs" openChatsCount={stats.unassigned_queue}>
+            <Head title={t('cs.dashboard_title', 'My Accepted Chats')} />
 
             <div className="space-y-6">
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-black tracking-tight text-foreground">
-                            {t('cs.title')}
-                        </h1>
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-2xl font-black tracking-tight text-foreground">
+                                {t('cs.dashboard_title', 'My Accepted Chats')}
+                            </h1>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
+                                <UserCheck className="size-3" />
+                                <span>{stats.active} {isRtl ? 'نشط' : 'Active'}</span>
+                            </span>
+                        </div>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                            {t('cs.subtitle')}
+                            {t('cs.dashboard_subtitle', 'Customer inquiries currently accepted and actively handled by you.')}
                         </p>
                     </div>
 
-                    <Button asChild className="rounded-xl font-bold text-xs gap-2">
-                        <Link href="/cs/orders">
-                            <Search className="size-3.5" />
-                            <span>{t('cs.order_lookup')}</span>
-                        </Link>
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <Button asChild variant="outline" className="rounded-xl font-bold text-xs gap-2">
+                            <Link href="/cs/chats">
+                                <MessageSquare className="size-3.5" />
+                                <span>{t('cs.all_chats', 'All Chats')}</span>
+                            </Link>
+                        </Button>
+                        <Button asChild className="rounded-xl font-bold text-xs gap-2">
+                            <Link href="/cs/orders">
+                                <Search className="size-3.5" />
+                                <span>{t('cs.order_lookup')}</span>
+                            </Link>
+                        </Button>
+                    </div>
                 </div>
+
+                {/* Unassigned Queue Banner Alert */}
+                {stats.unassigned_queue > 0 && (
+                    <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                        <div className="flex items-center gap-3">
+                            <div className="size-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                                <Clock className="size-5 animate-pulse" />
+                            </div>
+                            <div>
+                                <h4 className="text-xs font-bold text-foreground">
+                                    {stats.unassigned_queue} {stats.unassigned_queue === 1 ? (isRtl ? 'محادثة في قائمة الانتظار العامة' : 'chat is waiting in the unassigned queue') : (isRtl ? 'محادثات في قائمة الانتظار العامة' : 'chats are waiting in the unassigned queue')}
+                                </h4>
+                                <p className="text-[11px] text-muted-foreground mt-0.5">
+                                    {isRtl ? 'العملاء في انتظار المساعدة. تصفح قائمة الانتظار لقبول محادثات جديدة.' : 'Customers are waiting for assistance. Browse the queue to accept new conversations.'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <Button asChild size="sm" className="rounded-xl font-bold text-xs shrink-0 bg-amber-600 hover:bg-amber-700 text-white shadow-xs">
+                            <Link href="/cs/chats?status=unassigned">
+                                <span>{t('cs.go_to_all_chats', 'Browse Support Queue')}</span>
+                                {isRtl ? <ArrowLeft className="size-3.5 ms-1.5" /> : <ArrowRight className="size-3.5 ms-1.5" />}
+                            </Link>
+                        </Button>
+                    </div>
+                )}
 
                 {/* 1. Quick Stats Cards */}
                 <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-4">
                     <div className="p-4 rounded-2xl bg-card border border-border/80 shadow-2xs">
                         <div className="flex items-center justify-between mb-2">
                             <span className="text-xs font-semibold text-muted-foreground">
-                                {t('cs.open_tickets')}
+                                {t('cs.filter_active', 'Active Queue')}
                             </span>
-                            <div className="size-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-                                <Clock className="size-4" />
+                            <div className="size-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                                <UserCheck className="size-4" />
                             </div>
                         </div>
-                        <div className="text-2xl font-black text-amber-600 dark:text-amber-400">
-                            {stats.open}
+                        <div className="text-2xl font-black text-primary">
+                            {stats.active}
                         </div>
                         <span className="text-[10px] text-muted-foreground mt-0.5 block">
-                            Waiting for response
+                            {isRtl ? 'مُسندة إليك' : 'Assigned to you'}
                         </span>
                     </div>
 
@@ -229,24 +303,7 @@ export default function CSDashboard({ chats, stats, filters }: CSDashboardProps)
                             {stats.in_progress}
                         </div>
                         <span className="text-[10px] text-muted-foreground mt-0.5 block">
-                            Active discussions
-                        </span>
-                    </div>
-
-                    <div className="p-4 rounded-2xl bg-card border border-border/80 shadow-2xs">
-                        <div className="flex items-center justify-between mb-2">
-                            <span className="text-xs font-semibold text-muted-foreground">
-                                {t('cs.assigned_to_me')}
-                            </span>
-                            <div className="size-8 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center">
-                                <UserCheck className="size-4" />
-                            </div>
-                        </div>
-                        <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
-                            {stats.mine}
-                        </div>
-                        <span className="text-[10px] text-muted-foreground mt-0.5 block">
-                            Assigned to your queue
+                            {isRtl ? 'قيد النقاش' : 'Under discussion'}
                         </span>
                     </div>
 
@@ -263,7 +320,24 @@ export default function CSDashboard({ chats, stats, filters }: CSDashboardProps)
                             {stats.resolved}
                         </div>
                         <span className="text-[10px] text-muted-foreground mt-0.5 block">
-                            Total resolved
+                            {isRtl ? 'تم حلها بواسطتك' : 'Resolved by you'}
+                        </span>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-card border border-border/80 shadow-2xs">
+                        <div className="flex items-center justify-between mb-2">
+                            <span className="text-xs font-semibold text-muted-foreground">
+                                {isRtl ? 'إجمالي المقبولة' : 'Total Accepted'}
+                            </span>
+                            <div className="size-8 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center">
+                                <Sparkles className="size-4" />
+                            </div>
+                        </div>
+                        <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
+                            {stats.total}
+                        </div>
+                        <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                            {isRtl ? 'إجمالي المحادثات المُسندة' : 'All time assigned'}
                         </span>
                     </div>
                 </div>
@@ -274,11 +348,11 @@ export default function CSDashboard({ chats, stats, filters }: CSDashboardProps)
                         {/* Status Tabs */}
                         <div className="flex flex-wrap items-center gap-1.5">
                             {[
-                                { key: 'all', label: t('cs.filter_all'), count: stats.total },
-                                { key: 'open', label: t('cs.filter_open'), count: stats.open },
+                                { key: 'active', label: t('cs.filter_active', 'Active'), count: stats.active },
                                 { key: 'in_progress', label: t('cs.filter_in_progress'), count: stats.in_progress },
-                                { key: 'mine', label: t('cs.assigned_to_me'), count: stats.mine },
+                                { key: 'open', label: t('cs.filter_open'), count: stats.open },
                                 { key: 'resolved', label: t('cs.filter_resolved'), count: stats.resolved },
+                                { key: 'all', label: t('cs.filter_all', 'All My Chats'), count: stats.total },
                             ].map((tab) => (
                                 <button
                                     key={tab.key}
@@ -291,7 +365,7 @@ export default function CSDashboard({ chats, stats, filters }: CSDashboardProps)
                                     }`}
                                 >
                                     <span>{tab.label}</span>
-                                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-background/20 text-current">
+                                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-background/20 text-current">
                                         {tab.count}
                                     </span>
                                 </button>
@@ -300,17 +374,17 @@ export default function CSDashboard({ chats, stats, filters }: CSDashboardProps)
 
                         {/* Priority Selector */}
                         <div className="flex items-center gap-2">
-                            <span className="text-xs text-muted-foreground whitespace-nowrap">Priority:</span>
+                            <span className="text-xs text-muted-foreground whitespace-nowrap">{isRtl ? 'الأولوية:' : 'Priority:'}</span>
                             <select
                                 value={priorityFilter}
                                 onChange={(e) => handlePriorityChange(e.target.value)}
                                 className="h-9 px-3 rounded-xl border border-input bg-card text-foreground text-xs focus:ring-2 focus:ring-primary focus:outline-hidden"
                             >
-                                <option value="all">All Priorities</option>
-                                <option value="urgent">{t('help.priority_urgent')} (Urgent)</option>
-                                <option value="high">{t('help.priority_high')} (High)</option>
-                                <option value="medium">{t('help.priority_medium')} (Normal)</option>
-                                <option value="low">{t('help.priority_low')} (Low)</option>
+                                <option value="all">{isRtl ? 'جميع الأولويات' : 'All Priorities'}</option>
+                                <option value="urgent">{t('help.priority_urgent')} ({isRtl ? 'عاجل' : 'Urgent'})</option>
+                                <option value="high">{t('help.priority_high')} ({isRtl ? 'مرتفع' : 'High'})</option>
+                                <option value="medium">{t('help.priority_medium')} ({isRtl ? 'عادي' : 'Normal'})</option>
+                                <option value="low">{t('help.priority_low')} ({isRtl ? 'منخفض' : 'Low'})</option>
                             </select>
                         </div>
                     </div>
@@ -322,29 +396,35 @@ export default function CSDashboard({ chats, stats, filters }: CSDashboardProps)
                             <Input
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder={t('cs.search_chats')}
+                                placeholder={isRtl ? 'ابحث في محادثاتك بالعميل، البريد، الموضوع، أو رقم الطلب...' : 'Search your accepted chats by customer, email, subject, or order...'}
                                 className="ps-10 h-10 rounded-xl text-xs bg-muted/20"
                             />
                         </div>
                         <Button type="submit" size="sm" className="h-10 px-4 rounded-xl font-bold text-xs">
-                            <span>Search</span>
+                            <span>{isRtl ? 'بحث' : 'Search'}</span>
                         </Button>
                     </form>
                 </div>
 
-                {/* 3. Support Chats Queue */}
+                {/* 3. My Accepted Chats Queue */}
                 <div className="bg-card border border-border/80 rounded-3xl shadow-xs overflow-hidden">
                     {chats.data.length === 0 ? (
                         <div className="text-center py-16 p-6">
                             <div className="size-14 rounded-2xl bg-muted/60 text-muted-foreground flex items-center justify-center mx-auto mb-3">
-                                <MessageSquare className="size-6" />
+                                <UserCheck className="size-6" />
                             </div>
                             <h3 className="font-bold text-base text-foreground mb-1">
-                                {t('cs.no_chats_found')}
+                                {t('cs.no_accepted_chats', 'No accepted chats in your queue')}
                             </h3>
-                            <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                                {t('cs.no_chats_found_desc')}
+                            <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
+                                {t('cs.no_accepted_chats_desc', 'You have not accepted any chats yet. Browse the support queue to pick up new inquiries.')}
                             </p>
+                            <Button asChild className="rounded-xl font-bold text-xs gap-2">
+                                <Link href="/cs/chats">
+                                    <MessageSquare className="size-3.5" />
+                                    <span>{t('cs.go_to_all_chats', 'Browse Support Queue')}</span>
+                                </Link>
+                            </Button>
                         </div>
                     ) : (
                         <div className="divide-y divide-border/60">
@@ -359,31 +439,35 @@ export default function CSDashboard({ chats, stats, filters }: CSDashboardProps)
                                             {getStatusBadge(chat.status)}
                                             {getPriorityBadge(chat.priority)}
                                             <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                                                #{chat.id} • {chat.category.replace('_', ' ')}
+                                                #{chat.id} • {getCategoryLabel(chat.category)}
                                             </span>
                                             {chat.order && (
                                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-primary/10 text-primary border border-primary/20">
                                                     <Package className="size-3" />
                                                     <span>{chat.order.order_number}</span>
-                                                    <span>(${Number(chat.order.total).toFixed(2)})</span>
+                                                    <span>({format(chat.order.total)})</span>
                                                 </span>
                                             )}
                                         </div>
 
                                         <h3 className="font-bold text-sm sm:text-base text-foreground group-hover:text-primary transition-colors truncate">
-                                            {chat.subject}
+                                            {localizeSubject(chat.subject)}
                                         </h3>
 
                                         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                                             <span className="font-semibold text-foreground">
-                                                {chat.user?.name || chat.guest_name || 'Guest User'}
+                                                {chat.user?.name || chat.guest_name || (isRtl ? 'زائر' : 'Guest User')}
                                             </span>
-                                            <span>•</span>
-                                            <span>{chat.user?.email || chat.guest_email}</span>
+                                            {(chat.user?.email || chat.guest_email) && (
+                                                <>
+                                                    <span>•</span>
+                                                    <span dir="ltr">{chat.user?.email || chat.guest_email}</span>
+                                                </>
+                                            )}
                                             <span>•</span>
                                             <span>
-                                                Last message:{' '}
-                                                {new Date(chat.last_message_at || chat.created_at).toLocaleDateString([], {
+                                                {isRtl ? 'آخر رسالة:' : 'Last message:'}{' '}
+                                                {new Date(chat.last_message_at || chat.created_at).toLocaleDateString(isRtl ? 'ar-EG' : 'en-US', {
                                                     month: 'short',
                                                     day: 'numeric',
                                                     hour: '2-digit',
@@ -393,29 +477,11 @@ export default function CSDashboard({ chats, stats, filters }: CSDashboardProps)
                                         </div>
                                     </div>
 
-                                    {/* Right Side: Assignment status & Action */}
+                                    {/* Right Side: Quick Action Button */}
                                     <div className="flex items-center gap-3 shrink-0">
-                                        {chat.assigned_agent ? (
-                                            <div className="text-end hidden sm:block">
-                                                <span className="text-[11px] text-muted-foreground block">
-                                                    {t('cs.assigned_to_me')}:
-                                                </span>
-                                                <span className="text-xs font-bold text-foreground">
-                                                    {chat.assigned_agent.name}
-                                                </span>
-                                            </div>
-                                        ) : (
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={(e) => handleQuickAssign(e, chat.id)}
-                                                className="h-8 text-xs font-bold rounded-xl border-dashed border-primary/40 text-primary hover:bg-primary/10"
-                                            >
-                                                <UserCheck className="size-3.5 me-1.5" />
-                                                <span>{t('cs.assign_to_me')}</span>
-                                            </Button>
-                                        )}
-
+                                        <span className="text-xs font-bold text-primary group-hover:underline hidden sm:inline-block">
+                                            {isRtl ? 'فتح المحادثة' : 'Open Conversation'}
+                                        </span>
                                         <div className="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-all">
                                             {isRtl ? <ArrowLeft className="size-4" /> : <ArrowRight className="size-4" />}
                                         </div>
@@ -427,27 +493,11 @@ export default function CSDashboard({ chats, stats, filters }: CSDashboardProps)
 
                     {/* Pagination */}
                     {chats.last_page > 1 && (
-                        <div className="p-4 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+                        <div className="p-4 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
                             <span>
-                                Showing page {chats.current_page} of {chats.last_page} ({chats.total} tickets)
+                                {isRtl ? `عرض الصفحة ${chats.current_page} من ${chats.last_page} (${chats.total} تذكرة)` : `Showing page ${chats.current_page} of ${chats.last_page} (${chats.total} tickets)`}
                             </span>
-                            <div className="flex items-center gap-1">
-                                {chats.links.map((link, idx) => (
-                                    <Link
-                                        key={idx}
-                                        href={link.url || '#'}
-                                        preserveState
-                                        className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                                            link.active
-                                                ? 'bg-primary text-primary-foreground'
-                                                : link.url
-                                                ? 'hover:bg-muted text-foreground'
-                                                : 'text-muted-foreground/40 cursor-not-allowed'
-                                        }`}
-                                        dangerouslySetInnerHTML={{ __html: link.label }}
-                                    />
-                                ))}
-                            </div>
+                            <PaginationBar links={chats.links} className="pt-0" />
                         </div>
                     )}
                 </div>

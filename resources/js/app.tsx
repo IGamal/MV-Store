@@ -2,10 +2,19 @@ import { createInertiaApp } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
+import { useFlashToast } from '@/hooks/use-flash-toast';
 import { initializeLocale } from '@/hooks/use-locale';
-import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+
+// Initialize theme and locale synchronously before creating the Inertia app
+initializeTheme();
+initializeLocale();
+
+function FlashToastListener() {
+    useFlashToast();
+    return null;
+}
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -24,13 +33,14 @@ void createInertiaApp({
             case name.startsWith('customer/'):
             case name.startsWith('admin/'):
             case name.startsWith('vendor/'):
+            case name.startsWith('storefront/'):
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
+                return SettingsLayout;
             default:
-                return AppLayout;
+                return null;
         }
     },
     strictMode: true,
@@ -38,6 +48,7 @@ void createInertiaApp({
         return (
             <TooltipProvider delayDuration={0}>
                 {app}
+                <FlashToastListener />
                 <Toaster />
             </TooltipProvider>
         );
@@ -48,7 +59,3 @@ void createInertiaApp({
         delay: 150,
     },
 });
-
-// This will set light / dark mode and language / RTL on load...
-initializeTheme();
-initializeLocale();

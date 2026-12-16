@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import StorefrontLayout from '@/layouts/storefront-layout';
+import { PaginationBar } from '@/components/pagination-bar';
 import { useLocale } from '@/hooks/use-locale';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +14,7 @@ import {
     ArrowRight,
     ArrowLeft,
     Sparkles,
+    X,
 } from 'lucide-react';
 
 interface StoreRow {
@@ -37,7 +39,7 @@ interface StoresIndexProps {
         current_page: number;
         last_page: number;
         total: number;
-        links: { url?: string | null; label: string; active: boolean }[];
+        links: { url: string | null; label: string; active: boolean }[];
     };
     filters: {
         q?: string;
@@ -48,9 +50,13 @@ export default function StoresIndex({ stores, filters }: StoresIndexProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
     const [searchQuery, setSearchQuery] = useState(filters.q || '');
 
+    useEffect(() => {
+        setSearchQuery(filters.q || '');
+    }, [filters.q]);
+
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
-        router.get('/stores', { q: searchQuery }, { preserveState: true });
+        router.get('/stores', searchQuery.trim() ? { q: searchQuery.trim() } : {}, { preserveState: true });
     };
 
     return (
@@ -72,18 +78,31 @@ export default function StoresIndex({ stores, filters }: StoresIndexProps) {
                             {t('store.browse_stores_sub')}
                         </p>
 
-                        <form onSubmit={handleSearch} className="mt-6 flex items-center gap-2 max-w-md">
-                            <div className="relative flex-1">
+                        <form onSubmit={handleSearch} className="mt-6 flex flex-wrap items-center gap-2 max-w-md">
+                            <div className="relative flex-1 min-w-[200px]">
                                 <Search className="size-4 absolute start-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                                 <Input
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder="Search verified stores by name..."
-                                    className="ps-10 h-11 rounded-xl text-xs bg-card"
+                                    placeholder={isRtl ? 'البحث عن المتاجر المعتمدة بالاسم...' : 'Search verified stores by name...'}
+                                    className="ps-10 pe-9 h-11 rounded-xl text-xs bg-card"
                                 />
+                                {searchQuery && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSearchQuery('');
+                                            router.get('/stores', {}, { preserveState: true });
+                                        }}
+                                        aria-label={isRtl ? 'مسح البحث' : 'Clear search'}
+                                        className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                                    >
+                                        <X className="size-4" />
+                                    </button>
+                                )}
                             </div>
                             <Button type="submit" className="h-11 px-5 rounded-xl font-bold text-xs">
-                                <span>Search</span>
+                                <span>{isRtl ? 'بحث' : 'Search'}</span>
                             </Button>
                         </form>
                     </div>
@@ -95,18 +114,18 @@ export default function StoresIndex({ stores, filters }: StoresIndexProps) {
                 {stores.data.length === 0 ? (
                     <div className="text-center py-20 bg-card border border-border/70 rounded-3xl p-8 max-w-md mx-auto shadow-xs">
                         <StoreIcon className="size-14 text-muted-foreground/40 mx-auto mb-3" />
-                        <h3 className="font-bold text-base text-foreground mb-1">No stores found</h3>
+                        <h3 className="font-bold text-base text-foreground mb-1">{isRtl ? 'لم يتم العثور على أي متجر' : 'No stores found'}</h3>
                         <p className="text-xs text-muted-foreground">
-                            Try adjusting your search terms or clearing the filter.
+                            {isRtl ? 'جرب تعديل كلمات البحث أو إزالة التصفية.' : 'Try adjusting your search terms or clearing the filter.'}
                         </p>
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                         {stores.data.map((st) => {
-                            const storeName = resolveBilingual(st.name, 'Store');
+                            const storeName = resolveBilingual(st.name, isRtl ? 'متجر' : 'Store');
                             const storeDesc = resolveBilingual(
                                 st.description,
-                                'Verified merchant store offering authentic products with escrow protection.'
+                                isRtl ? 'متجر معتمد وموثوق يقدم منتجات أصلية مع حماية الضمان التجاري.' : 'Verified merchant store offering authentic products with escrow protection.'
                             );
 
                             return (
@@ -148,7 +167,7 @@ export default function StoresIndex({ stores, filters }: StoresIndexProps) {
                                     <div className="pt-4 border-t border-border/60 flex items-center justify-between text-xs">
                                         <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                                             <ShieldCheck className="size-3.5" />
-                                            <span>Escrow Protected</span>
+                                            <span>{isRtl ? 'حماية الضمان المالي' : 'Escrow Protected'}</span>
                                         </span>
 
                                         <span className="font-bold text-primary group-hover:underline inline-flex items-center gap-1">
@@ -164,27 +183,13 @@ export default function StoresIndex({ stores, filters }: StoresIndexProps) {
 
                 {/* Pagination */}
                 {stores.last_page > 1 && (
-                    <div className="p-4 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground mt-8">
+                    <div className="p-4 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground mt-8">
                         <span>
-                            Page {stores.current_page} of {stores.last_page} ({stores.total} stores)
+                            {isRtl
+                                ? `صفحة ${stores.current_page} من ${stores.last_page} (${stores.total} متجر)`
+                                : `Page ${stores.current_page} of ${stores.last_page} (${stores.total} stores)`}
                         </span>
-                        <div className="flex items-center gap-1">
-                            {stores.links.map((link, idx) => (
-                                <Link
-                                    key={idx}
-                                    href={link.url || '#'}
-                                    preserveState
-                                    className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                                        link.active
-                                            ? 'bg-primary text-primary-foreground'
-                                            : link.url
-                                            ? 'hover:bg-muted text-foreground'
-                                            : 'text-muted-foreground/40 cursor-not-allowed'
-                                    }`}
-                                    dangerouslySetInnerHTML={{ __html: link.label }}
-                                />
-                            ))}
-                        </div>
+                        <PaginationBar links={stores.links} className="pt-0" />
                     </div>
                 )}
             </div>

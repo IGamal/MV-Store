@@ -84,7 +84,7 @@ export default function UnifiedAuthCard({
             {status && (
                 <Alert className="mb-5 border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
                     <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-                    <AlertTitle>Success</AlertTitle>
+                    <AlertTitle>{isRtl ? 'تم بنجاح' : 'Success'}</AlertTitle>
                     <AlertDescription>{status}</AlertDescription>
                 </Alert>
             )}
@@ -92,13 +92,13 @@ export default function UnifiedAuthCard({
             {socialError && (
                 <Alert variant="destructive" className="mb-5">
                     <AlertCircle className="size-4" />
-                    <AlertTitle>Social Authentication Notice</AlertTitle>
+                    <AlertTitle>{isRtl ? 'تنبيه تسجيل الدخول الاجتماعي' : 'Social Authentication Notice'}</AlertTitle>
                     <AlertDescription className="mt-1 flex flex-col gap-2">
                         <span>{socialError}</span>
                         {isLocalOrDebug && (socialError.includes('.env') || socialError.includes('credentials')) && (
                             <div className="mt-2 flex flex-wrap gap-2 pt-1 border-t border-destructive/20">
                                 <span className="text-xs text-muted-foreground self-center">
-                                    Quick development test:
+                                    {isRtl ? 'اختبار سريع للمطور:' : 'Quick development test:'}
                                 </span>
                                 <Button
                                     type="button"
@@ -109,7 +109,7 @@ export default function UnifiedAuthCard({
                                 >
                                     <a href={`${socialRedirect.url('google')}?dev_mock=1`}>
                                         <Sparkles className="size-3 mr-1 text-amber-500" />
-                                        Test Google Demo User
+                                        {isRtl ? 'تجربة مستخدم Google التجريبي' : 'Test Google Demo User'}
                                     </a>
                                 </Button>
                                 <Button
@@ -121,7 +121,7 @@ export default function UnifiedAuthCard({
                                 >
                                     <a href={`${socialRedirect.url('facebook')}?dev_mock=1`}>
                                         <Sparkles className="size-3 mr-1 text-blue-500" />
-                                        Test Facebook Demo User
+                                        {isRtl ? 'تجربة مستخدم Facebook التجريبي' : 'Test Facebook Demo User'}
                                     </a>
                                 </Button>
                                 <Button
@@ -133,7 +133,7 @@ export default function UnifiedAuthCard({
                                 >
                                     <a href={`${socialRedirect.url('x')}?dev_mock=1`}>
                                         <Sparkles className="size-3 mr-1 text-foreground" />
-                                        Test X Demo User
+                                        {isRtl ? 'تجربة مستخدم X التجريبي' : 'Test X Demo User'}
                                     </a>
                                 </Button>
                             </div>
@@ -180,6 +180,11 @@ export default function UnifiedAuthCard({
                         actionText={activeTab === 'signin' ? 'Sign in' : 'Sign up'}
                         layout="stacked"
                     />
+                    {activeTab === 'signin' && (
+                        <div className="pt-1">
+                            <PasskeyVerify separator="" />
+                        </div>
+                    )}
                 </div>
 
                 {/* Divider */}
@@ -195,8 +200,6 @@ export default function UnifiedAuthCard({
                 {/* Tab 1: SIGN IN FORM */}
                 {activeTab === 'signin' && (
                     <>
-                        <PasskeyVerify />
-
                         <Form
                             {...loginStore.form()}
                             resetOnSuccess={['password']}
@@ -304,7 +307,7 @@ export default function UnifiedAuthCard({
                                         tabIndex={1}
                                         autoComplete="name"
                                         name="name"
-                                        placeholder="Alex Mercer"
+                                        placeholder={isRtl ? 'الاسم الكامل' : 'Alex Mercer'}
                                     />
                                     <InputError message={formErrors.name} />
                                 </div>

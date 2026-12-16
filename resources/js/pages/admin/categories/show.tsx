@@ -1,6 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
+import { PaginationBar } from '@/components/pagination-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -65,6 +67,7 @@ interface CategoryShowProps {
 
 export default function CategoryShow({ category, products }: CategoryShowProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
     const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
     const getStatusBadge = (status: string) => {
@@ -72,19 +75,25 @@ export default function CategoryShow({ category, products }: CategoryShowProps) 
             case 'published':
                 return (
                     <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[10px] uppercase font-bold">
-                        Published
+                        {isRtl ? 'معروض للبيع' : 'Published'}
                     </Badge>
                 );
             case 'pending':
                 return (
                     <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 text-[10px] uppercase font-bold">
-                        Pending
+                        {isRtl ? 'قيد المراجعة' : 'Pending'}
                     </Badge>
                 );
             case 'declined':
                 return (
                     <Badge variant="outline" className="bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20 text-[10px] uppercase font-bold">
-                        Declined
+                        {isRtl ? 'مرفوض' : 'Declined'}
+                    </Badge>
+                );
+            case 'draft':
+                return (
+                    <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[10px] uppercase font-bold">
+                        {isRtl ? 'مسودة' : 'Draft'}
                     </Badge>
                 );
             default:
@@ -96,9 +105,11 @@ export default function CategoryShow({ category, products }: CategoryShowProps) 
         }
     };
 
+    const categoryName = typeof category.name === 'object' ? resolveBilingual(category.name) : category.name;
+
     return (
         <PanelLayout variant="admin">
-            <Head title={`Category: ${category.name?.en} - Admin`} />
+            <Head title={`${isRtl ? 'القسم' : 'Category'}: ${categoryName} - ${isRtl ? 'لوحة التحكم' : 'Admin'}`} />
 
             <div className="space-y-6">
                 {/* Top Nav & Breadcrumb */}
@@ -106,7 +117,7 @@ export default function CategoryShow({ category, products }: CategoryShowProps) 
                     <Button variant="ghost" size="sm" asChild className="rounded-full gap-1.5 text-xs text-muted-foreground hover:text-foreground">
                         <Link href="/admin/categories">
                             <BackIcon className="size-4" />
-                            <span>Back to Categories</span>
+                            <span>{isRtl ? 'العودة إلى الأقسام' : 'Back to Categories'}</span>
                         </Link>
                     </Button>
                 </div>
@@ -129,21 +140,21 @@ export default function CategoryShow({ category, products }: CategoryShowProps) 
                                     {category.is_active ? (
                                         <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[11px] gap-1 font-bold">
                                             <CheckCircle2 className="size-3" />
-                                            <span>Active</span>
+                                            <span>{isRtl ? 'نشط' : 'Active'}</span>
                                         </Badge>
                                     ) : (
                                         <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[11px] gap-1 font-bold">
                                             <XCircle className="size-3" />
-                                            <span>Draft</span>
+                                            <span>{isRtl ? 'مسودة' : 'Draft'}</span>
                                         </Badge>
                                     )}
                                 </div>
                                 <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1 flex-wrap">
-                                    <span>Slug: <code className="bg-muted px-1.5 py-0.5 rounded text-[11px]">{category.slug}</code></span>
+                                    <span>{isRtl ? 'المعرف اللطيف:' : 'Slug:'} <code className="bg-muted px-1.5 py-0.5 rounded text-[11px]">{category.slug}</code></span>
                                     {category.parent && (
-                                        <span>Parent: <strong className="text-foreground">{resolveBilingual(category.parent.name)}</strong></span>
+                                        <span>{isRtl ? 'القسم الرئيسي:' : 'Parent:'} <strong className="text-foreground">{resolveBilingual(category.parent.name)}</strong></span>
                                     )}
-                                    <span>Products: <strong className="text-foreground">{products.total}</strong></span>
+                                    <span>{isRtl ? 'المنتجات:' : 'Products:'} <strong className="text-foreground">{products.total}</strong></span>
                                 </div>
                             </div>
                         </div>
@@ -153,7 +164,7 @@ export default function CategoryShow({ category, products }: CategoryShowProps) 
                         <div className="pt-3 border-t border-border/60 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-muted-foreground">
                             {category.description?.en && (
                                 <div>
-                                    <span className="font-semibold text-foreground block mb-0.5">Description (EN):</span>
+                                    <span className="font-semibold text-foreground block mb-0.5">{isRtl ? 'الوصف (إنجليزي):' : 'Description (EN):'}</span>
                                     <p>{category.description.en}</p>
                                 </div>
                             )}
@@ -173,23 +184,23 @@ export default function CategoryShow({ category, products }: CategoryShowProps) 
                         <div className="flex items-center gap-2">
                             <Package className="size-5 text-primary" />
                             <h2 className="font-bold text-sm text-foreground">
-                                Assigned Products ({products.total})
+                                {isRtl ? `المنتجات المرتبطة (${products.total})` : `Assigned Products (${products.total})`}
                             </h2>
                         </div>
                     </div>
 
                     <div className="overflow-x-auto">
-                        <table className="w-full text-xs text-left">
+                        <table className="w-full text-xs text-start">
                             <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
                                 <tr>
-                                    <th className="py-3.5 px-4">Product</th>
-                                    <th className="py-3.5 px-4 font-arabic">Title (AR)</th>
-                                    <th className="py-3.5 px-4">Store</th>
-                                    <th className="py-3.5 px-4">Brand</th>
-                                    <th className="py-3.5 px-4">Price</th>
-                                    <th className="py-3.5 px-4">Stock</th>
-                                    <th className="py-3.5 px-4">Status</th>
-                                    <th className="py-3.5 px-4 text-end">Action</th>
+                                    <th className="py-3.5 px-4 text-start">{isRtl ? 'المنتج' : 'Product'}</th>
+                                    <th className="py-3.5 px-4 text-start font-arabic">{isRtl ? 'العنوان بالعربية' : 'Title (AR)'}</th>
+                                    <th className="py-3.5 px-4 text-start">{isRtl ? 'المتجر' : 'Store'}</th>
+                                    <th className="py-3.5 px-4 text-start">{isRtl ? 'العلامة التجارية' : 'Brand'}</th>
+                                    <th className="py-3.5 px-4 text-center">{isRtl ? 'السعر' : 'Price'}</th>
+                                    <th className="py-3.5 px-4 text-center">{isRtl ? 'المخزون' : 'Stock'}</th>
+                                    <th className="py-3.5 px-4 text-center">{isRtl ? 'الحالة' : 'Status'}</th>
+                                    <th className="py-3.5 px-4 text-end">{isRtl ? 'الإجراء' : 'Action'}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border/60">
@@ -198,7 +209,7 @@ export default function CategoryShow({ category, products }: CategoryShowProps) 
                                         <td colSpan={8} className="py-12 text-center text-muted-foreground">
                                             <div className="flex flex-col items-center justify-center gap-2">
                                                 <Package className="size-8 text-muted-foreground/40 stroke-1" />
-                                                <p className="font-medium">No products assigned to this category yet.</p>
+                                                <p className="font-medium">{isRtl ? 'لم يتم ربط أي منتجات بهذا القسم حتى الآن.' : 'No products assigned to this category yet.'}</p>
                                             </div>
                                         </td>
                                     </tr>
@@ -239,24 +250,24 @@ export default function CategoryShow({ category, products }: CategoryShowProps) 
                                                 <td className="py-3 px-4 text-muted-foreground">
                                                     {p.brand ? resolveBilingual(p.brand.name as any) : '—'}
                                                 </td>
-                                                <td className="py-3 px-4 font-bold text-foreground">
-                                                    ${Number(p.price).toFixed(2)}
+                                                <td className="py-3 px-4 text-center font-bold text-foreground">
+                                                    {format(p.price)}
                                                 </td>
-                                                <td className="py-3 px-4 font-medium">
+                                                <td className="py-3 px-4 text-center font-medium">
                                                     {p.stock_quantity > 0 ? (
                                                         <span className="text-foreground">{p.stock_quantity}</span>
                                                     ) : (
-                                                        <span className="text-red-500 font-semibold">Out of Stock</span>
+                                                        <span className="text-red-500 font-semibold">{isRtl ? 'نفد المخزون' : 'Out of Stock'}</span>
                                                     )}
                                                 </td>
-                                                <td className="py-3 px-4">
+                                                <td className="py-3 px-4 text-center">
                                                     {getStatusBadge(p.status)}
                                                 </td>
                                                 <td className="py-3 px-4 text-end">
                                                     <Button variant="outline" size="sm" asChild className="h-7 text-xs rounded-lg gap-1">
                                                         <Link href={`/admin/products/${p.id}`}>
                                                             <Eye className="size-3" />
-                                                            <span>Inspect</span>
+                                                            <span>{isRtl ? 'معاينة' : 'Inspect'}</span>
                                                         </Link>
                                                     </Button>
                                                 </td>
@@ -268,38 +279,7 @@ export default function CategoryShow({ category, products }: CategoryShowProps) 
                         </table>
                     </div>
 
-                    {/* Pagination */}
-                    {products.last_page > 1 && (
-                        <div className="p-4 border-t border-border/60 flex items-center justify-between gap-2 flex-wrap">
-                            <span className="text-xs text-muted-foreground">
-                                Showing Page {products.current_page} of {products.last_page} ({products.total} products)
-                            </span>
-                            <div className="flex items-center gap-1">
-                                {products.links.map((link, i) => (
-                                    link.url ? (
-                                        <Button
-                                            key={i}
-                                            variant={link.active ? 'default' : 'outline'}
-                                            size="sm"
-                                            asChild
-                                            className="h-8 min-w-8 text-xs px-2"
-                                        >
-                                            <Link
-                                                href={link.url}
-                                                dangerouslySetInnerHTML={{ __html: link.label }}
-                                            />
-                                        </Button>
-                                    ) : (
-                                        <span
-                                            key={i}
-                                            className="h-8 min-w-8 flex items-center justify-center text-xs text-muted-foreground px-2"
-                                            dangerouslySetInnerHTML={{ __html: link.label }}
-                                        />
-                                    )
-                                ))}
-                            </div>
-                        </div>
-                    )}
+                    <PaginationBar data={products} itemLabel={{ en: 'products', ar: 'منتج' }} />
                 </div>
             </div>
         </PanelLayout>

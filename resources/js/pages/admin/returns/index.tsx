@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
+import { translateReturnReason, translateStatus } from '@/lib/labels';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { SortableHeader } from '@/components/ui/sortable-header';
 import { SortControlToolbar } from '@/components/ui/sort-control-toolbar';
@@ -85,6 +87,7 @@ interface AdminReturnsProps {
 
 export default function AdminReturnsIndex({ returns = [], filters }: AdminReturnsProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
     const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
 
     const { sortedItems, sortKey, sortDirection, handleSort, resetSort, setSortDirection } =
@@ -103,21 +106,21 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
 
     const sortOptions = [
         { key: 'created_at', label: t('sort.date') },
-        { key: 'refund_amount', label: 'Refund Amount' },
-        { key: 'return_number', label: 'Return #' },
+        { key: 'refund_amount', label: isRtl ? 'مبلغ الاسترداد' : 'Refund Amount' },
+        { key: 'return_number', label: isRtl ? 'رقم الإرجاع' : 'Return #' },
         { key: 'order.order_number', label: t('sort.order') },
-        { key: 'store.name', label: 'Store' },
+        { key: 'store.name', label: isRtl ? 'المتجر' : 'Store' },
         { key: 'status', label: t('sort.status') },
     ];
 
     const statusFilterOptions = [
-        { label: 'All Returns', value: 'all' },
-        { label: 'Pending Review', value: 'pending' },
-        { label: 'Approved', value: 'approved' },
-        { label: 'In Transit', value: 'in_transit' },
-        { label: 'Received', value: 'received' },
-        { label: 'Completed', value: 'completed' },
-        { label: 'Rejected', value: 'rejected' },
+        { label: isRtl ? 'جميع الطلبات' : 'All Returns', value: 'all' },
+        { label: isRtl ? 'قيد المراجعة' : 'Pending Review', value: 'pending' },
+        { label: isRtl ? 'مقبول' : 'Approved', value: 'approved' },
+        { label: isRtl ? 'قيد الشحن' : 'In Transit', value: 'in_transit' },
+        { label: isRtl ? 'تم الاستلام' : 'Received', value: 'received' },
+        { label: isRtl ? 'مكتمل' : 'Completed', value: 'completed' },
+        { label: isRtl ? 'مرفوض' : 'Rejected', value: 'rejected' },
     ];
 
     const handleFilterStatus = (status: string) => {
@@ -133,35 +136,35 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                 return (
                     <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 gap-1">
                         <Clock className="size-3" />
-                        <span>Pending</span>
+                        <span>{isRtl ? 'قيد المراجعة' : 'Pending'}</span>
                     </Badge>
                 );
             case 'approved':
                 return (
                     <Badge variant="outline" className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 gap-1">
                         <CheckCircle2 className="size-3" />
-                        <span>Approved</span>
+                        <span>{isRtl ? 'مقبول' : 'Approved'}</span>
                     </Badge>
                 );
             case 'in_transit':
                 return (
                     <Badge variant="outline" className="bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20 gap-1">
                         <Truck className="size-3" />
-                        <span>In Transit</span>
+                        <span>{isRtl ? 'قيد الشحن' : 'In Transit'}</span>
                     </Badge>
                 );
             case 'received':
                 return (
                     <Badge variant="outline" className="bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20 gap-1">
                         <PackageCheck className="size-3" />
-                        <span>Received</span>
+                        <span>{isRtl ? 'تم الاستلام' : 'Received'}</span>
                     </Badge>
                 );
             case 'completed':
                 return (
                     <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 gap-1">
                         <DollarSign className="size-3" />
-                        <span>Refunded</span>
+                        <span>{isRtl ? 'تم الاسترداد' : 'Refunded'}</span>
                     </Badge>
                 );
             case 'rejected':
@@ -169,7 +172,7 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                 return (
                     <Badge variant="outline" className="bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20 gap-1">
                         <XCircle className="size-3" />
-                        <span className="capitalize">{status}</span>
+                        <span className="capitalize">{status === 'rejected' ? (isRtl ? 'مرفوض' : 'Rejected') : (isRtl ? 'ملغي' : 'Cancelled')}</span>
                     </Badge>
                 );
             default:
@@ -178,8 +181,8 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
     };
 
     return (
-        <PanelLayout variant="admin" title="Returns Management">
-            <Head title="Returns - Admin Console" />
+        <PanelLayout variant="admin" title={isRtl ? 'إدارة طلبات الإرجاع' : 'Returns Management'}>
+            <Head title={isRtl ? 'طلبات الإرجاع - لوحة الإدارة' : 'Returns - Admin Console'} />
 
             <div className="space-y-6">
                 {/* Header */}
@@ -187,10 +190,12 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
                             <RotateCcw className="size-6 text-primary" />
-                            <span>Customer Return Requests</span>
+                            <span>{isRtl ? 'طلبات إرجاع العملاء' : 'Customer Return Requests'}</span>
                         </h1>
                         <p className="text-sm text-muted-foreground mt-0.5">
-                            Full visibility into customer return requests and vendor resolutions across all storefronts.
+                            {isRtl
+                                ? 'اطلاع شامل على طلبات الإرجاع المقدمة من العملاء وحلول التجار عبر جميع المتاجر.'
+                                : 'Full visibility into customer return requests and vendor resolutions across all storefronts.'}
                         </p>
                     </div>
 
@@ -201,20 +206,20 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                                 variant={viewMode === 'table' ? 'default' : 'ghost'}
                                 size="sm"
                                 onClick={() => setViewMode('table')}
-                                className="h-7 px-2.5 text-xs gap-1.5"
+                                className="h-7 px-2.5 text-xs gap-1.5 cursor-pointer"
                             >
                                 <TableIcon className="size-3.5" />
-                                <span className="hidden sm:inline">Table</span>
+                                <span className="hidden sm:inline">{isRtl ? 'جدول' : 'Table'}</span>
                             </Button>
                             <Button
                                 type="button"
                                 variant={viewMode === 'cards' ? 'default' : 'ghost'}
                                 size="sm"
                                 onClick={() => setViewMode('cards')}
-                                className="h-7 px-2.5 text-xs gap-1.5"
+                                className="h-7 px-2.5 text-xs gap-1.5 cursor-pointer"
                             >
                                 <LayoutList className="size-3.5" />
-                                <span className="hidden sm:inline">Cards</span>
+                                <span className="hidden sm:inline">{isRtl ? 'بطاقات' : 'Cards'}</span>
                             </Button>
                         </div>
                     </div>
@@ -227,8 +232,9 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                         return (
                             <button
                                 key={opt.value}
+                                type="button"
                                 onClick={() => handleFilterStatus(opt.value)}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
+                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                                     active
                                         ? 'bg-primary text-primary-foreground shadow-xs'
                                         : 'bg-card hover:bg-muted/60 text-muted-foreground border border-border/60'
@@ -249,7 +255,7 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                     onReset={resetSort}
                     onToggleDirection={() => setSortDirection((d) => (d === 'asc' ? 'desc' : 'asc'))}
                     totalCount={returns.length}
-                    countLabel="Returns"
+                    countLabel={isRtl ? 'طلبات إرجاع' : 'Returns'}
                 />
 
                 {/* Main Content Area */}
@@ -260,18 +266,18 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                                 <thead className="bg-muted/40 border-b border-border/60 font-semibold text-muted-foreground uppercase text-[11px]">
                                     <tr>
                                         <SortableHeader sortKey="return_number" currentKey={sortKey} currentDirection={sortDirection} onSort={handleSort}>
-                                            Return #
+                                            {isRtl ? 'رقم الإرجاع' : 'Return #'}
                                         </SortableHeader>
                                         <SortableHeader sortKey="order.order_number" currentKey={sortKey} currentDirection={sortDirection} onSort={handleSort}>
-                                            Order #
+                                            {isRtl ? 'رقم الطلب' : 'Order #'}
                                         </SortableHeader>
                                         <SortableHeader sortKey="store.name" currentKey={sortKey} currentDirection={sortDirection} onSort={handleSort}>
-                                            Storefront
+                                            {isRtl ? 'المتجر' : 'Storefront'}
                                         </SortableHeader>
-                                        <th className="py-3 px-4 text-start">Customer</th>
-                                        <th className="py-3 px-4 text-start">Returned Items</th>
+                                        <th className="py-3 px-4 text-start">{isRtl ? 'العميل' : 'Customer'}</th>
+                                        <th className="py-3 px-4 text-start">{isRtl ? 'المنتجات المرجعة' : 'Returned Items'}</th>
                                         <SortableHeader sortKey="refund_amount" currentKey={sortKey} currentDirection={sortDirection} onSort={handleSort}>
-                                            Refund
+                                            {isRtl ? 'الاسترداد' : 'Refund'}
                                         </SortableHeader>
                                         <SortableHeader sortKey="created_at" currentKey={sortKey} currentDirection={sortDirection} onSort={handleSort}>
                                             {t('sort.date')}
@@ -279,14 +285,14 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                                         <SortableHeader sortKey="status" currentKey={sortKey} currentDirection={sortDirection} onSort={handleSort}>
                                             {t('sort.status')}
                                         </SortableHeader>
-                                        <th className="py-3 px-4 text-end">Details</th>
+                                        <th className="py-3 px-4 text-end">{isRtl ? 'التفاصيل' : 'Details'}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-border/60">
                                     {sortedItems.length === 0 ? (
                                         <tr>
                                             <td colSpan={9} className="py-12 text-center text-muted-foreground">
-                                                No return requests found matching current filter.
+                                                {isRtl ? 'لم يتم العثور على طلبات إرجاع تطابق التصفية الحالية.' : 'No return requests found matching current filter.'}
                                             </td>
                                         </tr>
                                     ) : (
@@ -360,26 +366,26 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                                                             );
                                                         })}
                                                         <div className="text-[10px] text-muted-foreground capitalize">
-                                                            Reason: {item.reason.replace(/_/g, ' ')}
+                                                            {isRtl ? 'السبب: ' : 'Reason: '}{translateReturnReason(item.reason, isRtl)}
                                                         </div>
                                                     </div>
                                                 </td>
                                                 <td className="py-3 px-4 font-bold text-emerald-600 dark:text-emerald-400">
-                                                    ${Number(item.refund_amount).toFixed(2)}
+                                                    {format(item.refund_amount)}
                                                 </td>
                                                 <td className="py-3 px-4 text-muted-foreground whitespace-nowrap">
-                                                    {new Date(item.requested_at || item.created_at).toLocaleDateString()}
+                                                    {new Date(item.requested_at || item.created_at).toLocaleDateString(isRtl ? 'ar-EG' : undefined)}
                                                 </td>
                                                 <td className="py-3 px-4">
                                                     {getStatusBadge(item.status)}
                                                 </td>
                                                 <td className="py-3 px-4 text-end">
-                                                    <Link href={`/admin/returns/${item.return_number}`}>
-                                                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs gap-1 font-medium hover:text-primary">
+                                                    <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs gap-1 font-medium hover:text-primary cursor-pointer">
+                                                        <Link href={`/admin/returns/${item.return_number}`}>
                                                             <Eye className="size-3.5" />
-                                                            <span>Inspect</span>
-                                                        </Button>
-                                                    </Link>
+                                                            <span>{isRtl ? 'معاينة' : 'Inspect'}</span>
+                                                        </Link>
+                                                    </Button>
                                                 </td>
                                             </tr>
                                         ))
@@ -393,7 +399,7 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                     <div className="space-y-4">
                         {sortedItems.length === 0 ? (
                             <div className="rounded-2xl border border-border/70 bg-card p-12 text-center text-xs text-muted-foreground">
-                                No return requests found.
+                                {isRtl ? 'لم يتم العثور على طلبات إرجاع.' : 'No return requests found.'}
                             </div>
                         ) : (
                             sortedItems.map((item) => (
@@ -413,27 +419,27 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                                                 </Link>
                                                 {getStatusBadge(item.status)}
                                             </div>
-                                            <div className="text-xs text-muted-foreground flex items-center gap-2">
-                                                <span>Requested on {new Date(item.requested_at || item.created_at).toLocaleDateString()}</span>
+                                            <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2">
+                                                <span>{isRtl ? 'تاريخ الطلب: ' : 'Requested on '}{new Date(item.requested_at || item.created_at).toLocaleDateString(isRtl ? 'ar-SA' : 'en-US')}</span>
                                                 {item.store && (
                                                     <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                                                        • Store: {typeof item.store.name === 'object' ? resolveBilingual(item.store.name) : item.store.name}
+                                                        • {isRtl ? 'المتجر: ' : 'Store: '}{typeof item.store.name === 'object' ? resolveBilingual(item.store.name) : item.store.name}
                                                     </span>
                                                 )}
                                             </div>
                                         </div>
 
                                         <div className="text-start sm:text-end">
-                                            <div className="text-xs text-muted-foreground">Refund Claim:</div>
+                                            <div className="text-xs text-muted-foreground">{isRtl ? 'مبلغ الاسترداد المطالب به:' : 'Refund Claim:'}</div>
                                             <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
-                                                ${Number(item.refund_amount).toFixed(2)}
+                                                {format(item.refund_amount)}
                                             </div>
                                         </div>
                                     </div>
 
                                     {/* Items returned preview */}
                                     <div className="space-y-2">
-                                        <div className="text-xs font-semibold text-foreground">Returned Items:</div>
+                                        <div className="text-xs font-semibold text-foreground">{isRtl ? 'المنتجات المرجعة:' : 'Returned Items:'}</div>
                                         <div className="divide-y divide-border/50 rounded-xl border border-border/60 bg-muted/20">
                                             {item.items.map((it) => (
                                                 <div key={it.id} className="p-3 flex items-center justify-between text-xs">
@@ -446,11 +452,15 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                                                                 : 'Product'}
                                                         </span>
                                                         <div className="text-[11px] text-muted-foreground">
-                                                            Condition: <span className="capitalize text-foreground font-medium">{it.condition}</span> • Quantity: {it.quantity}
+                                                            {isRtl ? 'الحالة: ' : 'Condition: '}
+                                                            <span className="capitalize text-foreground font-medium">
+                                                                {translateStatus(it.condition, isRtl)}
+                                                            </span>{' '}
+                                                            • {isRtl ? 'الكمية: ' : 'Quantity: '}{it.quantity}
                                                         </div>
                                                     </div>
                                                     <div className="font-bold text-foreground">
-                                                        ${Number(it.subtotal).toFixed(2)}
+                                                        {format(it.subtotal)}
                                                     </div>
                                                 </div>
                                             ))}
@@ -460,18 +470,25 @@ export default function AdminReturnsIndex({ returns = [], filters }: AdminReturn
                                     {/* Bottom actions */}
                                     <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                                         <div className="text-xs text-muted-foreground">
-                                            Order: <Link href={`/admin/orders/${item.order?.order_number}`} className="font-mono text-primary hover:underline">#{item.order?.order_number}</Link>
+                                            {isRtl ? 'الطلب: ' : 'Order: '}
+                                            {item.order?.order_number ? (
+                                                <Link href={`/admin/orders/${item.order.order_number}`} className="font-mono text-primary hover:underline">
+                                                    #{item.order.order_number}
+                                                </Link>
+                                            ) : (
+                                                <span>—</span>
+                                            )}
                                             {' • '}
-                                            Customer: <span className="font-medium text-foreground">{item.user?.name}</span>
+                                            {isRtl ? 'العميل: ' : 'Customer: '}<span className="font-medium text-foreground">{item.user?.name || (isRtl ? 'عميل' : 'Customer')}</span>
                                         </div>
 
                                         <div className="flex items-center gap-2">
-                                            <Link href={`/admin/returns/${item.return_number}`}>
-                                                <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 font-medium">
+                                            <Button asChild size="sm" variant="outline" className="h-8 text-xs gap-1.5 font-medium cursor-pointer">
+                                                <Link href={`/admin/returns/${item.return_number}`}>
                                                     <Eye className="size-3.5" />
-                                                    <span>Inspect Return</span>
-                                                </Button>
-                                            </Link>
+                                                    <span>{isRtl ? 'معاينة الإرجاع' : 'Inspect Return'}</span>
+                                                </Link>
+                                            </Button>
                                         </div>
                                     </div>
                                 </div>

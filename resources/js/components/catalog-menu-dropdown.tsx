@@ -24,6 +24,7 @@ import {
     Home,
     Layers,
     Store as StoreIcon,
+    Flame,
 } from 'lucide-react';
 
 interface CategoryItem {
@@ -157,7 +158,7 @@ export default function CatalogMenuDropdown() {
                         ? 'bg-primary/10 text-primary border-primary/30 shadow-xs'
                         : 'border-border/70 hover:bg-muted/80 text-foreground'
                 }`}
-                aria-label="Toggle Catalog Menu"
+                aria-label={isRtl ? 'فتح قائمة التصنيفات' : 'Toggle Catalog Menu'}
                 aria-expanded={isOpen}
                 title={t('search.filter_categories', 'Categories & Brands')}
             >
@@ -171,7 +172,7 @@ export default function CatalogMenuDropdown() {
             {/* Dropdown Menu Container */}
             {isOpen && (
                 <div
-                    className={`absolute top-full mt-2.5 z-50 w-80 sm:w-96 rounded-2xl border border-border/80 bg-card/98 backdrop-blur-md shadow-2xl p-4 space-y-3 animate-in fade-in zoom-in-95 duration-150 ${
+                    className={`absolute top-full mt-2.5 z-50 w-80 max-w-[calc(100vw-1.5rem)] sm:w-96 rounded-2xl border border-border/80 bg-card/98 backdrop-blur-md shadow-2xl p-4 space-y-3 animate-in fade-in zoom-in-95 duration-150 ${
                         isRtl ? 'end-0 sm:end-auto sm:start-0' : 'start-0'
                     }`}
                 >
@@ -186,7 +187,7 @@ export default function CatalogMenuDropdown() {
                                     {t('store.all_categories', 'Categories & Brands')}
                                 </h3>
                                 <p className="text-[11px] text-muted-foreground">
-                                    Browse by category or brand catalog
+                                    {isRtl ? 'تصفح حسب الأقسام أو العلامات التجارية' : 'Browse by category or brand catalog'}
                                 </p>
                             </div>
                         </div>
@@ -241,7 +242,11 @@ export default function CatalogMenuDropdown() {
                     <div className="relative">
                         <Search className="size-3.5 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <Input
-                            placeholder={`Search ${activeTab}...`}
+                            placeholder={
+                                activeTab === 'categories'
+                                    ? (isRtl ? 'ابحث في التصنيفات...' : 'Search categories...')
+                                    : (isRtl ? 'ابحث في العلامات التجارية...' : 'Search brands...')
+                            }
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="ps-8 h-8 rounded-xl text-xs bg-muted/30 border-border/60"
@@ -253,7 +258,7 @@ export default function CatalogMenuDropdown() {
                         {activeTab === 'categories' ? (
                             filteredCategories.length === 0 ? (
                                 <div className="py-8 text-center text-xs text-muted-foreground">
-                                    No categories found.
+                                    {isRtl ? 'لم يتم العثور على تصنيفات.' : 'No categories found.'}
                                 </div>
                             ) : (
                                 filteredCategories.map((cat) => {
@@ -291,7 +296,7 @@ export default function CatalogMenuDropdown() {
                         ) : (
                             filteredBrands.length === 0 ? (
                                 <div className="py-8 text-center text-xs text-muted-foreground">
-                                    No brands found.
+                                    {isRtl ? 'لم يتم العثور على علامات تجارية.' : 'No brands found.'}
                                 </div>
                             ) : (
                                 filteredBrands.map((brand) => {
@@ -338,6 +343,15 @@ export default function CatalogMenuDropdown() {
                         >
                             <ShoppingBag className="size-3" />
                             <span>{t('search.all_products', 'All Products')}</span>
+                        </Link>
+
+                        <Link
+                            href="/flash-deals"
+                            onClick={() => setIsOpen(false)}
+                            className="flex items-center gap-1 text-red-600 dark:text-red-400 hover:underline font-semibold text-[11px]"
+                        >
+                            <Flame className="size-3 text-red-500 animate-pulse" />
+                            <span>{t('nav.flash_deals', isRtl ? 'عروض فلاش' : 'Flash Deals')}</span>
                         </Link>
 
                         <Link

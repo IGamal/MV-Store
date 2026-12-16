@@ -1,6 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
+import { translateStatus } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import {
     Store as StoreIcon,
@@ -82,17 +84,18 @@ export default function VendorDashboard({
     recentProducts = [],
 }: VendorDashboardProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
     const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
     const vendorStores = stores && stores.length > 0 ? stores : (store ? [store] : []);
 
     return (
-        <PanelLayout variant="vendor" title="Vendor Portal" newOrdersCount={newOrdersCount}>
-            <Head title="Vendor Dashboard - MV-Store" />
+        <PanelLayout variant="vendor" title={isRtl ? 'بوابة التاجر' : 'Vendor Portal'} newOrdersCount={newOrdersCount}>
+            <Head title={`${isRtl ? 'لوحة تحكم التاجر' : 'Vendor Dashboard'} - MV-Store`} />
 
             <div className="space-y-6">
                 {/* Top Corner Notification Banner when new orders arrive */}
                 {newOrdersCount > 0 && (
-                    <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 sm:p-5 flex items-center justify-between gap-4">
+                    <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
                             <div className="size-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
                                 <Bell className="size-5 animate-bounce" />
@@ -102,14 +105,16 @@ export default function VendorDashboard({
                                     {newOrdersCount} {t('panel.new_orders_alert')}
                                 </h3>
                                 <p className="text-xs text-muted-foreground mt-0.5">
-                                    Customers have placed orders for products in your store. Review and accept them to begin fulfillment.
+                                    {isRtl
+                                        ? 'قام العملاء بتقديم طلبات شراء لمنتجات من متجرك. راجع الطلبات واقبلها لبدء التجهيز والشحن.'
+                                        : 'Customers have placed orders for products in your store. Review and accept them to begin fulfillment.'}
                                 </p>
                             </div>
                         </div>
 
                         <Button size="sm" asChild className="shrink-0 font-semibold shadow-xs">
                             <Link href="/vendor/orders">
-                                <span>Review Orders</span>
+                                <span>{isRtl ? 'مراجعة الطلبات' : 'Review Orders'}</span>
                                 <ArrowIcon className="size-3.5 ms-1.5" />
                             </Link>
                         </Button>
@@ -118,24 +123,26 @@ export default function VendorDashboard({
 
                 {/* Return Requests Banner when pending returns arrive */}
                 {pendingReturnsCount > 0 && (
-                    <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 sm:p-5 flex items-center justify-between gap-4">
+                    <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
                             <div className="size-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0">
                                 <RotateCcw className="size-5" />
                             </div>
                             <div>
                                 <h3 className="font-bold text-sm text-foreground">
-                                    {pendingReturnsCount} Return Request{pendingReturnsCount > 1 ? 's' : ''} Awaiting Review
+                                    {pendingReturnsCount} {isRtl ? 'طلبات إرجاع في انتظار المراجعة' : `Return Request${pendingReturnsCount > 1 ? 's' : ''} Awaiting Review`}
                                 </h3>
                                 <p className="text-xs text-muted-foreground mt-0.5">
-                                    Customers have submitted return requests for items from your store. Inspect and approve or reject them.
+                                    {isRtl
+                                        ? 'قام العملاء بتقديم طلبات إرجاع لمنتجات من متجرك. قم بمعاينتها والموافقة عليها أو رفضها.'
+                                        : 'Customers have submitted return requests for items from your store. Inspect and approve or reject them.'}
                                 </p>
                             </div>
                         </div>
 
                         <Button size="sm" asChild className="shrink-0 font-semibold shadow-xs bg-amber-600 hover:bg-amber-700 text-white">
                             <Link href="/vendor/returns">
-                                <span>Review Returns</span>
+                                <span>{isRtl ? 'مراجعة طلبات الإرجاع' : 'Review Returns'}</span>
                                 <ArrowIcon className="size-3.5 ms-1.5" />
                             </Link>
                         </Button>
@@ -147,7 +154,7 @@ export default function VendorDashboard({
                     <div>
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
                             <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                                {resolveBilingual(store?.name, 'Vendor Store')}
+                                {resolveBilingual(store?.name, isRtl ? 'متجر التاجر' : 'Vendor Store')}
                             </h1>
                             <span
                                 className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${
@@ -156,16 +163,20 @@ export default function VendorDashboard({
                                         : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
                                 }`}
                             >
-                                {store?.status}
+                                {store?.status === 'approved'
+                                    ? (isRtl ? 'معتمد' : 'approved')
+                                    : (isRtl ? 'قيد المراجعة' : store?.status)}
                             </span>
                             {vendorStores.length > 1 && (
                                 <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                                    {vendorStores.length} Active Storefronts
+                                    {vendorStores.length} {isRtl ? 'متاجر نشطة' : 'Active Storefronts'}
                                 </span>
                             )}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                            Multi-Storefront Enabled • Commission rate: {store?.commission_rate}% • Manage your catalog across stores.
+                            {isRtl
+                                ? `دعم المتاجر المتعددة مفعّل • نسبة العمولة: ${store?.commission_rate}% • إدارة المنتجات عبر جميع متاجرك.`
+                                : `Multi-Storefront Enabled • Commission rate: ${store?.commission_rate}% • Manage your catalog across stores.`}
                         </p>
                     </div>
 
@@ -174,14 +185,14 @@ export default function VendorDashboard({
                         <Button variant="outline" size="sm" asChild className="h-9 text-xs font-semibold">
                             <Link href="/vendor/stores">
                                 <StoreIcon className="size-3.5 me-1.5 text-primary" />
-                                <span>{t('panel.my_stores', 'My Stores')}</span>
+                                <span>{t('panel.my_stores', isRtl ? 'متاجري' : 'My Stores')}</span>
                             </Link>
                         </Button>
 
                         <Button variant="outline" size="sm" asChild className="h-9 text-xs font-semibold">
                             <Link href="/vendor/profile">
                                 <UserCheck className="size-3.5 me-1.5 text-primary" />
-                                <span>{t('panel.edit_profile')}</span>
+                                <span>{t('panel.edit_profile', isRtl ? 'تعديل الملف الشخصي' : 'Edit Profile')}</span>
                             </Link>
                         </Button>
 
@@ -199,13 +210,13 @@ export default function VendorDashboard({
                     <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs flex items-center justify-between">
                         <div>
                             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                                Store Balance
+                                {isRtl ? 'رصيد المتجر' : 'Store Balance'}
                             </span>
                             <div className="text-2xl font-bold mt-1 text-foreground">
-                                ${stats.storeBalance.toFixed(2)}
+                                {format(stats.storeBalance)}
                             </div>
                             <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                                Ready for payout
+                                {isRtl ? 'جاهز للسحب' : 'Ready for payout'}
                             </span>
                         </div>
                         <div className="size-11 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
@@ -222,7 +233,7 @@ export default function VendorDashboard({
                                 {stats.totalProducts}
                             </div>
                             <span className="text-[11px] text-primary font-medium">
-                                {stats.publishedProducts} active in store
+                                {stats.publishedProducts} {isRtl ? 'نشط في المتجر' : 'active in store'}
                             </span>
                         </div>
                         <div className="size-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
@@ -233,13 +244,13 @@ export default function VendorDashboard({
                     <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs flex items-center justify-between">
                         <div>
                             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                                Pending Orders
+                                {isRtl ? 'طلبات معلقة' : 'Pending Orders'}
                             </span>
                             <div className="text-2xl font-bold mt-1 text-foreground">
                                 {stats.pendingOrders}
                             </div>
                             <Link href="/vendor/orders" className="text-[11px] text-red-600 dark:text-red-400 font-semibold hover:underline">
-                                Action required &rarr;
+                                {isRtl ? 'مطلوب اتخاذ إجراء ←' : 'Action required →'}
                             </Link>
                         </div>
                         <div className="size-11 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center">
@@ -250,13 +261,13 @@ export default function VendorDashboard({
                     <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs flex items-center justify-between">
                         <div>
                             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                                Total Items Sold
+                                {isRtl ? 'إجمالي المنتجات المباعة' : 'Total Items Sold'}
                             </span>
                             <div className="text-2xl font-bold mt-1 text-foreground">
                                 {stats.totalOrderItems}
                             </div>
                             <span className="text-[11px] text-muted-foreground">
-                                Fulfilled orders
+                                {isRtl ? 'إجمالي وحدات الطلبات' : 'Total ordered units'}
                             </span>
                         </div>
                         <div className="size-11 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
@@ -271,13 +282,15 @@ export default function VendorDashboard({
                         <div>
                             <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
                                 <StoreIcon className="size-5 text-primary" />
-                                <span>{t('panel.my_stores', 'My Storefronts')}</span>
+                                <span>{t('panel.my_stores', isRtl ? 'متاجري' : 'My Storefronts')}</span>
                                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
                                     {vendorStores.length}
                                 </span>
                             </h2>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                                You can run multiple branded storefronts under one vendor account. Assign products and track orders per store.
+                                {isRtl
+                                    ? 'يمكنك تشغيل متاجر متعددة بعلامات تجارية مختلفة تحت حساب تاجر واحد. خصص المنتجات وتتبع الطلبات لكل متجر.'
+                                    : 'You can run multiple branded storefronts under one vendor account. Assign products and track orders per store.'}
                             </p>
                         </div>
 
@@ -285,12 +298,12 @@ export default function VendorDashboard({
                             <Button size="sm" asChild className="gap-1.5 font-bold shadow-xs">
                                 <Link href="/vendor/stores?action=create">
                                     <Plus className="size-3.5" />
-                                    <span>Create Storefront</span>
+                                    <span>{isRtl ? 'إنشاء متجر جديد' : 'Create Storefront'}</span>
                                 </Link>
                             </Button>
                             <Button variant="outline" size="sm" asChild className="text-xs font-semibold">
                                 <Link href="/vendor/stores">
-                                    <span>Manage All</span>
+                                    <span>{isRtl ? 'إدارة الكل' : 'Manage All'}</span>
                                     <ArrowIcon className="size-3.5 ms-1" />
                                 </Link>
                             </Button>
@@ -316,12 +329,20 @@ export default function VendorDashboard({
                                                 </div>
                                                 <div>
                                                     <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
-                                                        {titleEn}
+                                                        {isRtl ? (titleAr || titleEn) : titleEn}
                                                     </h3>
-                                                    {titleAr && (
-                                                        <p className="text-xs text-muted-foreground font-arabic">
-                                                            {titleAr}
-                                                        </p>
+                                                    {isRtl ? (
+                                                        titleAr && titleEn && (
+                                                            <p className="text-xs text-muted-foreground font-sans">
+                                                                {titleEn}
+                                                            </p>
+                                                        )
+                                                    ) : (
+                                                        titleAr && (
+                                                            <p className="text-xs text-muted-foreground font-arabic">
+                                                                {titleAr}
+                                                            </p>
+                                                        )
                                                     )}
                                                 </div>
                                             </div>
@@ -333,18 +354,18 @@ export default function VendorDashboard({
                                                         : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
                                                 }`}
                                             >
-                                                {s.status}
+                                                {isApproved ? (isRtl ? 'معتمد' : 'approved') : (isRtl ? 'قيد المراجعة' : s.status)}
                                             </span>
                                         </div>
 
                                         <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-border/60">
                                             <div className="text-muted-foreground flex items-center gap-1">
                                                 <Package className="size-3.5 text-primary" />
-                                                <span className="font-semibold text-foreground">{s.products_count ?? 0}</span> products
+                                                <span className="font-semibold text-foreground">{s.products_count ?? 0}</span> {isRtl ? 'منتج' : 'products'}
                                             </div>
                                             <div className="text-muted-foreground flex items-center gap-1">
                                                 <DollarSign className="size-3.5 text-emerald-600" />
-                                                <span className="font-semibold text-foreground">${Number(s.balance || 0).toFixed(2)}</span>
+                                                <span className="font-semibold text-foreground">{format(s.balance || 0)}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -353,18 +374,18 @@ export default function VendorDashboard({
                                         <Button size="sm" variant="outline" asChild className="h-7 text-xs flex-1">
                                             <Link href={`/vendor/products?store_id=${s.id}`}>
                                                 <Package className="size-3 me-1" />
-                                                <span>Products</span>
+                                                <span>{isRtl ? 'المنتجات' : 'Products'}</span>
                                             </Link>
                                         </Button>
-                                        <Button size="sm" variant="ghost" asChild className="h-7 text-xs px-2">
-                                            <Link href="/vendor/stores">
+                                        <Button size="sm" variant="ghost" asChild className="h-7 text-xs px-2" title={t('action.edit')}>
+                                            <Link href="/vendor/stores" aria-label={t('action.edit')}>
                                                 <Edit2 className="size-3" />
                                             </Link>
                                         </Button>
-                                        <Button size="sm" variant="ghost" asChild className="h-7 text-xs px-2" title="View public storefront">
-                                            <Link href={`/stores/${s.slug}`} target="_blank">
+                                        <Button size="sm" variant="ghost" asChild className="h-7 text-xs px-2" title={isRtl ? 'عرض المتجر العام' : 'View public storefront'}>
+                                            <a href={`/stores/${s.slug}`} target="_blank" rel="noopener noreferrer" aria-label={isRtl ? 'عرض المتجر العام' : 'View public storefront'}>
                                                 <ExternalLink className="size-3" />
-                                            </Link>
+                                            </a>
                                         </Button>
                                     </div>
                                 </div>
@@ -379,11 +400,11 @@ export default function VendorDashboard({
                     <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-base font-bold text-foreground">
-                                Recent Customer Orders
+                                {isRtl ? 'أحدث طلبات العملاء' : 'Recent Customer Orders'}
                             </h2>
                             <Button variant="ghost" size="sm" asChild className="text-xs h-7">
                                 <Link href="/vendor/orders">
-                                    <span>Manage Orders</span>
+                                    <span>{isRtl ? 'إدارة الطلبات' : 'Manage Orders'}</span>
                                     <ArrowIcon className="size-3 ms-1" />
                                 </Link>
                             </Button>
@@ -392,46 +413,66 @@ export default function VendorDashboard({
                         <div className="divide-y divide-border/60">
                             {recentOrderItems.length === 0 ? (
                                 <p className="py-6 text-center text-xs text-muted-foreground">
-                                    No customer orders yet.
+                                    {isRtl ? 'لا توجد طلبات عملاء حتى الآن.' : 'No customer orders yet.'}
                                 </p>
                             ) : (
-                                recentOrderItems.map((item) => (
-                                    <div key={item.id} className="py-3 flex items-center justify-between gap-3 hover:bg-muted/30 px-2 rounded-xl transition-colors">
-                                        <div>
-                                            <Link
-                                                href={`/vendor/orders/${item.order?.order_number}`}
-                                                className="font-semibold text-xs text-foreground hover:text-primary hover:underline transition-colors block"
-                                            >
-                                                {resolveBilingual(item.product_name, 'Product')}
-                                            </Link>
-                                            <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
-                                                <Link
-                                                    href={`/vendor/orders/${item.order?.order_number}`}
-                                                    className="font-mono text-primary hover:underline font-bold"
-                                                >
-                                                    #{item.order?.order_number}
-                                                </Link>
-                                                <span>• Qty: {item.quantity} • ${Number(item.price).toFixed(2)}</span>
+                                recentOrderItems.map((item) => {
+                                    const orderHref = item.order?.order_number ? `/vendor/orders/${item.order.order_number}` : null;
+                                    const statusClasses =
+                                        item.fulfillment_status === 'delivered'
+                                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                                            : item.fulfillment_status === 'shipped'
+                                            ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20'
+                                            : item.fulfillment_status === 'processing'
+                                            ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                                            : ['cancelled', 'declined', 'refunded'].includes(item.fulfillment_status)
+                                            ? 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20'
+                                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20';
+
+                                    return (
+                                        <div key={item.id} className="py-3 flex items-center justify-between gap-3 hover:bg-muted/30 px-2 rounded-xl transition-colors">
+                                            <div>
+                                                {orderHref ? (
+                                                    <Link
+                                                        href={orderHref}
+                                                        className="font-semibold text-xs text-foreground hover:text-primary hover:underline transition-colors block"
+                                                    >
+                                                        {resolveBilingual(item.product_name, isRtl ? 'منتج' : 'Product')}
+                                                    </Link>
+                                                ) : (
+                                                    <span className="font-semibold text-xs text-foreground block">
+                                                        {resolveBilingual(item.product_name, isRtl ? 'منتج' : 'Product')}
+                                                    </span>
+                                                )}
+                                                <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                                                    {orderHref ? (
+                                                        <Link
+                                                            href={orderHref}
+                                                            className="font-mono text-primary hover:underline font-bold"
+                                                        >
+                                                            #{item.order?.order_number}
+                                                        </Link>
+                                                    ) : (
+                                                        <span className="font-mono font-bold">—</span>
+                                                    )}
+                                                    <span>• {isRtl ? 'الكمية:' : 'Qty:'} {item.quantity} • {format(item.price)}</span>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${statusClasses}`}>
+                                                    {translateStatus(item.fulfillment_status, isRtl)}
+                                                </span>
+                                                {orderHref && (
+                                                    <Button variant="ghost" size="sm" asChild className="h-7 w-7 p-0">
+                                                        <Link href={orderHref} title={isRtl ? 'عرض تفاصيل الطلب' : 'View Order Details'}>
+                                                            <ExternalLink className="size-3 text-muted-foreground" />
+                                                        </Link>
+                                                    </Button>
+                                                )}
                                             </div>
                                         </div>
-                                        <div className="flex items-center gap-2">
-                                            <span
-                                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                                                    item.fulfillment_status === 'pending'
-                                                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                                                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                                                }`}
-                                            >
-                                                {item.fulfillment_status}
-                                            </span>
-                                            <Button variant="ghost" size="sm" asChild className="h-7 w-7 p-0">
-                                                <Link href={`/vendor/orders/${item.order?.order_number}`} title="View Order Details">
-                                                    <ExternalLink className="size-3 text-muted-foreground" />
-                                                </Link>
-                                            </Button>
-                                        </div>
-                                    </div>
-                                ))
+                                    );
+                                })
                             )}
                         </div>
                     </div>
@@ -440,11 +481,11 @@ export default function VendorDashboard({
                     <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-base font-bold text-foreground">
-                                My Products
+                                {isRtl ? 'منتجاتي في المتجر' : 'My Products'}
                             </h2>
                             <Button variant="ghost" size="sm" asChild className="text-xs h-7">
                                 <Link href="/vendor/products">
-                                    <span>All Products</span>
+                                    <span>{isRtl ? 'جميع المنتجات' : 'All Products'}</span>
                                     <ArrowIcon className="size-3 ms-1" />
                                 </Link>
                             </Button>
@@ -453,27 +494,35 @@ export default function VendorDashboard({
                         <div className="divide-y divide-border/60">
                             {recentProducts.length === 0 ? (
                                 <p className="py-6 text-center text-xs text-muted-foreground">
-                                    No products in your store yet.
+                                    {isRtl ? 'لا توجد منتجات في متجرك حتى الآن.' : 'No products in your store yet.'}
                                 </p>
                             ) : (
                                 recentProducts.map((p) => (
                                     <div key={p.id} className="py-3 flex items-center justify-between">
                                         <div>
                                             <div className="font-semibold text-xs text-foreground">
-                                                {resolveBilingual(p.name, 'Product')}
+                                                {resolveBilingual(p.name, isRtl ? 'منتج' : 'Product')}
                                             </div>
                                             <div className="text-[11px] text-muted-foreground">
-                                                Stock: {p.stock_quantity} • ${Number(p.price).toFixed(2)}
+                                                {isRtl ? 'المخزون:' : 'Stock:'} {p.stock_quantity} • {format(p.price)}
                                             </div>
                                         </div>
                                         <span
                                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                                                p.status === 'active'
+                                                p.status === 'active' || p.status === 'published'
                                                     ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                                                    : p.status === 'declined'
+                                                    ? 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20'
                                                     : 'bg-muted text-muted-foreground border border-border'
                                             }`}
                                         >
-                                            {p.status === 'active' ? 'Published' : p.status}
+                                            {p.status === 'active' || p.status === 'published'
+                                                ? (isRtl ? 'معروض للبيع' : 'Published')
+                                                : p.status === 'declined'
+                                                ? (isRtl ? 'مرفوض' : 'Declined')
+                                                : p.status === 'archived'
+                                                ? (isRtl ? 'مؤرشف' : 'Archived')
+                                                : (isRtl ? 'مسودة' : p.status)}
                                         </span>
                                     </div>
                                 ))

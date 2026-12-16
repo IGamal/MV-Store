@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
+import { toast } from 'sonner';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { SortableHeader } from '@/components/ui/sortable-header';
 import { SortControlToolbar } from '@/components/ui/sort-control-toolbar';
@@ -49,7 +51,8 @@ interface OrderItemData {
 }
 
 export default function VendorOrders({ orderItems = [] }: { orderItems: OrderItemData[] }) {
-    const { t, resolveBilingual } = useLocale();
+    const { t, resolveBilingual, isRtl } = useLocale();
+    const { format } = useCurrency();
     const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
 
     const { sortedItems, sortKey, sortDirection, handleSort, resetSort, setSortDirection } =
@@ -80,13 +83,29 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
         setProcessingItem({ id, status });
         router.patch(`/vendor/orders/${id}/status`, { status }, {
             preserveScroll: true,
+            onError: (errs) => toast.error((Object.values(errs)[0] as string) || (isRtl ? 'تعذّر تحديث حالة العنصر.' : 'Failed to update item status.')),
             onFinish: () => setProcessingItem(null),
         });
     };
 
+    const getStatusLabel = (status: string) => {
+        if (!isRtl) return status;
+        switch (status) {
+            case 'pending': return 'قيد الانتظار';
+            case 'processing': return 'قيد المعالجة';
+            case 'shipped': return 'تم الشحن';
+            case 'delivered': return 'تم التسليم';
+            case 'completed': return 'مكتمل';
+            case 'refunded': return 'مسترجع';
+            case 'declined': return 'مرفوض';
+            case 'cancelled': return 'ملغي';
+            default: return status;
+        }
+    };
+
     return (
-        <PanelLayout variant="vendor" title="Customer Orders">
-            <Head title="Orders - Vendor Portal" />
+        <PanelLayout variant="vendor" title={isRtl ? 'طلبات العملاء' : 'Customer Orders'}>
+            <Head title={isRtl ? 'الطلبات - بوابة التاجر' : 'Orders - Vendor Portal'} />
 
             <div className="space-y-6">
                 {/* Header */}
@@ -97,7 +116,9 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                             <span>{t('panel.orders')}</span>
                         </h1>
                         <p className="text-sm text-muted-foreground mt-0.5">
-                            Customer orders containing items from your store. Accept orders to begin packaging and shipment.
+                            {isRtl
+                                ? 'طلبات العملاء التي تحتوي على منتجات من متاجرك. اقبل الطلبات للبدء في التجهيز والشحن.'
+                                : 'Customer orders containing items from your store. Accept orders to begin packaging and shipment.'}
                         </p>
                     </div>
 
@@ -111,7 +132,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                 className="h-7 px-2.5 text-xs gap-1.5"
                             >
                                 <TableIcon className="size-3.5" />
-                                <span className="hidden sm:inline">Table</span>
+                                <span className="hidden sm:inline">{isRtl ? 'جدول' : 'Table'}</span>
                             </Button>
                             <Button
                                 type="button"
@@ -121,7 +142,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                 className="h-7 px-2.5 text-xs gap-1.5"
                             >
                                 <LayoutList className="size-3.5" />
-                                <span className="hidden sm:inline">Cards</span>
+                                <span className="hidden sm:inline">{isRtl ? 'بطاقات' : 'Cards'}</span>
                             </Button>
                         </div>
                     </div>
@@ -136,14 +157,14 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                     onToggleDirection={() => setSortDirection((d) => (d === 'asc' ? 'desc' : 'asc'))}
                     onReset={resetSort}
                     totalCount={orderItems.length}
-                    countLabel="Orders"
+                    countLabel={isRtl ? 'طلب' : 'Orders'}
                 />
 
                 {/* View Mode: Table */}
                 {viewMode === 'table' ? (
                     <div className="rounded-2xl border border-border/70 bg-card overflow-hidden shadow-xs">
                         <div className="overflow-x-auto">
-                            <table className="w-full text-xs text-left">
+                            <table className="w-full text-xs text-start">
                                 <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
                                     <tr>
                                         <SortableHeader
@@ -152,7 +173,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                             currentDirection={sortDirection}
                                             onSort={handleSort}
                                         >
-                                            Order #
+                                            {isRtl ? 'رقم الطلب' : 'Order #'}
                                         </SortableHeader>
                                         <SortableHeader
                                             sortKey="product_name"
@@ -160,7 +181,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                             currentDirection={sortDirection}
                                             onSort={handleSort}
                                         >
-                                            Product
+                                            {isRtl ? 'المنتج' : 'Product'}
                                         </SortableHeader>
                                         <SortableHeader
                                             sortKey="quantity"
@@ -168,7 +189,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                             currentDirection={sortDirection}
                                             onSort={handleSort}
                                         >
-                                            Qty
+                                            {isRtl ? 'الكمية' : 'Qty'}
                                         </SortableHeader>
                                         <SortableHeader
                                             sortKey="vendor_earning"
@@ -176,7 +197,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                             currentDirection={sortDirection}
                                             onSort={handleSort}
                                         >
-                                            Net Earning
+                                            {isRtl ? 'صافي الربح' : 'Net Earning'}
                                         </SortableHeader>
                                         <SortableHeader
                                             sortKey="created_at"
@@ -184,7 +205,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                             currentDirection={sortDirection}
                                             onSort={handleSort}
                                         >
-                                            Date
+                                            {t('sort.date')}
                                         </SortableHeader>
                                         <SortableHeader
                                             sortKey="fulfillment_status"
@@ -201,7 +222,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                     {sortedItems.length === 0 ? (
                                         <tr>
                                             <td colSpan={7} className="py-8 text-center text-muted-foreground">
-                                                No orders placed for your store products yet.
+                                                {isRtl ? 'لا توجد طلبات واردة لمنتجات متاجرك حالياً.' : 'No orders placed for your store products yet.'}
                                             </td>
                                         </tr>
                                     ) : (
@@ -211,28 +232,36 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                     className="py-3 px-4 font-bold text-foreground cursor-pointer hover:bg-primary/5 transition-colors group/cell"
                                                     onClick={() => item.order?.order_number && router.visit(`/vendor/orders/${item.order.order_number}`)}
                                                 >
-                                                    <Link
-                                                        href={`/vendor/orders/${item.order?.order_number}`}
-                                                        onClick={(e) => e.stopPropagation()}
-                                                        className="inline-flex items-center gap-1.5 text-primary hover:underline group"
-                                                        title="View Order Details & Actions"
-                                                    >
-                                                        <span>#{item.order?.order_number}</span>
-                                                        <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary transition-colors" />
-                                                    </Link>
+                                                    {item.order?.order_number ? (
+                                                        <Link
+                                                            href={`/vendor/orders/${item.order.order_number}`}
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            className="inline-flex items-center gap-1.5 text-primary hover:underline group"
+                                                            title={isRtl ? 'عرض تفاصيل الطلب والإجراءات' : 'View Order Details & Actions'}
+                                                        >
+                                                            <span>#{item.order.order_number}</span>
+                                                            <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary transition-colors" />
+                                                        </Link>
+                                                    ) : (
+                                                        <span>—</span>
+                                                    )}
                                                 </td>
                                                 <td className="py-3 px-4">
                                                     <div className="font-semibold text-foreground">
-                                                        <Link
-                                                            href={`/vendor/orders/${item.order?.order_number}`}
-                                                            className="hover:text-primary hover:underline inline-flex items-center gap-1 group"
-                                                        >
-                                                            <span>{resolveBilingual(item.product_name, 'Product')}</span>
-                                                            <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary transition-colors" />
-                                                        </Link>
+                                                        {item.order?.order_number ? (
+                                                            <Link
+                                                                href={`/vendor/orders/${item.order.order_number}`}
+                                                                className="hover:text-primary hover:underline inline-flex items-center gap-1 group"
+                                                            >
+                                                                <span>{resolveBilingual(item.product_name, isRtl ? 'منتج' : 'Product')}</span>
+                                                                <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary transition-colors" />
+                                                            </Link>
+                                                        ) : (
+                                                            <span>{resolveBilingual(item.product_name, isRtl ? 'منتج' : 'Product')}</span>
+                                                        )}
                                                     </div>
-                                                    <div className="text-[11px] text-muted-foreground flex items-center gap-2 mt-0.5">
-                                                        <span>Customer: {item.order?.user?.name}</span>
+                                                    <div className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-2 mt-0.5">
+                                                        <span>{isRtl ? 'العميل:' : 'Customer:'} {item.order?.user?.name}</span>
                                                         {item.store && (
                                                             <Link href={`/stores/${item.store.slug}`} className="inline-flex items-center gap-1 hover:text-primary hover:underline">
                                                                 • <StoreIcon className="size-3 text-primary" />
@@ -245,7 +274,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                     {item.quantity}
                                                 </td>
                                                 <td className="py-3 px-4 font-bold text-emerald-600 dark:text-emerald-400">
-                                                    ${Number(item.vendor_earning).toFixed(2)}
+                                                    {format(item.vendor_earning)}
                                                 </td>
                                                 <td className="py-3 px-4 text-muted-foreground whitespace-nowrap">
                                                     {new Date(item.created_at).toLocaleDateString()}
@@ -264,12 +293,12 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                                 : 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20'
                                                         }`}
                                                     >
-                                                        {item.fulfillment_status}
+                                                        {getStatusLabel(item.fulfillment_status)}
                                                     </span>
                                                 </td>
                                                 <td className="py-3 px-4 text-end">
                                                     <div className="flex items-center justify-end gap-1.5">
-                                                        <Button size="sm" variant="ghost" asChild className="h-7 w-7 p-0" title="Inspect order details">
+                                                        <Button size="sm" variant="ghost" asChild className="h-7 w-7 p-0" title={isRtl ? 'فحص تفاصيل الطلب' : 'Inspect order details'}>
                                                             <Link href={`/vendor/orders/${item.order?.order_number}`}>
                                                                 <Eye className="size-3.5 text-muted-foreground" />
                                                             </Link>
@@ -287,7 +316,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                                     ) : (
                                                                         <CheckCircle2 className="size-3" />
                                                                     )}
-                                                                    <span>Accept</span>
+                                                                    <span>{isRtl ? 'قبول' : 'Accept'}</span>
                                                                 </Button>
                                                                 <Button
                                                                     size="sm"
@@ -301,7 +330,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                                     ) : (
                                                                         <XCircle className="size-3" />
                                                                     )}
-                                                                    <span>Decline</span>
+                                                                    <span>{isRtl ? 'رفض' : 'Decline'}</span>
                                                                 </Button>
                                                             </>
                                                         )}
@@ -318,7 +347,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                                 ) : (
                                                                     <Truck className="size-3" />
                                                                 )}
-                                                                <span>Ship</span>
+                                                                <span>{isRtl ? 'شحن' : 'Ship'}</span>
                                                             </Button>
                                                         )}
 
@@ -334,7 +363,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                                 ) : (
                                                                     <PackageCheck className="size-3" />
                                                                 )}
-                                                                <span>Deliver</span>
+                                                                <span>{isRtl ? 'تسليم' : 'Deliver'}</span>
                                                             </Button>
                                                         )}
                                                     </div>
@@ -351,7 +380,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                     <div className="space-y-4">
                         {sortedItems.length === 0 ? (
                             <div className="rounded-2xl border border-border/70 bg-card p-12 text-center text-xs text-muted-foreground">
-                                No orders placed for your store products yet.
+                                {isRtl ? 'لا توجد طلبات واردة لمنتجات متاجرك حالياً.' : 'No orders placed for your store products yet.'}
                             </div>
                         ) : (
                             sortedItems.map((item) => (
@@ -361,14 +390,18 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                 >
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border/60">
                                         <div>
-                                            <div className="flex items-center gap-2.5">
-                                                <Link
-                                                    href={`/vendor/orders/${item.order?.order_number}`}
-                                                    className="font-bold text-base text-foreground hover:text-primary transition-colors inline-flex items-center gap-1.5 group"
-                                                >
-                                                    <span>Order #{item.order?.order_number}</span>
-                                                    <ExternalLink className="size-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
-                                                </Link>
+                                            <div className="flex flex-wrap items-center gap-2.5">
+                                                {item.order?.order_number ? (
+                                                    <Link
+                                                        href={`/vendor/orders/${item.order.order_number}`}
+                                                        className="font-bold text-base text-foreground hover:text-primary transition-colors inline-flex items-center gap-1.5 group"
+                                                    >
+                                                        <span>{isRtl ? `طلب #${item.order.order_number}` : `Order #${item.order.order_number}`}</span>
+                                                        <ExternalLink className="size-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
+                                                    </Link>
+                                                ) : (
+                                                    <span className="font-bold text-base text-foreground">—</span>
+                                                )}
                                                 <span
                                                     className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${
                                                         item.fulfillment_status === 'pending'
@@ -382,20 +415,20 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                             : 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20'
                                                     }`}
                                                 >
-                                                    {item.fulfillment_status}
+                                                    {getStatusLabel(item.fulfillment_status)}
                                                 </span>
                                             </div>
                                             <div className="text-xs text-muted-foreground mt-0.5">
-                                                Received on {new Date(item.created_at).toLocaleDateString()}
+                                                {isRtl ? 'تم الاستلام بتاريخ' : 'Received on'} {new Date(item.created_at).toLocaleDateString()}
                                             </div>
                                         </div>
 
                                         <div className="text-start sm:text-end">
                                             <div className="text-sm font-semibold text-muted-foreground">
-                                                Your Net Earning:
+                                                {isRtl ? 'صافي أرباحك:' : 'Your Net Earning:'}
                                             </div>
                                             <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
-                                                ${Number(item.vendor_earning).toFixed(2)}
+                                                {format(item.vendor_earning)}
                                             </div>
                                         </div>
                                     </div>
@@ -408,15 +441,15 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                     href={`/vendor/orders/${item.order?.order_number}`}
                                                     className="hover:text-primary hover:underline inline-flex items-center gap-1 group"
                                                 >
-                                                    <span>{resolveBilingual(item.product_name, 'Product')}</span>
+                                                    <span>{resolveBilingual(item.product_name, isRtl ? 'منتج' : 'Product')}</span>
                                                     <ExternalLink className="size-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
                                                 </Link>
                                             </div>
                                             <div className="text-muted-foreground mt-0.5">
-                                                Qty: <span className="font-semibold text-foreground">{item.quantity}</span> • Unit Price: ${Number(item.price).toFixed(2)}
+                                                {isRtl ? 'الكمية:' : 'Qty:'} <span className="font-semibold text-foreground">{item.quantity}</span> • {isRtl ? 'سعر الوحدة:' : 'Unit Price:'} {format(item.price)}
                                                 {item.store && (
                                                     <span className="ms-2">
-                                                        • Store:{' '}
+                                                        • {isRtl ? 'المتجر:' : 'Store:'}{' '}
                                                         <Link href={`/stores/${item.store.slug}`} className="text-primary hover:underline font-medium">
                                                             {resolveBilingual(item.store.name)}
                                                         </Link>
@@ -430,7 +463,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                             <Button size="sm" variant="outline" asChild className="h-8 gap-1.5 font-semibold">
                                                 <Link href={`/vendor/orders/${item.order?.order_number}`}>
                                                     <Eye className="size-3.5" />
-                                                    <span>View Details</span>
+                                                    <span>{isRtl ? 'عرض التفاصيل' : 'View Details'}</span>
                                                 </Link>
                                             </Button>
                                             {item.fulfillment_status === 'pending' && (
@@ -446,7 +479,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                         ) : (
                                                             <CheckCircle2 className="size-3.5" />
                                                         )}
-                                                        <span>Accept Order</span>
+                                                        <span>{isRtl ? 'قبول الطلب' : 'Accept Order'}</span>
                                                     </Button>
 
                                                     <Button
@@ -461,7 +494,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                         ) : (
                                                             <XCircle className="size-3.5" />
                                                         )}
-                                                        <span>Decline</span>
+                                                        <span>{isRtl ? 'رفض' : 'Decline'}</span>
                                                     </Button>
                                                 </>
                                             )}
@@ -478,7 +511,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                     ) : (
                                                         <Truck className="size-3.5" />
                                                     )}
-                                                    <span>Mark as Shipped</span>
+                                                    <span>{isRtl ? 'تحديد كتم الشحن' : 'Mark as Shipped'}</span>
                                                 </Button>
                                             )}
 
@@ -494,7 +527,7 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                                     ) : (
                                                         <PackageCheck className="size-3.5" />
                                                     )}
-                                                    <span>Mark as Delivered</span>
+                                                    <span>{isRtl ? 'تحديد كتم التسليم' : 'Mark as Delivered'}</span>
                                                 </Button>
                                             )}
                                         </div>
@@ -505,13 +538,17 @@ export default function VendorOrders({ orderItems = [] }: { orderItems: OrderIte
                                         <div className="flex items-center gap-2">
                                             <User className="size-3.5 text-primary" />
                                             <span>
-                                                Customer: <span className="font-semibold text-foreground">{item.order?.user?.name}</span> ({item.order?.user?.email})
+                                                {isRtl ? 'العميل:' : 'Customer:'} <span className="font-semibold text-foreground">{item.order?.user?.name}</span> ({item.order?.user?.email})
                                             </span>
                                         </div>
                                         <div className="flex items-center gap-2">
-                                            <MapPin className="size-3.5 text-primary" />
+                                            <MapPin className="size-3.5 text-primary shrink-0" />
                                             <span>
-                                                Ship to: {item.order?.shipping_address?.street}, {item.order?.shipping_address?.city}
+                                                {isRtl ? 'الشحن إلى:' : 'Ship to:'}{' '}
+                                                {[
+                                                    (item.order?.shipping_address as any)?.street_address || item.order?.shipping_address?.street,
+                                                    item.order?.shipping_address?.city,
+                                                ].filter(Boolean).join(', ') || '—'}
                                             </span>
                                         </div>
                                     </div>

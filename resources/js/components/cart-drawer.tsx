@@ -1,7 +1,8 @@
 import { useCart } from '@/hooks/use-cart';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '@/components/ui/button';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import {
     ShoppingBag,
     X,
@@ -18,6 +19,7 @@ export default function CartDrawer() {
     const { items, isOpen, toggleCart, updateQuantity, removeItem, clearCart, subtotal, totalCount } =
         useCart();
     const { t, isRtl, resolveBilingual } = useLocale();
+    const { format } = useCurrency();
 
     if (!isOpen) return null;
 
@@ -143,7 +145,7 @@ export default function CartDrawer() {
                                                     type="button"
                                                     onClick={() => removeItem(itemKey)}
                                                     className="text-muted-foreground hover:text-destructive transition-colors p-0.5"
-                                                    title="Remove item"
+                                                    title={t('store.remove')}
                                                 >
                                                     <Trash2 className="size-3.5" />
                                                 </button>
@@ -177,11 +179,11 @@ export default function CartDrawer() {
                                             {/* Price */}
                                             <div>
                                                 <span className="font-bold text-sm text-foreground">
-                                                    ${item.price.toFixed(2)}
+                                                    {format(item.price)}
                                                 </span>
                                                 {item.compare_at_price && item.compare_at_price > item.price && (
                                                     <span className="text-[10px] text-muted-foreground line-through ms-1.5">
-                                                        ${item.compare_at_price.toFixed(2)}
+                                                        {format(item.compare_at_price)}
                                                     </span>
                                                 )}
                                             </div>
@@ -221,33 +223,45 @@ export default function CartDrawer() {
                                 <div className="flex items-center justify-between text-muted-foreground">
                                     <span>{t('store.subtotal')}</span>
                                     <span className="font-semibold text-foreground">
-                                        ${subtotal.toFixed(2)}
+                                        {format(subtotal)}
                                     </span>
                                 </div>
                                 <div className="flex items-center justify-between text-muted-foreground">
-                                    <span>Shipping</span>
-                                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                                        FREE
+                                    <span>{t('store.shipping')}</span>
+                                    <span className="text-muted-foreground font-medium">
+                                        {isRtl ? 'يُحسب عند إتمام الطلب' : 'Calculated at checkout'}
                                     </span>
                                 </div>
+                                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                    {isRtl
+                                        ? 'شحن عادي مجاني للطلبات فوق 150$ لكل متجر'
+                                        : 'Free regular shipping on $150+ per store'}
+                                </div>
                                 <div className="border-t border-border/60 pt-2 flex items-center justify-between text-sm font-bold text-foreground">
-                                    <span>Total</span>
+                                    <div>
+                                        <span>{t('store.total')}</span>
+                                        <span className="block text-[10px] font-normal text-muted-foreground">
+                                            {isRtl ? 'قبل الشحن والضريبة' : 'Excl. shipping & tax'}
+                                        </span>
+                                    </div>
                                     <span className="text-base text-primary">
-                                        ${subtotal.toFixed(2)}
+                                        {format(subtotal)}
                                     </span>
                                 </div>
                             </div>
 
                             <div className="flex items-center gap-2">
                                 <Button
-                                    asChild
+                                    type="button"
                                     size="lg"
-                                    className="flex-1 font-bold gap-2 text-xs shadow-md"
+                                    onClick={() => {
+                                        toggleCart(false);
+                                        router.visit('/checkout');
+                                    }}
+                                    className="flex-1 font-bold gap-2 text-xs shadow-md cursor-pointer"
                                 >
-                                    <Link href="/checkout" onClick={() => toggleCart(false)}>
-                                        <span>{t('store.checkout')}</span>
-                                        <ArrowIcon className="size-4" />
-                                    </Link>
+                                    <span>{t('store.checkout')}</span>
+                                    <ArrowIcon className="size-4" />
                                 </Button>
                                 <Button
                                     variant="outline"
@@ -262,7 +276,7 @@ export default function CartDrawer() {
 
                             <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
                                 <ShieldCheck className="size-3.5 text-emerald-500" />
-                                <span>Multi-Vendor Escrow & Buyer Protection</span>
+                                <span>{t('auth.escrow_guarantee')}</span>
                             </div>
                         </div>
                     )}

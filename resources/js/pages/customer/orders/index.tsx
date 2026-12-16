@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import StorefrontLayout from '@/layouts/storefront-layout';
+import { PaginationBar } from '@/components/pagination-bar';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -36,6 +37,11 @@ interface OrderItemData {
         name: Record<string, string>;
         slug: string;
         thumbnail?: string | null;
+        images?: Array<{
+            id: number;
+            image_path: string;
+            is_primary: boolean;
+        }>;
     };
     store?: {
         id: number;
@@ -80,19 +86,24 @@ interface OrdersIndexProps {
         total: number;
         links: Array<{ url: string | null; label: string; active: boolean }>;
     };
+    activeStatus?: string;
 }
 
-export default function OrdersIndex({ orders }: OrdersIndexProps) {
+export default function OrdersIndex({ orders, activeStatus = 'all' }: OrdersIndexProps) {
     const { t, isRtl, resolveBilingual } = useLocale();
-    const [selectedStatus, setSelectedStatus] = useState<string>('all');
+    const { format } = useCurrency();
+    const selectedStatus = activeStatus || 'all';
 
     const ArrowIcon = isRtl ? ChevronLeft : ChevronRight;
 
-    // Filter orders on client side if tab selected
-    const filteredOrders = useMemo(() => {
-        if (selectedStatus === 'all') return orders.data;
-        return orders.data.filter((o) => o.status === selectedStatus);
-    }, [orders.data, selectedStatus]);
+    const handleStatusSelect = (status: string) => {
+        router.get('/orders', status === 'all' ? {} : { status }, {
+            preserveState: true,
+            preserveScroll: true,
+        });
+    };
+
+    const filteredOrders = orders.data;
 
     const statusBadge = (status: string) => {
         switch (status) {
@@ -100,42 +111,49 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
                 return (
                     <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1 px-2.5 py-0.5 text-xs font-semibold">
                         <PackageCheck className="size-3.5" />
-                        <span>Delivered</span>
+                        <span>{isRtl ? 'تم التوصيل' : 'Delivered'}</span>
                     </Badge>
                 );
             case 'completed':
                 return (
                     <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1 px-2.5 py-0.5 text-xs font-semibold">
                         <CheckCircle2 className="size-3.5" />
-                        <span>Completed</span>
+                        <span>{isRtl ? 'مكتمل' : 'Completed'}</span>
                     </Badge>
                 );
             case 'shipped':
                 return (
                     <Badge variant="outline" className="bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30 gap-1 px-2.5 py-0.5 text-xs font-semibold">
                         <Truck className="size-3.5" />
-                        <span>Shipped</span>
+                        <span>{isRtl ? 'تم الشحن' : 'Shipped'}</span>
                     </Badge>
                 );
             case 'processing':
                 return (
                     <Badge variant="outline" className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 gap-1 px-2.5 py-0.5 text-xs font-semibold">
                         <Truck className="size-3.5" />
-                        <span>Processing</span>
+                        <span>{isRtl ? 'قيد المعالجة' : 'Processing'}</span>
                     </Badge>
                 );
             case 'cancelled':
                 return (
                     <Badge variant="outline" className="bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30 gap-1 px-2.5 py-0.5 text-xs font-semibold">
                         <AlertCircle className="size-3.5" />
-                        <span>Cancelled</span>
+                        <span>{isRtl ? 'ملغي' : 'Cancelled'}</span>
+                    </Badge>
+                );
+            case 'declined':
+                return (
+                    <Badge variant="outline" className="bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30 gap-1 px-2.5 py-0.5 text-xs font-semibold">
+                        <AlertCircle className="size-3.5" />
+                        <span>{isRtl ? 'مرفوض' : 'Declined'}</span>
                     </Badge>
                 );
             default:
                 return (
                     <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 gap-1 px-2.5 py-0.5 text-xs font-semibold">
                         <Clock className="size-3.5" />
-                        <span>Pending</span>
+                        <span>{isRtl ? 'قيد الانتظار' : 'Pending'}</span>
                     </Badge>
                 );
         }
@@ -146,19 +164,19 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
             case 'paid':
                 return (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold px-2 py-0.5">
-                        Paid
+                        {isRtl ? 'مدفوع' : 'Paid'}
                     </span>
                 );
             case 'refunded':
                 return (
                     <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 text-purple-700 dark:text-purple-300 text-[11px] font-semibold px-2 py-0.5">
-                        Refunded
+                        {isRtl ? 'مسترجع' : 'Refunded'}
                     </span>
                 );
             default:
                 return (
                     <span className="inline-flex items-center gap-1 rounded-full bg-muted text-muted-foreground text-[11px] font-semibold px-2 py-0.5">
-                        Unpaid
+                        {isRtl ? 'غير مدفوع' : 'Unpaid'}
                     </span>
                 );
         }
@@ -212,17 +230,19 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
                 {/* Filter Tabs */}
                 <div className="mt-6 flex items-center gap-1.5 overflow-x-auto pb-2">
                     {[
-                        { id: 'all', label: 'All Orders' },
-                        { id: 'delivered', label: 'Delivered' },
-                        { id: 'shipped', label: 'Shipped' },
-                        { id: 'processing', label: 'Processing' },
-                        { id: 'pending', label: 'Pending' },
-                        { id: 'completed', label: 'Completed' },
-                        { id: 'cancelled', label: 'Cancelled' },
+                        { id: 'all', label: isRtl ? 'جميع الطلبات' : 'All Orders' },
+                        { id: 'delivered', label: isRtl ? 'تم التوصيل' : 'Delivered' },
+                        { id: 'shipped', label: isRtl ? 'تم الشحن' : 'Shipped' },
+                        { id: 'processing', label: isRtl ? 'قيد المعالجة' : 'Processing' },
+                        { id: 'pending', label: isRtl ? 'قيد الانتظار' : 'Pending' },
+                        { id: 'completed', label: isRtl ? 'مكتمل' : 'Completed' },
+                        { id: 'cancelled', label: isRtl ? 'ملغي' : 'Cancelled' },
+                        { id: 'declined', label: isRtl ? 'مرفوض' : 'Declined' },
                     ].map((tab) => (
                         <button
                             key={tab.id}
-                            onClick={() => setSelectedStatus(tab.id)}
+                            type="button"
+                            onClick={() => handleStatusSelect(tab.id)}
                             className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                                 selectedStatus === tab.id
                                     ? 'bg-primary text-primary-foreground shadow-xs'
@@ -259,7 +279,8 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
                     <div className="mt-6 space-y-4">
                         {filteredOrders.map((order) => {
                             const itemCount = order.items?.reduce((acc, i) => acc + i.quantity, 0) || 0;
-                            const createdDate = new Date(order.created_at).toLocaleDateString(undefined, {
+                            const activeReturnRequests = (order.return_requests || []).filter((r) => r.status !== 'cancelled');
+                            const createdDate = new Date(order.created_at).toLocaleDateString(isRtl ? 'ar-EG' : undefined, {
                                 year: 'numeric',
                                 month: 'short',
                                 day: 'numeric',
@@ -277,11 +298,13 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
                                                 {order.order_number}
                                             </span>
                                             {statusBadge(order.status)}
-                                            {order.return_requests && order.return_requests.length > 0 && (
+                                            {activeReturnRequests.length > 0 && (
                                                 <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 gap-1 px-2.5 py-0.5 text-xs font-semibold">
                                                     <RotateCcw className="size-3" />
                                                     <span>
-                                                        {order.return_requests.some(r => r.status === 'completed') ? 'Returned' : 'Return Requested'}
+                                                        {activeReturnRequests.some(r => r.status === 'completed')
+                                                            ? (isRtl ? 'تم الإرجاع' : 'Returned')
+                                                            : (isRtl ? 'تم طلب إرجاع' : 'Return Requested')}
                                                     </span>
                                                 </Badge>
                                             )}
@@ -294,7 +317,7 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
                                                 <span>{createdDate}</span>
                                             </div>
                                             <div className="flex items-center gap-1 font-bold text-foreground text-sm">
-                                                <span>${Number(order.total).toFixed(2)}</span>
+                                                <span>{format(order.total)}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -305,18 +328,24 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
                                             {order.items?.slice(0, 4).map((item) => {
                                                 const thumb =
                                                     item.product?.thumbnail ||
-                                                    'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop';
+                                                    item.product?.images?.find(i => i.is_primary)?.image_path ||
+                                                    item.product?.images?.[0]?.image_path;
+                                                const pName = resolveBilingual(item.product_name, 'Product');
                                                 return (
                                                     <div
                                                         key={item.id}
-                                                        className="relative size-14 rounded-xl border border-border/60 bg-muted/30 overflow-hidden shrink-0"
-                                                        title={resolveBilingual(item.product_name, 'Product')}
+                                                        className="relative size-14 rounded-xl border border-border/60 bg-muted/30 overflow-hidden shrink-0 flex items-center justify-center"
+                                                        title={pName}
                                                     >
-                                                        <img
-                                                            src={thumb}
-                                                            alt={resolveBilingual(item.product_name, 'Product')}
-                                                            className="size-full object-cover"
-                                                        />
+                                                        {thumb ? (
+                                                            <img
+                                                                src={thumb}
+                                                                alt={pName}
+                                                                className="size-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <Package className="size-5 text-muted-foreground/60" />
+                                                        )}
                                                         {item.quantity > 1 && (
                                                             <span className="absolute bottom-1 end-1 rounded-md bg-foreground/80 px-1 text-[10px] font-bold text-background leading-none py-0.5">
                                                                 x{item.quantity}
@@ -336,14 +365,16 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
                                                 <span className="font-semibold text-foreground">
                                                     {itemCount}
                                                 </span>{' '}
-                                                {itemCount === 1 ? 'item' : 'items'}
+                                                {isRtl
+                                                    ? (itemCount === 1 ? 'عنصر واحد' : 'عناصر')
+                                                    : (itemCount === 1 ? 'item' : 'items')}
                                             </div>
                                         </div>
 
                                         {/* Actions */}
                                         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                                            {/* Return Action if Delivered & Eligible (Hidden if return already requested) */}
-                                            {order.status === 'delivered' && order.is_eligible_for_return && (!order.return_requests || order.return_requests.length === 0) && (
+                                            {/* Return Action if Delivered & Eligible (Hidden if active return already requested) */}
+                                            {order.status === 'delivered' && order.is_eligible_for_return && activeReturnRequests.length === 0 && (
                                                 <Button
                                                     variant="secondary"
                                                     size="sm"
@@ -354,26 +385,42 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
                                                         <RotateCcw className="size-3.5" />
                                                         <span>{t('returns.request_return')}</span>
                                                         <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 font-bold">
-                                                            {order.return_days_remaining}d
+                                                            {order.return_days_remaining}{isRtl ? 'ي' : 'd'}
                                                         </span>
                                                     </Link>
                                                 </Button>
                                             )}
 
                                             {/* Existing Returns Pill */}
-                                            {order.return_requests && order.return_requests.length > 0 && (
+                                            {activeReturnRequests.length > 0 && (
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
                                                     asChild
                                                     className="rounded-full gap-1.5 text-xs font-semibold text-primary hover:bg-primary/10 cursor-pointer"
                                                 >
-                                                    <Link href={`/returns/${order.return_requests[0].return_number}`}>
+                                                    <Link href={`/returns/${activeReturnRequests[0].return_number}`}>
                                                         <RotateCcw className="size-3.5" />
-                                                        <span>Return #{order.return_requests[0].return_number}</span>
+                                                        <span>
+                                                            {isRtl
+                                                                ? `طلب إرجاع #${activeReturnRequests[0].return_number}`
+                                                                : `Return #${activeReturnRequests[0].return_number}`}
+                                                        </span>
                                                     </Link>
                                                 </Button>
                                             )}
+
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                asChild
+                                                className="rounded-full gap-1.5 text-xs font-semibold cursor-pointer border-primary/30 text-primary hover:bg-primary/10"
+                                            >
+                                                <Link href={`/orders/${order.order_number}?track=1`}>
+                                                    <Truck className="size-3.5" />
+                                                    <span>{isRtl ? 'تتبع الشحنة' : 'Track Order'}</span>
+                                                </Link>
+                                            </Button>
 
                                             <Button
                                                 variant="outline"
@@ -392,6 +439,7 @@ export default function OrdersIndex({ orders }: OrdersIndexProps) {
                                 </div>
                             );
                         })}
+                        <PaginationBar links={orders.links} />
                     </div>
                 )}
             </div>

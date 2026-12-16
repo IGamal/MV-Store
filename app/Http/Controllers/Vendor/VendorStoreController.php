@@ -178,8 +178,8 @@ class VendorStoreController extends Controller
             'address' => $validated['address'] ?? $targetStore->address,
             'flat_shipping_rate' => array_key_exists('flat_shipping_rate', $validated) ? (float) $validated['flat_shipping_rate'] : $targetStore->flat_shipping_rate,
             'free_shipping_threshold' => array_key_exists('free_shipping_threshold', $validated) && $validated['free_shipping_threshold'] !== null && $validated['free_shipping_threshold'] !== '' ? (float) $validated['free_shipping_threshold'] : null,
-            'logo' => $validated['logo'] ?? $targetStore->logo,
-            'banner' => $validated['banner'] ?? $targetStore->banner,
+            'logo' => array_key_exists('logo', $validated) ? $validated['logo'] : $targetStore->logo,
+            'banner' => array_key_exists('banner', $validated) ? $validated['banner'] : $targetStore->banner,
         ]);
 
         AdminNotificationService::notifyAllAdmins(
@@ -222,8 +222,8 @@ class VendorStoreController extends Controller
 
         $storeName = is_array($store->name) ? ($store->name['en'] ?? reset($store->name)) : $store->name;
 
-        // 1. Soft-delete all products belonging to this store
-        $store->products()->delete();
+        // 1. Soft-delete each product belonging to this store individually so product & gallery photos are cleaned up
+        $store->products()->get()->each->delete();
 
         // 2. Set store status to deleted and soft-delete the store
         $store->update(['status' => 'deleted']);

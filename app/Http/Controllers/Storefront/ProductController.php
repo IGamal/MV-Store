@@ -23,7 +23,12 @@ class ProductController extends Controller
             'category:id,name,slug,icon',
             'brand:id,name,slug,website',
             'images' => fn ($q) => $q->orderBy('order')->orderBy('is_primary', 'desc'),
-        ])->where('slug', $slug);
+        ])->where(function ($q) use ($slug) {
+            $q->where('slug', $slug);
+            if (is_numeric($slug)) {
+                $q->orWhere('id', (int) $slug);
+            }
+        });
 
         $user = $request->user();
         // Public guests, regular users, and non-admin vendors cannot view unapproved products
@@ -50,7 +55,11 @@ class ProductController extends Controller
         }
 
         // Related products in the same category or store (only published)
-        $relatedProducts = Product::with(['store:id,name,slug', 'category:id,name,slug'])
+        $relatedProducts = Product::with([
+            'images:id,product_id,image_path,is_primary',
+            'store:id,name,slug',
+            'category:id,name,slug',
+        ])
             ->where('status', 'published')
             ->where('id', '!=', $product->id)
             ->where(function ($q) use ($product) {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { SortableHeader } from '@/components/ui/sortable-header';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { UserPlus, Users, Store, Mail, Phone, ShieldCheck } from 'lucide-react';
+import { UserPlus, Users, Store, Mail, Phone } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface VendorItem {
     id: number;
@@ -34,7 +36,8 @@ interface VendorItem {
 }
 
 export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }) {
-    const { t, resolveBilingual } = useLocale();
+    const { t, resolveBilingual, isRtl } = useLocale();
+    const { format } = useCurrency();
     const [modalOpen, setModalOpen] = useState(false);
 
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<VendorItem>(vendors, {
@@ -60,22 +63,28 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
 
     const openCreate = () => {
         form.reset();
+        form.clearErrors();
         setModalOpen(true);
     };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         form.post('/admin/vendors', {
-            onSuccess: () => {
-                setModalOpen(false);
-                form.reset();
+            preserveScroll: true,
+            onSuccess: (page: any) => {
+                if (!page?.props?.flash?.error) {
+                    setModalOpen(false);
+                    form.reset();
+                    toast.success(isRtl ? 'تمت إضافة التاجر والمتجر بنجاح.' : 'Vendor account created successfully.');
+                }
             },
+            onError: () => toast.error(isRtl ? 'فشل إنشاء حساب التاجر. يرجى مراجعة الحقول.' : 'Failed to create vendor. Please review fields.'),
         });
     };
 
     return (
-        <PanelLayout variant="admin" title="Vendors Management">
-            <Head title="Vendors - Admin Console" />
+        <PanelLayout variant="admin" title={isRtl ? 'إدارة التجار' : 'Vendors Management'}>
+            <Head title={isRtl ? 'التجار - لوحة الإدارة' : 'Vendors - Admin Console'} />
 
             <div className="space-y-6">
                 {/* Header */}
@@ -86,11 +95,13 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                             <span>{t('panel.vendors')}</span>
                         </h1>
                         <p className="text-sm text-muted-foreground mt-0.5">
-                            Manage all independent vendor accounts and onboard new seller merchants.
+                            {isRtl
+                                ? 'إدارة جميع حسابات التجار المستقلين وإضافة بائعين ومتاجر جديدة.'
+                                : 'Manage all independent vendor accounts and onboard new seller merchants.'}
                         </p>
                     </div>
 
-                    <Button onClick={openCreate} className="gap-1.5 font-semibold shadow-xs">
+                    <Button onClick={openCreate} className="gap-1.5 font-semibold shadow-xs cursor-pointer">
                         <UserPlus className="size-4" />
                         <span>{t('action.add_vendor')}</span>
                     </Button>
@@ -99,8 +110,8 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                 {/* Table */}
                 <div className="rounded-2xl border border-border/70 bg-card overflow-hidden shadow-xs">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-xs text-left">
-                            <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
+                        <table className="w-full text-xs text-start">
+                            <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
                                 <tr>
                                     <SortableHeader
                                         sortKey="name"
@@ -108,7 +119,7 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Vendor Merchant
+                                        {isRtl ? 'حساب التاجر' : 'Vendor Merchant'}
                                     </SortableHeader>
                                     <SortableHeader
                                         sortKey="email"
@@ -116,7 +127,7 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Contact Info
+                                        {isRtl ? 'معلومات الاتصال' : 'Contact Info'}
                                     </SortableHeader>
                                     <SortableHeader
                                         sortKey="store.name"
@@ -124,7 +135,7 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Assigned Store
+                                        {isRtl ? 'المتجر المرتبط' : 'Assigned Store'}
                                     </SortableHeader>
                                     <SortableHeader
                                         sortKey="store.balance"
@@ -132,7 +143,7 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Store Balance
+                                        {isRtl ? 'رصيد المتجر' : 'Store Balance'}
                                     </SortableHeader>
                                     <SortableHeader
                                         sortKey="store.status"
@@ -140,7 +151,7 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Store Status
+                                        {isRtl ? 'حالة المتجر' : 'Store Status'}
                                     </SortableHeader>
                                 </tr>
                             </thead>
@@ -148,7 +159,7 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                                 {sortedItems.length === 0 ? (
                                     <tr>
                                         <td colSpan={5} className="py-8 text-center text-muted-foreground">
-                                            No vendor accounts created yet.
+                                            {isRtl ? 'لم يتم إنشاء أي حسابات تجار حتى الآن.' : 'No vendor accounts created yet.'}
                                         </td>
                                     </tr>
                                 ) : (
@@ -162,7 +173,7 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                                                     <div>
                                                         <div>{v.name}</div>
                                                         <div className="text-[11px] text-muted-foreground font-normal">
-                                                            ID #{v.id}
+                                                            {isRtl ? 'المعرّف #' : 'ID #'}{v.id}
                                                         </div>
                                                     </div>
                                                 </div>
@@ -176,7 +187,7 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                                                     {v.phone && (
                                                         <span className="flex items-center gap-1.5 text-[11px]">
                                                             <Phone className="size-3" />
-                                                            <span>{v.phone}</span>
+                                                            <span dir="ltr" className="inline-block">{v.phone}</span>
                                                         </span>
                                                     )}
                                                 </div>
@@ -185,24 +196,36 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                                                 {v.store ? (
                                                     <span className="font-semibold text-foreground flex items-center gap-1.5">
                                                         <Store className="size-3.5 text-primary" />
-                                                        <span>{resolveBilingual(v.store.name, 'Store')}</span>
+                                                        <span>{resolveBilingual(v.store.name, isRtl ? 'متجر' : 'Store')}</span>
                                                     </span>
                                                 ) : (
-                                                    <span className="text-muted-foreground">No store linked</span>
+                                                    <span className="text-muted-foreground">{isRtl ? 'لا يوجد متجر مرتبط' : 'No store linked'}</span>
                                                 )}
                                             </td>
                                             <td className="py-3 px-4 font-bold text-foreground">
-                                                ${v.store ? Number(v.store.balance).toFixed(2) : '0.00'}
+                                                {v.store ? format(v.store.balance) : format(0)}
                                             </td>
                                             <td className="py-3 px-4">
                                                 <span
                                                     className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${
                                                         v.store?.status === 'approved'
                                                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                                                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                                                            : v.store?.status === 'suspended' || v.store?.status === 'blocked' || v.store?.status === 'rejected'
+                                                            ? 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20'
+                                                            : v.store?.status === 'pending'
+                                                            ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                                                            : 'bg-muted text-muted-foreground border border-border'
                                                     }`}
                                                 >
-                                                    {v.store?.status || 'No Store'}
+                                                    {v.store?.status === 'approved'
+                                                        ? (isRtl ? 'معتمد' : 'Approved')
+                                                        : v.store?.status === 'suspended' || v.store?.status === 'blocked'
+                                                        ? (isRtl ? 'موقوف' : 'Suspended')
+                                                        : v.store?.status === 'rejected'
+                                                        ? (isRtl ? 'مرفوض' : 'Rejected')
+                                                        : v.store?.status === 'pending'
+                                                        ? (isRtl ? 'قيد المراجعة' : 'Pending Review')
+                                                        : (isRtl ? 'بدون متجر' : 'No Store')}
                                                 </span>
                                             </td>
                                         </tr>
@@ -220,7 +243,9 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                     <DialogHeader>
                         <DialogTitle>{t('action.add_vendor')}</DialogTitle>
                         <DialogDescription>
-                            Create a new vendor seller account along with their initial bilingual storefront.
+                            {isRtl
+                                ? 'إنشاء حساب تاجر جديد إلى جانب متجره المبدئي ثنائي اللغة.'
+                                : 'Create a new vendor seller account along with their initial bilingual storefront.'}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -232,7 +257,7 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                                     id="v_name"
                                     value={form.data.name}
                                     onChange={(e) => form.setData('name', e.target.value)}
-                                    placeholder="e.g. Tariq Mansoor"
+                                    placeholder={isRtl ? 'مثال: طارق منصور' : 'e.g. Tariq Mansoor'}
                                     required
                                 />
                                 {form.errors.name && (
@@ -258,13 +283,18 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="space-y-1.5">
-                                <Label htmlFor="v_phone">Phone Number (Optional)</Label>
+                                <Label htmlFor="v_phone">{isRtl ? 'رقم الهاتف (اختياري)' : 'Phone Number (Optional)'}</Label>
                                 <Input
                                     id="v_phone"
+                                    type="tel"
+                                    dir="ltr"
                                     value={form.data.phone}
                                     onChange={(e) => form.setData('phone', e.target.value)}
                                     placeholder="+966500000000"
                                 />
+                                {form.errors.phone && (
+                                    <p className="text-[11px] text-destructive">{form.errors.phone}</p>
+                                )}
                             </div>
 
                             <div className="space-y-1.5">
@@ -285,12 +315,12 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
 
                         <div className="pt-2 border-t border-border">
                             <div className="text-xs font-semibold uppercase text-muted-foreground mb-3">
-                                Initial Store Information (Bilingual)
+                                {isRtl ? 'بيانات المتجر المبدئية (ثنائية اللغة)' : 'Initial Store Information (Bilingual)'}
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="st_name_en">Store Title (English)</Label>
+                                    <Label htmlFor="st_name_en">{isRtl ? 'اسم المتجر (بالإنجليزية)' : 'Store Title (English)'}</Label>
                                     <Input
                                         id="st_name_en"
                                         value={form.data.store_name_en}
@@ -304,7 +334,7 @@ export default function AdminVendors({ vendors = [] }: { vendors: VendorItem[] }
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="st_name_ar">اسم المتجر (بالعربية)</Label>
+                                    <Label htmlFor="st_name_ar">{isRtl ? 'اسم المتجر (بالعربية)' : 'Store Title (Arabic)'}</Label>
                                     <Input
                                         id="st_name_ar"
                                         dir="rtl"

@@ -29,6 +29,7 @@ class SearchController extends Controller
                 'store:id,name,slug,logo,status',
                 'category:id,name,slug',
                 'brand:id,name,slug',
+                'images:id,product_id,image_path,is_primary',
             ])
             ->where('status', 'published')
             ->whereHas('store', function ($storeQuery) {
@@ -281,8 +282,39 @@ class SearchController extends Controller
             ? Brand::where('slug', $brandSlug)->first(['id', 'name', 'slug'])
             : null;
 
+        // Fetch Sponsored / Promoted Products for this search / category context
+        $sponsoredCampaigns = \App\Models\AdCampaign::with([
+            'product.store:id,name,slug,logo,status,is_verified,vendor_tier_id',
+            'product.category:id,name,slug,icon',
+            'product.brand:id,name,slug',
+            'product.images:id,product_id,image_path,is_primary',
+        ])
+        ->where('status', 'active')
+        ->where(function ($cq) {
+            $cq->whereNull('ends_at')->orWhere('ends_at', '>', now());
+        })
+        ->whereHas('product', fn ($p) => $p->where('status', 'published'))
+        ->whereHas('store', fn ($s) => $s->where('status', 'approved'))
+        ->inRandomOrder()
+        ->take(3)
+        ->get();
+
+        foreach ($sponsoredCampaigns as $sc) {
+            $sc->recordImpression();
+        }
+
+        $sponsoredProducts = $sponsoredCampaigns->map(function ($camp) {
+            $prod = $camp->product;
+            if ($prod) {
+                $prod->setAttribute('is_sponsored', true);
+                $prod->setAttribute('ad_campaign_id', $camp->id);
+            }
+            return $prod;
+        })->filter()->values();
+
         return Inertia::render('search', [
             'products' => $products,
+            'sponsoredProducts' => $sponsoredProducts,
             'categories' => $categories,
             'brands' => $brands,
             'activeCategory' => $activeCategory,

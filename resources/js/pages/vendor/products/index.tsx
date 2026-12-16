@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Head, useForm, router, Link } from '@inertiajs/react';
 import PanelLayout from '@/layouts/panel-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { SortableHeader } from '@/components/ui/sortable-header';
 import { Button } from '@/components/ui/button';
@@ -66,14 +67,19 @@ export default function VendorProducts({
     store,
     selectedStoreId = null,
 }: VendorProductsProps) {
-    const { t, resolveBilingual } = useLocale();
+    const { t, resolveBilingual, isRtl } = useLocale();
+    const { format } = useCurrency();
     const [modalOpen, setModalOpen] = useState(false);
     const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
     const [importModalOpen, setImportModalOpen] = useState(false);
     const [importFile, setImportFile] = useState<File | null>(null);
     const [isImporting, setIsImporting] = useState(false);
+    const [deleteId, setDeleteId] = useState<number | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [isSubmittingStatusId, setIsSubmittingStatusId] = useState<number | null>(null);
 
-    const availableStores = stores && stores.length > 0 ? stores : (store ? [store] : []);
+    const availableStores: Array<{ id: number; name: { en: string; ar: string }; slug?: string; status?: string; products_count?: number }> =
+        stores && stores.length > 0 ? stores : (store ? [store] : []);
 
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<ProductItem>(products, {
         defaultKey: 'created_at',
@@ -139,6 +145,7 @@ export default function VendorProducts({
 
     const openEdit = (product: ProductItem) => {
         setEditingProduct(product);
+        form.clearErrors();
         const rawImages: GalleryImageItem[] = (product.images || []).map((img) => ({
             id: img.id,
             image_path: img.image_path,
@@ -197,31 +204,42 @@ export default function VendorProducts({
         e.preventDefault();
         if (editingProduct) {
             form.put(`/vendor/products/${editingProduct.id}`, {
-                onSuccess: () => setModalOpen(false),
+                onSuccess: (p: any) => {
+                    if (!p?.props?.flash?.error) setModalOpen(false);
+                },
+                onError: () => toast.error(isRtl ? 'يرجى التحقق من بيانات المنتج.' : 'Please verify the product details.'),
             });
         } else {
             form.post('/vendor/products', {
-                onSuccess: () => {
-                    setModalOpen(false);
-                    form.reset();
+                onSuccess: (p: any) => {
+                    if (!p?.props?.flash?.error) {
+                        setModalOpen(false);
+                        form.reset();
+                    }
                 },
+                onError: () => toast.error(isRtl ? 'يرجى التحقق من بيانات المنتج.' : 'Please verify the product details.'),
             });
         }
     };
 
-    const toggleStatus = (id: number) => {
-        router.patch(`/vendor/products/${id}/toggle-status`);
+    const handleDelete = (id: number) => {
+        setDeleteId(id);
     };
 
-    const handleDelete = (id: number) => {
-        if (confirm('Are you sure you want to delete this product?')) {
-            router.delete(`/vendor/products/${id}`);
-        }
+    const confirmDelete = () => {
+        if (!deleteId || isDeleting) return;
+        setIsDeleting(true);
+        router.delete(`/vendor/products/${deleteId}`, {
+            preserveScroll: true,
+            onSuccess: () => setDeleteId(null),
+            onError: () => toast.error(isRtl ? 'تعذّر حذف المنتج.' : 'Failed to delete product.'),
+            onFinish: () => setIsDeleting(false),
+        });
     };
 
     return (
-        <PanelLayout variant="vendor" title="My Products">
-            <Head title="Products - Vendor Portal" />
+        <PanelLayout variant="vendor" title={isRtl ? 'منتجاتي' : 'My Products'}>
+            <Head title={isRtl ? 'المنتجات - بوابة التاجر' : 'Products - Vendor Portal'} />
 
             <div className="space-y-6">
                 {/* Header */}
@@ -232,7 +250,9 @@ export default function VendorProducts({
                             <span>{t('panel.products')}</span>
                         </h1>
                         <p className="text-sm text-muted-foreground mt-0.5">
-                            Create, update, and manage products across your storefronts. Assign products to any of your stores.
+                            {isRtl
+                                ? 'إنشاء وتحديث وإدارة المنتجات عبر متاجرك. تعيين المنتجات لأي من متاجرك المستقلة.'
+                                : 'Create, update, and manage products across your storefronts. Assign products to any of your stores.'}
                         </p>
                     </div>
 
@@ -240,10 +260,10 @@ export default function VendorProducts({
                         <a
                             href="/vendor/products-export-csv"
                             className="inline-flex items-center justify-center h-9 px-3 text-xs font-semibold rounded-md border border-input bg-card hover:bg-accent hover:text-accent-foreground gap-1.5 transition-colors shadow-xs"
-                            title="Export Catalog to CSV"
+                            title={isRtl ? 'تصدير الكتالوج إلى CSV' : 'Export Catalog to CSV'}
                         >
                             <Download className="size-4 text-emerald-600 dark:text-emerald-400" />
-                            <span>Export CSV</span>
+                            <span>{isRtl ? 'تصدير CSV' : 'Export CSV'}</span>
                         </a>
 
                         <Button
@@ -253,13 +273,13 @@ export default function VendorProducts({
                             onClick={() => setImportModalOpen(true)}
                         >
                             <Upload className="size-4 text-primary" />
-                            <span>Import CSV</span>
+                            <span>{isRtl ? 'استيراد CSV' : 'Import CSV'}</span>
                         </Button>
 
                         <Button variant="outline" size="sm" asChild className="h-9 gap-1.5 font-semibold">
                             <Link href="/vendor/stores">
                                 <Store className="size-4" />
-                                <span>{t('panel.my_stores', 'My Stores')}</span>
+                                <span>{t('panel.my_stores', isRtl ? 'متاجري' : 'My Stores')}</span>
                             </Link>
                         </Button>
 
@@ -274,7 +294,7 @@ export default function VendorProducts({
                 {availableStores.length > 1 && (
                     <div className="flex items-center gap-2 flex-wrap bg-card border border-border/70 p-3 rounded-2xl shadow-xs">
                         <span className="text-xs font-semibold text-muted-foreground px-2">
-                            Filter by Storefront:
+                            {isRtl ? 'تصفية حسب المتجر:' : 'Filter by Storefront:'}
                         </span>
                         <Button
                             size="sm"
@@ -283,7 +303,7 @@ export default function VendorProducts({
                             className="h-8 text-xs rounded-xl"
                         >
                             <Link href="/vendor/products">
-                                <span>All Stores</span>
+                                <span>{isRtl ? 'جميع المتاجر' : 'All Stores'}</span>
                                 <span className="ms-1.5 text-[10px] opacity-80">({products.length})</span>
                             </Link>
                         </Button>
@@ -314,7 +334,7 @@ export default function VendorProducts({
                 {/* Table */}
                 <div className="rounded-2xl border border-border/70 bg-card overflow-hidden shadow-xs">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-xs text-left">
+                        <table className="w-full text-xs text-start">
                             <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
                                 <tr>
                                     <SortableHeader
@@ -333,7 +353,9 @@ export default function VendorProducts({
                                     >
                                         {t('field.title_ar')}
                                     </SortableHeader>
-                                    <th className="py-3.5 px-4 text-start font-semibold text-muted-foreground uppercase tracking-wider">Storefront</th>
+                                    <th className="py-3.5 px-4 text-start font-semibold text-muted-foreground uppercase tracking-wider">
+                                        {isRtl ? 'المتجر' : 'Storefront'}
+                                    </th>
                                     <SortableHeader
                                         sortKey="category.name"
                                         currentKey={sortKey}
@@ -372,7 +394,7 @@ export default function VendorProducts({
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Date Added
+                                        {isRtl ? 'تاريخ الإضافة' : 'Date Added'}
                                     </SortableHeader>
                                     <th className="py-3.5 px-4 text-end">{t('action.actions')}</th>
                                 </tr>
@@ -381,7 +403,7 @@ export default function VendorProducts({
                                 {sortedItems.length === 0 ? (
                                     <tr>
                                         <td colSpan={9} className="py-8 text-center text-muted-foreground">
-                                            No products in your store yet. Click Add Product to create your first item!
+                                            {isRtl ? 'لا توجد منتجات في متجرك بعد. انقر على إضافة منتج لإنشاء أول عنصر!' : 'No products in your store yet. Click Add Product to create your first item!'}
                                         </td>
                                     </tr>
                                 ) : (
@@ -406,36 +428,42 @@ export default function VendorProducts({
                                                         </div>
                                                     )}
                                                     <div className="min-w-0">
-                                                        <Link
-                                                            href={`/products/${p.slug}`}
-                                                            className="inline-flex items-center gap-1.5 hover:text-primary transition-colors group truncate max-w-xs"
-                                                            title="View product storefront"
-                                                        >
-                                                            <span className="truncate">{p.name?.en}</span>
-                                                            <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-                                                        </Link>
+                                                        {p.status === 'published' ? (
+                                                            <Link
+                                                                href={`/products/${p.slug}`}
+                                                                className="inline-flex items-center gap-1.5 hover:text-primary transition-colors group truncate max-w-xs"
+                                                                title={isRtl ? 'عرض صفحة المنتج العامة' : 'View product storefront'}
+                                                            >
+                                                                <span className="truncate">{p.name?.en}</span>
+                                                                <ExternalLink className="size-3 text-muted-foreground group-hover:text-primary opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 transition-opacity shrink-0" />
+                                                            </Link>
+                                                        ) : (
+                                                            <span className="truncate block max-w-xs text-foreground" title={isRtl ? 'المنتج غير منشور للعامة بعد' : 'Unpublished (only visible after admin approval)'}>
+                                                                {p.name?.en}
+                                                            </span>
+                                                        )}
                                                         <div className="text-[10px] text-muted-foreground font-normal">
                                                             SKU: {p.sku}
                                                         </div>
                                                         <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                                                             {p.variants?.colors && p.variants.colors.length > 0 && (
                                                                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400">
-                                                                    {p.variants.colors.length} colors
+                                                                    {p.variants.colors.length} {isRtl ? 'ألوان' : 'colors'}
                                                                 </span>
                                                             )}
                                                             {p.variants?.configurations && p.variants.configurations.length > 0 && (
                                                                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                                                                    {p.variants.configurations.length} specs
+                                                                    {p.variants.configurations.length} {isRtl ? 'مواصفات' : 'specs'}
                                                                 </span>
                                                             )}
                                                             {p.variants?.sizes && p.variants.sizes.length > 0 && (
                                                                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                                                                    {p.variants.sizes.length} sizes
+                                                                    {p.variants.sizes.length} {isRtl ? 'مقاسات' : 'sizes'}
                                                                 </span>
                                                             )}
                                                             {p.images && p.images.length > 1 && (
                                                                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
-                                                                    {p.images.length} photos
+                                                                    {p.images.length} {isRtl ? 'صور' : 'photos'}
                                                                 </span>
                                                             )}
                                                         </div>
@@ -450,7 +478,7 @@ export default function VendorProducts({
                                                     <Link
                                                         href={`/stores/${p.store.slug}`}
                                                         className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline font-semibold"
-                                                        title="View storefront"
+                                                        title={isRtl ? 'عرض واجهة المتجر' : 'View storefront'}
                                                     >
                                                         <Store className="size-3 text-muted-foreground" />
                                                         <span>{resolveBilingual(p.store.name)}</span>
@@ -463,7 +491,7 @@ export default function VendorProducts({
                                                 {p.category ? resolveBilingual(p.category.name) : '—'}
                                             </td>
                                             <td className="py-3.5 px-4 font-bold text-foreground">
-                                                ${Number(p.price).toFixed(2)}
+                                                {format(p.price)}
                                             </td>
                                             <td className="py-3.5 px-4 font-medium">
                                                 {p.stock_quantity}
@@ -481,17 +509,17 @@ export default function VendorProducts({
                                                     {p.status === 'published' || p.status === 'active' ? (
                                                         <>
                                                             <CheckCircle2 className="size-3" />
-                                                            <span>Published</span>
+                                                            <span>{isRtl ? 'منشور' : 'Published'}</span>
                                                         </>
                                                     ) : p.status === 'declined' ? (
                                                         <>
                                                             <XCircle className="size-3" />
-                                                            <span>Declined</span>
+                                                            <span>{isRtl ? 'مرفوض' : 'Declined'}</span>
                                                         </>
                                                     ) : (
                                                         <>
                                                             <Clock className="size-3" />
-                                                            <span>Draft (Under Review)</span>
+                                                            <span>{isRtl ? 'مسودة (قيد المراجعة)' : 'Draft (Under Review)'}</span>
                                                         </>
                                                     )}
                                                 </span>
@@ -506,6 +534,8 @@ export default function VendorProducts({
                                                         size="sm"
                                                         onClick={() => openEdit(p)}
                                                         className="h-8 w-8 p-0"
+                                                        title={t('action.edit')}
+                                                        aria-label={t('action.edit')}
                                                     >
                                                         <Edit2 className="size-3.5 text-foreground" />
                                                     </Button>
@@ -514,6 +544,8 @@ export default function VendorProducts({
                                                         size="sm"
                                                         onClick={() => handleDelete(p.id)}
                                                         className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
+                                                        title={t('action.delete')}
+                                                        aria-label={t('action.delete')}
                                                     >
                                                         <Trash2 className="size-3.5" />
                                                     </Button>
@@ -530,13 +562,15 @@ export default function VendorProducts({
 
             {/* Bilingual Product Dialog */}
             <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-                <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto">
+                <DialogContent className="sm:max-w-4xl max-h-[92vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>
                             {editingProduct ? t('action.edit') : t('action.add_product')}
                         </DialogTitle>
                         <DialogDescription>
-                            Provide both English and Arabic titles, specifications, multiple gallery photos, and interactive variant options.
+                            {isRtl
+                                ? 'أدخل العنوان والوصف باللغتين العربية والإنجليزية، المواصفات الفنية، صور المعرض، وخيارات المواصفات والمقاسات.'
+                                : 'Provide both English and Arabic titles, specifications, multiple gallery photos, and interactive variant options.'}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -547,16 +581,17 @@ export default function VendorProducts({
                                 <div className="flex items-center justify-between">
                                     <Label htmlFor="p_store" className="font-bold flex items-center gap-1.5 text-foreground text-xs">
                                         <Store className="size-3.5 text-primary" />
-                                        <span>Target Storefront / المتجر المنشور فيه *</span>
+                                        <span>{isRtl ? 'المتجر المنشور فيه المنتج *' : 'Target Storefront *'}</span>
                                     </Label>
-                                    <Link
+                                    <a
                                         href="/vendor/stores?action=create"
                                         className="text-[11px] text-primary hover:underline font-semibold flex items-center gap-1"
                                         target="_blank"
+                                        rel="noopener noreferrer"
                                     >
                                         <Plus className="size-3" />
-                                        <span>Create New Storefront</span>
-                                    </Link>
+                                        <span>{isRtl ? 'إنشاء متجر جديد' : 'Create New Storefront'}</span>
+                                    </a>
                                 </div>
                                 <select
                                     id="p_store"
@@ -572,7 +607,9 @@ export default function VendorProducts({
                                     ))}
                                 </select>
                                 <p className="text-[10px] text-muted-foreground">
-                                    Select which storefront catalog will display and sell this product.
+                                    {isRtl
+                                        ? 'اختر واجهة المتجر التي ستعرض هذا المنتج وتبيعه للعملاء.'
+                                        : 'Select which storefront catalog will display and sell this product.'}
                                 </p>
                                 {form.errors.store_id && (
                                     <p className="text-[11px] text-destructive">{form.errors.store_id}</p>
@@ -633,6 +670,9 @@ export default function VendorProducts({
                                     placeholder="Detailed product specifications..."
                                     required
                                 />
+                                {form.errors.description_en && (
+                                    <p className="text-[11px] text-destructive">{form.errors.description_en}</p>
+                                )}
                             </div>
 
                             <div className="space-y-1.5">
@@ -647,6 +687,9 @@ export default function VendorProducts({
                                     placeholder="المواصفات والتفاصيل باللغة العربية..."
                                     required
                                 />
+                                {form.errors.description_ar && (
+                                    <p className="text-[11px] text-destructive">{form.errors.description_ar}</p>
+                                )}
                             </div>
                         </div>
 
@@ -661,24 +704,27 @@ export default function VendorProducts({
                                     onChange={(e) => form.setData('category_id', e.target.value)}
                                     required
                                 >
-                                    <option value="">Select Category</option>
+                                    <option value="">{isRtl ? 'اختر القسم' : 'Select Category'}</option>
                                     {categories.map((c) => (
                                         <option key={c.id} value={c.id}>
                                             {resolveBilingual(c.name)}
                                         </option>
                                     ))}
                                 </select>
+                                {form.errors.category_id && (
+                                    <p className="text-[11px] text-destructive">{form.errors.category_id}</p>
+                                )}
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="p_brand">{t('field.brand')} (Optional)</Label>
+                                <Label htmlFor="p_brand">{t('field.brand')} ({isRtl ? 'اختياري' : 'Optional'})</Label>
                                 <select
                                     id="p_brand"
                                     className="w-full rounded-md border border-input bg-background p-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                                     value={form.data.brand_id}
                                     onChange={(e) => form.setData('brand_id', e.target.value)}
                                 >
-                                    <option value="">None / Generic</option>
+                                    <option value="">{isRtl ? 'بدون علامة تجارية / عام' : 'None / Generic'}</option>
                                     {brands.map((b) => (
                                         <option key={b.id} value={b.id}>
                                             {resolveBilingual(b.name)}
@@ -696,11 +742,15 @@ export default function VendorProducts({
                                     id="p_price"
                                     type="number"
                                     step="0.01"
+                                    min="0.01"
                                     value={form.data.price}
                                     onChange={(e) => form.setData('price', e.target.value)}
                                     placeholder="99.99"
                                     required
                                 />
+                                {form.errors.price && (
+                                    <p className="text-[11px] text-destructive">{form.errors.price}</p>
+                                )}
                             </div>
 
                             <div className="space-y-1.5">
@@ -708,10 +758,14 @@ export default function VendorProducts({
                                 <Input
                                     id="p_stock"
                                     type="number"
+                                    min="0"
                                     value={form.data.stock_quantity}
                                     onChange={(e) => form.setData('stock_quantity', Number(e.target.value))}
                                     required
                                 />
+                                {form.errors.stock_quantity && (
+                                    <p className="text-[11px] text-destructive">{form.errors.stock_quantity}</p>
+                                )}
                             </div>
 
                             <div className="space-y-1.5">
@@ -722,13 +776,16 @@ export default function VendorProducts({
                                     onChange={(e) => form.setData('sku', e.target.value)}
                                     required
                                 />
+                                {form.errors.sku && (
+                                    <p className="text-[11px] text-destructive">{form.errors.sku}</p>
+                                )}
                             </div>
                         </div>
 
                         {/* Notice for vendor submission */}
                         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
                             <Clock className="size-4 shrink-0" />
-                            <span>Submitted products are set to draft and will be published to the storefront once approved by an administrator.</span>
+                            <span>{isRtl ? 'تكون المنتجات الجديدة قيد المراجعة وتُنشر في المتجر فور موافقة إدارة الموقع عليها.' : 'Submitted products are set to draft and will be published to the storefront once approved by an administrator.'}</span>
                         </div>
 
                         <DialogFooter className="pt-2">
@@ -743,22 +800,30 @@ export default function VendorProducts({
                 </DialogContent>
             </Dialog>
             {/* Import CSV Modal */}
-            <Dialog open={importModalOpen} onOpenChange={setImportModalOpen}>
-                <DialogContent className="max-w-md">
+            <Dialog
+                open={importModalOpen}
+                onOpenChange={(open) => {
+                    setImportModalOpen(open);
+                    if (!open) setImportFile(null);
+                }}
+            >
+                <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <FileSpreadsheet className="size-5 text-primary" />
-                            <span>Bulk Product Import</span>
+                            <span>{isRtl ? 'استيراد المنتجات بالجملة (CSV)' : 'Bulk Product Import (CSV)'}</span>
                         </DialogTitle>
                         <DialogDescription>
-                            Upload a UTF-8 CSV file containing products. Expected columns: name_en, name_ar, description_en, description_ar, price, sku, stock_quantity.
+                            {isRtl
+                                ? 'ارفع ملف CSV بترميز UTF-8 (متوافق مع ملف التصدير). الأعمدة: ID (اختياري), Name EN, Name AR, SKU, Price, Stock.'
+                                : 'Upload a UTF-8 CSV file (matches Export CSV). Expected columns: ID (optional), Name (EN), Name (AR), SKU, Price, Stock.'}
                         </DialogDescription>
                     </DialogHeader>
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();
                             if (!importFile) {
-                                toast.error('Please select a CSV file to upload.');
+                                toast.error(isRtl ? 'يرجى اختيار ملف CSV للرفع.' : 'Please select a CSV file to upload.');
                                 return;
                             }
                             setIsImporting(true);
@@ -769,13 +834,14 @@ export default function VendorProducts({
                             }
                             router.post('/vendor/products-import-csv', formData, {
                                 preserveScroll: true,
-                                onSuccess: () => {
-                                    setImportModalOpen(false);
-                                    setImportFile(null);
-                                    toast.success('Products imported successfully.');
+                                onSuccess: (p: any) => {
+                                    if (!p?.props?.flash?.error) {
+                                        setImportModalOpen(false);
+                                        setImportFile(null);
+                                    }
                                 },
                                 onError: () => {
-                                    toast.error('Failed to import CSV. Please ensure valid file format.');
+                                    toast.error(isRtl ? 'فشل استيراد ملف CSV. تأكد من صحة تنسيق الملف والأعمدة.' : 'Failed to import CSV. Please ensure valid file format.');
                                 },
                                 onFinish: () => setIsImporting(false),
                             });
@@ -783,7 +849,7 @@ export default function VendorProducts({
                         className="space-y-4 pt-2"
                     >
                         <div className="space-y-2">
-                            <Label htmlFor="csv_file">CSV Spreadsheet (.csv)</Label>
+                            <Label htmlFor="csv_file">{isRtl ? 'ملف جدول البيانات (.csv)' : 'CSV Spreadsheet (.csv)'}</Label>
                             <Input
                                 id="csv_file"
                                 type="file"
@@ -797,15 +863,38 @@ export default function VendorProducts({
                                 type="button"
                                 variant="outline"
                                 disabled={isImporting}
-                                onClick={() => setImportModalOpen(false)}
+                                onClick={() => {
+                                    setImportFile(null);
+                                    setImportModalOpen(false);
+                                }}
                             >
                                 {t('action.cancel')}
                             </Button>
                             <Button type="submit" disabled={!importFile || isImporting}>
-                                {isImporting ? 'Importing...' : 'Upload & Import'}
+                                {isImporting ? (isRtl ? 'جاري الاستيراد...' : 'Importing...') : (isRtl ? 'رفع واستيراد المنتجات' : 'Upload & Import')}
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete Product Confirmation Modal */}
+            <Dialog open={deleteId !== null} onOpenChange={(open) => !open && !isDeleting && setDeleteId(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{t('action.delete')}</DialogTitle>
+                        <DialogDescription className="text-xs">
+                            {isRtl ? 'هل أنت متأكد من رغبتك في حذف هذا المنتج؟' : 'Are you sure you want to delete this product?'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button type="button" variant="outline" disabled={isDeleting} onClick={() => setDeleteId(null)}>
+                            {t('action.cancel')}
+                        </Button>
+                        <Button type="button" variant="destructive" disabled={isDeleting} onClick={confirmDelete}>
+                            {isDeleting ? (isRtl ? 'جاري الحذف...' : 'Deleting...') : t('action.delete')}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </PanelLayout>

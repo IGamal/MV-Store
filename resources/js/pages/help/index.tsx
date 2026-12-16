@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import StorefrontLayout from '@/layouts/storefront-layout';
 import { useLocale } from '@/hooks/use-locale';
+import { translateStatus } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,7 +26,13 @@ import {
     ArrowRight,
     ArrowLeft,
     Check,
+    Paperclip,
+    Loader2,
+    Star,
 } from 'lucide-react';
+import { useRealtimeChat, RealtimeChatMessage } from '@/hooks/use-realtime-chat';
+import { ChatAttachmentRenderer, ChatAttachmentInput } from '@/components/chat-attachment-renderer';
+import { toast } from 'sonner';
 
 interface SupportMessageItem {
     id: number;
@@ -33,7 +40,10 @@ interface SupportMessageItem {
     sender_type: 'user' | 'customer_service' | 'system';
     message: string;
     is_internal_note: boolean;
+    attachments?: Array<{ name: string; url: string; size?: number; mime?: string; is_image?: boolean }> | null;
     created_at: string;
+    isOptimistic?: boolean;
+    hasFailed?: boolean;
 }
 
 interface SupportChatItem {
@@ -42,6 +52,9 @@ interface SupportChatItem {
     category: 'general' | 'order_inquiry' | 'refund_return' | 'payment' | 'shipping' | 'technical';
     status: 'open' | 'in_progress' | 'resolved' | 'closed';
     priority: 'low' | 'medium' | 'high' | 'urgent';
+    rating?: number | null;
+    feedback?: string | null;
+    rated_at?: string | null;
     last_message_at?: string;
     created_at: string;
     assigned_agent?: { id: number; name: string } | null;
@@ -93,10 +106,40 @@ export default function HelpCenterPage({
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    const [newChatFiles, setNewChatFiles] = useState<File[]>([]);
+    const newChatFileInputRef = useRef<HTMLInputElement>(null);
+
     // Reply state in active chat
     const [replyMessage, setReplyMessage] = useState('');
-    const [isReplying, setIsReplying] = useState(false);
-    const messagesEndRef = useRef<HTMLDivElement>(null);
+    const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const chatScrollContainerRef = useRef<HTMLDivElement>(null);
+
+    const scrollToBottom = (smooth = true) => {
+        if (chatScrollContainerRef.current) {
+            chatScrollContainerRef.current.scrollTo({
+                top: chatScrollContainerRef.current.scrollHeight,
+                behavior: smooth ? 'smooth' : 'auto',
+            });
+        }
+    };
+
+    // Realtime chat hook for active inquiry
+    const {
+        messages: liveMessages,
+        isSending: isRealtimeSending,
+        sendMessage: sendRealtimeMessage,
+    } = useRealtimeChat({
+        chatId: selectedChat?.id,
+        initialMessages: (selectedChat?.messages || []) as any,
+        currentUserId: auth?.id,
+        currentSenderType: 'user',
+        onNewMessage: () => {
+            setTimeout(() => {
+                scrollToBottom(true);
+            }, 60);
+        },
+    });
 
     // FAQ open states
     const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -113,14 +156,20 @@ export default function HelpCenterPage({
     }, [selectedChatId, pastChats]);
 
     useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [selectedChat?.messages]);
+        scrollToBottom(false);
+    }, [liveMessages, selectedChat?.id]);
 
     const handleCreateChat = (e: React.FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
 
-        router.post('/help/chats', formData, {
+        const fd = new FormData();
+        Object.entries(formData).forEach(([k, v]) => {
+            if (v) fd.append(k, v);
+        });
+        newChatFiles.forEach((f) => fd.append('files[]', f));
+
+        router.post('/help/chats', fd, {
             onFinish: () => setIsSubmitting(false),
             onSuccess: () => {
                 setFormData({
@@ -132,24 +181,79 @@ export default function HelpCenterPage({
                     guest_name: '',
                     guest_email: '',
                 });
+                setNewChatFiles([]);
                 setActiveTab('history');
             },
         });
     };
 
-    const handleSendReply = (e: React.FormEvent) => {
+    const handleSendReply = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!selectedChat || !replyMessage.trim()) return;
+        if (!selectedChat) return;
+        if (!replyMessage.trim() && attachedFiles.length === 0) return;
 
-        setIsReplying(true);
+        const text = replyMessage;
+        const files = [...attachedFiles];
+
+        setReplyMessage('');
+        setAttachedFiles([]);
+
+        const success = await sendRealtimeMessage({
+            message: text,
+            files: files,
+        });
+
+        if (!success) {
+            // Restore draft on delivery error
+            setReplyMessage(text);
+            setAttachedFiles(files);
+        } else {
+            setTimeout(() => {
+                scrollToBottom(true);
+            }, 60);
+        }
+    };
+
+    const [csatRating, setCsatRating] = useState<number>(0);
+    const [csatHover, setCsatHover] = useState<number>(0);
+    const [csatFeedback, setCsatFeedback] = useState<string>('');
+    const [isSubmittingRating, setIsSubmittingRating] = useState<boolean>(false);
+
+    useEffect(() => {
+        if (selectedChat?.rating) {
+            setCsatRating(selectedChat.rating);
+            setCsatFeedback(selectedChat.feedback || '');
+        } else {
+            setCsatRating(0);
+            setCsatFeedback('');
+        }
+    }, [selectedChat?.id, selectedChat?.rating]);
+
+    const handleSubmitRating = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!selectedChat || csatRating < 1 || csatRating > 5) return;
+
+        setIsSubmittingRating(true);
         router.post(
-            `/help/chats/${selectedChat.id}/messages`,
-            { message: replyMessage },
+            `/help/chats/${selectedChat.id}/rate`,
+            {
+                rating: csatRating,
+                feedback: csatFeedback,
+            },
             {
                 preserveScroll: true,
-                onFinish: () => setIsReplying(false),
                 onSuccess: () => {
-                    setReplyMessage('');
+                    toast.success(t('help.rating_submitted', 'Thank you for rating your customer service experience!'));
+                    if (selectedChat) {
+                        setSelectedChat({
+                            ...selectedChat,
+                            rating: csatRating,
+                            feedback: csatFeedback,
+                        });
+                    }
+                },
+                onFinish: () => {
+                    setIsSubmittingRating(false);
                 },
             }
         );
@@ -226,8 +330,10 @@ export default function HelpCenterPage({
             a: t('help.faq_3_a'),
         },
         {
-            q: 'How does merchant escrow protection work?',
-            a: 'When you place an order, your payment is held securely in escrow by MV-Store. The merchant only receives payout after items are dispatched and confirmed received.',
+            q: isRtl ? 'كيف تعمل حماية الضمان (إسكرو) للمتاجر؟' : 'How does merchant escrow protection work?',
+            a: isRtl
+                ? 'عند تقديم طلب، يتم الاحتفاظ بدفعتك بأمان في حساب الضمان بواسطة MV-Store. لا يستلم التاجر أرباحه إلا بعد شحن المنتجات وتأكيد استلامك لها بنجاح.'
+                : 'When you place an order, your payment is held securely in escrow by MV-Store. The merchant only receives payout after items are dispatched and confirmed received.',
         },
     ];
 
@@ -376,11 +482,11 @@ export default function HelpCenterPage({
                                                                     {chat.order.order_number}
                                                                 </span>
                                                             ) : (
-                                                                <span>Ticket #{chat.id}</span>
+                                                                <span>{isRtl ? `تذكرة #${chat.id}` : `Ticket #${chat.id}`}</span>
                                                             )}
                                                         </div>
                                                         <span>
-                                                            {new Date(chat.last_message_at || chat.created_at).toLocaleDateString([], {
+                                                            {new Date(chat.last_message_at || chat.created_at).toLocaleDateString(isRtl ? 'ar-EG' : 'en-US', {
                                                                 month: 'short',
                                                                 day: 'numeric',
                                                                 hour: '2-digit',
@@ -395,7 +501,7 @@ export default function HelpCenterPage({
                                 </div>
 
                                 {/* Right Conversation Pane */}
-                                <div className="lg:col-span-7 bg-card border border-border/80 rounded-3xl shadow-xs overflow-hidden flex flex-col h-[650px]">
+                                <div className="lg:col-span-7 bg-card border border-border/80 rounded-3xl shadow-xs overflow-hidden flex flex-col h-[70dvh] min-h-[420px] lg:h-[650px]">
                                     {selectedChat ? (
                                         <>
                                             {/* Chat Header */}
@@ -413,7 +519,7 @@ export default function HelpCenterPage({
                                                     {selectedChat.order && (
                                                         <div className="flex items-center gap-2 mt-1 text-xs">
                                                             <Package className="size-3.5 text-primary" />
-                                                            <span className="text-muted-foreground">Linked Order:</span>
+                                                            <span className="text-muted-foreground">{isRtl ? 'الطلب المرتبط:' : 'Linked Order:'}</span>
                                                             <Link
                                                                 href={`/orders/${selectedChat.order.order_number}`}
                                                                 className="font-bold text-primary hover:underline font-mono inline-flex items-center gap-1"
@@ -439,8 +545,8 @@ export default function HelpCenterPage({
                                             </div>
 
                                             {/* Messages Scroll Area */}
-                                            <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4">
-                                                {selectedChat.messages?.map((msg) => {
+                                            <div ref={chatScrollContainerRef} className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4">
+                                                {liveMessages.map((msg) => {
                                                     const isCustomer = msg.sender_type === 'user';
                                                     const isSystem = msg.sender_type === 'system';
 
@@ -466,15 +572,20 @@ export default function HelpCenterPage({
                                                             <div className="flex items-center gap-1.5 mb-1 px-1">
                                                                 <span className="text-[11px] font-bold text-muted-foreground">
                                                                     {isCustomer
-                                                                        ? auth?.name || 'You'
-                                                                        : `${selectedChat.assigned_agent?.name || 'Customer Service Agent'}`}
+                                                                        ? auth?.name || (isRtl ? 'أنت' : 'You')
+                                                                        : `${selectedChat.assigned_agent?.name || (isRtl ? 'موظف خدمة العملاء' : 'Customer Service Agent')}`}
                                                                 </span>
                                                                 <span className="text-[10px] text-muted-foreground/70">
-                                                                    {new Date(msg.created_at).toLocaleTimeString([], {
+                                                                    {new Date(msg.created_at).toLocaleTimeString(isRtl ? 'ar-EG' : 'en-US', {
                                                                         hour: '2-digit',
                                                                         minute: '2-digit',
                                                                     })}
                                                                 </span>
+                                                                {msg.isOptimistic && (
+                                                                    <span className="text-[10px] text-muted-foreground italic flex items-center gap-0.5">
+                                                                        <Loader2 className="size-2.5 animate-spin" /> {isRtl ? 'جاري الإرسال...' : 'Sending...'}
+                                                                    </span>
+                                                                )}
                                                             </div>
 
                                                             <div
@@ -484,45 +595,182 @@ export default function HelpCenterPage({
                                                                         : 'bg-muted/70 text-foreground border border-border/80 rounded-tl-none'
                                                                 }`}
                                                             >
-                                                                <p className="whitespace-pre-line">{msg.message}</p>
+                                                                {msg.message && <p className="whitespace-pre-line">{msg.message}</p>}
+                                                                {msg.attachments && msg.attachments.length > 0 && (
+                                                                    <div className={msg.message ? 'mt-2' : ''}>
+                                                                        <ChatAttachmentRenderer
+                                                                            attachments={msg.attachments}
+                                                                            isOwnMessage={isCustomer}
+                                                                        />
+                                                                    </div>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     );
                                                 })}
-                                                <div ref={messagesEndRef} />
                                             </div>
 
                                             {/* Chat Footer Reply Form */}
                                             <div className="p-3 sm:p-4 border-t border-border/70 bg-card">
-                                                {selectedChat.status === 'resolved' || selectedChat.status === 'closed' ? (
-                                                    <div className="mb-2 p-2.5 rounded-xl bg-muted/60 border border-border/60 text-xs text-muted-foreground text-center">
-                                                        {t('help.resolved_notice')}
-                                                    </div>
-                                                ) : null}
+                                                {(selectedChat.status === 'resolved' || selectedChat.status === 'closed') && (
+                                                    <>
+                                                        {selectedChat.rating ? (
+                                                            <div className="mb-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-center space-y-1.5">
+                                                                <div className="flex items-center justify-center gap-1">
+                                                                    {[1, 2, 3, 4, 5].map((s) => (
+                                                                        <Star
+                                                                            key={s}
+                                                                            className={`size-5 ${
+                                                                                s <= (selectedChat.rating || 0)
+                                                                                    ? 'fill-amber-400 text-amber-500'
+                                                                                    : 'text-muted-foreground/30'
+                                                                            }`}
+                                                                        />
+                                                                    ))}
+                                                                </div>
+                                                                <p className="text-xs font-bold text-amber-800 dark:text-amber-300">
+                                                                    {isRtl
+                                                                        ? `قمت بتقييم هذه التجربة بـ ${selectedChat.rating}/5 نجوم. شكراً لك!`
+                                                                        : `You rated this support experience ${selectedChat.rating}/5 stars. Thank you!`}
+                                                                </p>
+                                                                {selectedChat.feedback && (
+                                                                    <p className="text-xs text-muted-foreground italic">
+                                                                        "{selectedChat.feedback}"
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <div className="mb-3 p-4 rounded-2xl bg-muted/40 border border-border/80 shadow-xs space-y-3">
+                                                                <div className="text-center space-y-1">
+                                                                    <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
+                                                                        {isRtl ? 'كيف كانت تجربتك مع الدعم الفني؟' : 'How was your support experience?'}
+                                                                    </h4>
+                                                                    <p className="text-[11px] text-muted-foreground">
+                                                                        {isRtl
+                                                                            ? 'يرجى تقييم مستوى الخدمة المقدمة في هذه التذكرة لمساعدتنا على تحسين جودة الدعم.'
+                                                                            : 'Please rate the service received on this ticket to help us improve.'}
+                                                                    </p>
+                                                                </div>
 
-                                                <form onSubmit={handleSendReply} className="flex items-center gap-2">
-                                                    <Input
-                                                        value={replyMessage}
-                                                        onChange={(e) => setReplyMessage(e.target.value)}
-                                                        placeholder={t('help.type_message')}
-                                                        className="h-11 rounded-xl text-xs bg-muted/30 focus-visible:ring-primary"
-                                                        disabled={isReplying}
+                                                                <div className="flex items-center justify-center gap-2 py-1">
+                                                                    {[1, 2, 3, 4, 5].map((s) => (
+                                                                        <button
+                                                                            key={s}
+                                                                            type="button"
+                                                                            onClick={() => setCsatRating(s)}
+                                                                            onMouseEnter={() => setCsatHover(s)}
+                                                                            onMouseLeave={() => setCsatHover(0)}
+                                                                            className="p-1.5 rounded-xl hover:scale-115 transition-transform cursor-pointer"
+                                                                            title={`${s} Star${s > 1 ? 's' : ''}`}
+                                                                        >
+                                                                            <Star
+                                                                                className={`size-6 ${
+                                                                                    s <= (csatHover || csatRating)
+                                                                                        ? 'fill-amber-400 text-amber-500'
+                                                                                        : 'text-muted-foreground/40'
+                                                                                }`}
+                                                                            />
+                                                                        </button>
+                                                                    ))}
+                                                                </div>
+
+                                                                {csatRating > 0 && (
+                                                                    <form onSubmit={handleSubmitRating} className="space-y-2.5 pt-1 max-w-md mx-auto">
+                                                                        <Input
+                                                                            value={csatFeedback}
+                                                                            onChange={(e) => setCsatFeedback(e.target.value)}
+                                                                            placeholder={isRtl ? 'ملاحظات اختيارية: أخبرنا بما أعجبك أو كيف يمكننا تحسين الخدمة...' : 'Optional feedback: tell us what you liked or how we can improve...'}
+                                                                            className="h-9 rounded-xl text-xs bg-card"
+                                                                            maxLength={500}
+                                                                        />
+                                                                        <div className="flex justify-center">
+                                                                            <Button
+                                                                                type="submit"
+                                                                                disabled={isSubmittingRating}
+                                                                                size="sm"
+                                                                                className="rounded-xl text-xs font-bold px-4 gap-1.5"
+                                                                            >
+                                                                                {isSubmittingRating ? (
+                                                                                    <Loader2 className="size-3.5 animate-spin" />
+                                                                                ) : (
+                                                                                    <Check className="size-3.5" />
+                                                                                )}
+                                                                                <span>{isRtl ? `إرسال التقييم (${csatRating}/5 نجوم)` : `Submit Rating (${csatRating}/5 Stars)`}</span>
+                                                                            </Button>
+                                                                        </div>
+                                                                    </form>
+                                                                )}
+                                                            </div>
+                                                        )}
+
+                                                        <div className="mb-2 p-2.5 rounded-xl bg-muted/60 border border-border/60 text-xs text-muted-foreground text-center">
+                                                            {t('help.resolved_notice')}
+                                                        </div>
+                                                    </>
+                                                )}
+
+                                                <form onSubmit={handleSendReply} className="space-y-2">
+                                                    <ChatAttachmentInput
+                                                        files={attachedFiles}
+                                                        onFilesChanged={setAttachedFiles}
+                                                        disabled={isRealtimeSending}
                                                     />
-                                                    <Button
-                                                        type="submit"
-                                                        disabled={isReplying || !replyMessage.trim()}
-                                                        className="h-11 px-5 rounded-xl font-bold gap-2 text-xs shrink-0"
-                                                    >
-                                                        <Send className="size-3.5" />
-                                                        <span>{t('help.send')}</span>
-                                                    </Button>
+
+                                                    <div className="flex items-center gap-2">
+                                                        <input
+                                                            type="file"
+                                                            ref={fileInputRef}
+                                                            onChange={(e) => {
+                                                                if (e.target.files) {
+                                                                    const arr = Array.from(e.target.files);
+                                                                    setAttachedFiles((prev) => [...prev, ...arr]);
+                                                                }
+                                                                e.target.value = '';
+                                                            }}
+                                                            multiple
+                                                            className="hidden"
+                                                            accept="image/*,.pdf,.doc,.docx,.txt,.zip"
+                                                        />
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="icon"
+                                                            onClick={() => fileInputRef.current?.click()}
+                                                            disabled={isRealtimeSending}
+                                                            className="h-11 w-11 rounded-xl shrink-0"
+                                                            title={isRtl ? 'إرفاق ملفات أو وسائط' : 'Attach files or media'}
+                                                        >
+                                                            <Paperclip className="size-4 text-muted-foreground" />
+                                                        </Button>
+
+                                                        <Input
+                                                            value={replyMessage}
+                                                            onChange={(e) => setReplyMessage(e.target.value)}
+                                                            placeholder={t('help.type_message')}
+                                                            className="h-11 rounded-xl text-xs bg-muted/30 focus-visible:ring-primary flex-1"
+                                                            disabled={isRealtimeSending}
+                                                        />
+
+                                                        <Button
+                                                            type="submit"
+                                                            disabled={isRealtimeSending || (!replyMessage.trim() && attachedFiles.length === 0)}
+                                                            className="h-11 px-5 rounded-xl font-bold gap-2 text-xs shrink-0"
+                                                        >
+                                                            {isRealtimeSending ? (
+                                                                <Loader2 className="size-3.5 animate-spin" />
+                                                            ) : (
+                                                                <Send className="size-3.5" />
+                                                            )}
+                                                            <span>{t('help.send')}</span>
+                                                        </Button>
+                                                    </div>
                                                 </form>
                                             </div>
                                         </>
                                     ) : (
                                         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-muted-foreground">
                                             <MessageSquare className="size-10 mb-2 opacity-50" />
-                                            <p className="text-sm font-semibold">Select an inquiry to view messages</p>
+                                            <p className="text-sm font-semibold">{isRtl ? 'اختر محادثة أو استفساراً لعرض الرسائل' : 'Select an inquiry to view messages'}</p>
                                         </div>
                                     )}
                                 </div>
@@ -571,7 +819,7 @@ export default function HelpCenterPage({
                                             required
                                             value={formData.guest_name}
                                             onChange={(e) => setFormData({ ...formData, guest_name: e.target.value })}
-                                            placeholder="John Doe"
+                                            placeholder={isRtl ? 'الاسم الكامل' : 'John Doe'}
                                             className="h-10 rounded-xl text-xs"
                                         />
                                     </div>
@@ -646,7 +894,7 @@ export default function HelpCenterPage({
                                         <option value="">{t('help.no_order')}</option>
                                         {recentOrders.map((ord) => (
                                             <option key={ord.id} value={ord.id}>
-                                                {ord.order_number} — ${Number(ord.total).toFixed(2)} ({ord.status})
+                                                {ord.order_number} — ${Number(ord.total).toFixed(2)} ({translateStatus(ord.status, isRtl)})
                                             </option>
                                         ))}
                                     </select>
@@ -666,13 +914,55 @@ export default function HelpCenterPage({
                                 />
                             </div>
 
+                            {/* Optional File Attachments */}
+                            <div className="space-y-1.5">
+                                <Label className="text-xs font-bold flex items-center justify-between">
+                                    <span>{isRtl ? 'المرفقات والوسائط (اختياري)' : 'Attachments & Media (Optional)'}</span>
+                                    <span className="text-[11px] font-normal text-muted-foreground">
+                                        {isRtl ? 'حتى 10 ملفات، بحد أقصى 15 ميجابايت لكل ملف' : 'Up to 10 files, 15MB each'}
+                                    </span>
+                                </Label>
+
+                                <ChatAttachmentInput
+                                    files={newChatFiles}
+                                    onFilesChanged={setNewChatFiles}
+                                    disabled={isSubmitting}
+                                />
+
+                                <input
+                                    type="file"
+                                    ref={newChatFileInputRef}
+                                    onChange={(e) => {
+                                        if (e.target.files) {
+                                            const arr = Array.from(e.target.files);
+                                            setNewChatFiles((prev) => [...prev, ...arr]);
+                                        }
+                                        e.target.value = '';
+                                    }}
+                                    multiple
+                                    className="hidden"
+                                    accept="image/*,.pdf,.doc,.docx,.txt,.zip"
+                                />
+
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => newChatFileInputRef.current?.click()}
+                                    disabled={isSubmitting}
+                                    className="w-full h-10 rounded-xl border-dashed border-border/80 text-xs font-semibold gap-2 hover:bg-muted/50 cursor-pointer"
+                                >
+                                    <Paperclip className="size-4 text-muted-foreground" />
+                                    <span>{isRtl ? 'إرفاق لقطات شاشة أو صور أو مستندات' : 'Attach Screenshots, Images, or Documents'}</span>
+                                </Button>
+                            </div>
+
                             <Button
                                 type="submit"
                                 disabled={isSubmitting}
-                                className="w-full h-11 rounded-xl font-bold gap-2 text-xs mt-2"
+                                className="w-full h-11 rounded-xl font-bold gap-2 text-xs mt-2 cursor-pointer"
                             >
                                 <Send className="size-4" />
-                                <span>{isSubmitting ? 'Starting Conversation...' : t('help.submit_chat')}</span>
+                                <span>{isSubmitting ? (isRtl ? 'جاري بدء المحادثة...' : 'Starting Conversation...') : t('help.submit_chat')}</span>
                             </Button>
                         </form>
                     </div>
@@ -684,7 +974,9 @@ export default function HelpCenterPage({
                         <div className="text-center mb-8">
                             <h2 className="text-2xl font-bold text-foreground">{t('help.faq_title')}</h2>
                             <p className="text-xs text-muted-foreground mt-1">
-                                Quick answers to the most common questions before contacting support.
+                                {isRtl
+                                    ? 'إجابات سريعة ومباشرة على أكثر الأسئلة شيوعاً قبل التواصل مع فريق الدعم.'
+                                    : 'Quick answers to the most common questions before contacting support.'}
                             </p>
                         </div>
 
@@ -718,14 +1010,16 @@ export default function HelpCenterPage({
 
                         <div className="mt-8 p-6 rounded-3xl bg-muted/40 border border-border/70 text-center">
                             <h3 className="font-bold text-sm text-foreground mb-1">
-                                Still need help with something else?
+                                {isRtl ? 'ما زلت بحاجة إلى مساعدة في أمر آخر؟' : 'Still need help with something else?'}
                             </h3>
                             <p className="text-xs text-muted-foreground mb-4">
-                                Our live agents are available 24/7 to answer your inquiries.
+                                {isRtl
+                                    ? 'فريق الدعم المباشر متواجد على مدار الساعة للرد على كافة استفساراتك ومساعدتك.'
+                                    : 'Our live agents are available 24/7 to answer your inquiries.'}
                             </p>
                             <Button
                                 onClick={() => setActiveTab('chat')}
-                                className="rounded-xl font-bold text-xs gap-2"
+                                className="rounded-xl font-bold text-xs gap-2 cursor-pointer"
                             >
                                 <Headphones className="size-4" />
                                 <span>{t('help.start_chat')}</span>

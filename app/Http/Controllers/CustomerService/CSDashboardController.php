@@ -11,22 +11,30 @@ use Inertia\Response;
 class CSDashboardController extends Controller
 {
     /**
-     * Display the Customer Service Dashboard & Live Chats Queue.
+     * Display the Customer Service Dashboard showing exclusively the chats accepted by this agent.
      */
     public function index(Request $request): Response
     {
-        $status = $request->query('status', 'all');
+        $status = $request->query('status', 'active');
         $priority = $request->query('priority', 'all');
         $search = $request->query('q');
+        $agentId = auth()->id();
 
-        $query = SupportChat::with([
-            'user:id,name,email',
-            'assignedAgent:id,name',
-            'order:id,order_number,status,total',
-            'messages' => fn ($q) => $q->latest()->take(1),
-        ]);
+        // Dashboard displays strictly chats accepted / assigned to this CS agent
+        $query = SupportChat::where('assigned_to', $agentId)
+            ->with([
+                'user:id,name,email',
+                'assignedAgent:id,name,email',
+                'order:id,order_number,status,total',
+                'order.items.product:id,name,price,slug',
+                'order.items.vendor:id,name',
+                'order.items.store:id,name,slug',
+                'messages' => fn ($q) => $q->latest()->take(1),
+            ]);
 
-        if ($status === 'open') {
+        if ($status === 'active') {
+            $query->whereIn('status', ['open', 'in_progress']);
+        } elseif ($status === 'open') {
             $query->where('status', 'open');
         } elseif ($status === 'in_progress') {
             $query->where('status', 'in_progress');
@@ -34,9 +42,8 @@ class CSDashboardController extends Controller
             $query->where('status', 'resolved');
         } elseif ($status === 'closed') {
             $query->where('status', 'closed');
-        } elseif ($status === 'mine') {
-            $query->where('assigned_to', auth()->id())->whereIn('status', ['open', 'in_progress']);
         }
+        // If $status === 'all', show all chats assigned to this agent (open, in_progress, resolved, closed)
 
         if ($priority !== 'all' && in_array($priority, ['low', 'medium', 'high', 'urgent'])) {
             $query->where('priority', $priority);
@@ -69,12 +76,16 @@ class CSDashboardController extends Controller
             ->paginate(15)
             ->withQueryString();
 
+        $myChatsBase = SupportChat::where('assigned_to', $agentId);
         $stats = [
-            'open' => SupportChat::where('status', 'open')->count(),
-            'in_progress' => SupportChat::where('status', 'in_progress')->count(),
-            'resolved' => SupportChat::where('status', 'resolved')->count(),
-            'total' => SupportChat::count(),
-            'mine' => SupportChat::where('assigned_to', auth()->id())->whereIn('status', ['open', 'in_progress'])->count(),
+            'active' => (clone $myChatsBase)->whereIn('status', ['open', 'in_progress'])->count(),
+            'in_progress' => (clone $myChatsBase)->where('status', 'in_progress')->count(),
+            'open' => (clone $myChatsBase)->where('status', 'open')->count(),
+            'resolved' => (clone $myChatsBase)->where('status', 'resolved')->count(),
+            'total' => (clone $myChatsBase)->count(),
+            'unassigned_queue' => SupportChat::whereNull('assigned_to')->whereIn('status', ['open', 'in_progress'])->count(),
+            'global_open' => SupportChat::where('status', 'open')->count(),
+            'global_total' => SupportChat::count(),
         ];
 
         return Inertia::render('cs/dashboard', [
@@ -86,5 +97,24 @@ class CSDashboardController extends Controller
                 'q' => $search,
             ],
         ]);
+    }
+
+    /**
+     * Update the logged in CS agent's online availability status.
+     */
+    public function updateAgentStatus(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => ['nullable', 'in:online,away'],
+            'cs_status' => ['nullable', 'in:online,away'],
+        ]);
+
+        $newStatus = $validated['status'] ?? $validated['cs_status'] ?? 'online';
+
+        auth()->user()->update([
+            'cs_status' => $newStatus,
+        ]);
+
+        return back()->with('success', "Your status is now {$newStatus}.");
     }
 }

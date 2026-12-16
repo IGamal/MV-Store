@@ -1,14 +1,10 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Head, Link, usePage } from '@inertiajs/react';
-import StoreTopBar from '@/components/store-top-bar';
-import StoreLogo from '@/components/store-logo';
-import StoreSearchBar from '@/components/store-search-bar';
-import CartDrawer from '@/components/cart-drawer';
-import CatalogMenuDropdown from '@/components/catalog-menu-dropdown';
-import ProfileDropdown from '@/components/profile-dropdown';
+import { Head, Link } from '@inertiajs/react';
+import StorefrontLayout from '@/layouts/storefront-layout';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { useLocale } from '@/hooks/use-locale';
+import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -17,16 +13,13 @@ import {
     Heart,
     Store as StoreIcon,
     ShieldCheck,
-    Zap,
     Sparkles,
     Star,
-    Tag,
     Clock,
     Flame,
     CheckCircle,
     ArrowRight,
     ArrowLeft,
-    Filter,
     X,
     Laptop,
     Smartphone,
@@ -38,10 +31,7 @@ import {
     Home,
     Award,
     Truck,
-    Lock,
-    CreditCard,
     Check,
-    HelpCircle,
 } from 'lucide-react';
 
 interface StoreItem {
@@ -145,10 +135,10 @@ export default function Welcome({
     banners = [],
     flashDeals = [],
 }: WelcomeProps) {
-    const { auth } = usePage<{ auth: { user?: { name: string; email: string; role?: string } } }>().props;
     const { t, isRtl, resolveBilingual } = useLocale();
-    const { addItem, totalCount, toggleCart } = useCart();
-    const { isInWishlist, toggleWishlist, totalCount: wishlistCount } = useWishlist();
+    const { format } = useCurrency();
+    const { addItem } = useCart();
+    const { isInWishlist, toggleWishlist } = useWishlist();
 
     const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
@@ -159,10 +149,24 @@ export default function Welcome({
     const [newsletterEmail, setNewsletterEmail] = useState('');
     const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
 
-    // Live Flash Sale Countdown Timer (Hours, Minutes, Seconds)
+    // Live Flash Sale Countdown Timer (uses active flashDeal.ends_at when available)
+    const activeFlashDeal = flashDeals[0];
     const [timeLeft, setTimeLeft] = useState({ hours: 14, minutes: 35, seconds: 48 });
 
     useEffect(() => {
+        if (activeFlashDeal?.ends_at) {
+            const updateFromDeal = () => {
+                const diff = Math.max(0, new Date(activeFlashDeal.ends_at).getTime() - Date.now());
+                const hours = Math.floor(diff / (1000 * 60 * 60));
+                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+                setTimeLeft({ hours, minutes, seconds });
+            };
+            updateFromDeal();
+            const timer = setInterval(updateFromDeal, 1000);
+            return () => clearInterval(timer);
+        }
+
         const timer = setInterval(() => {
             setTimeLeft((prev) => {
                 if (prev.seconds > 0) {
@@ -176,7 +180,7 @@ export default function Welcome({
             });
         }, 1000);
         return () => clearInterval(timer);
-    }, []);
+    }, [activeFlashDeal?.ends_at]);
 
     // Flash sale products (where compare_at_price > price)
     const flashSaleProducts = useMemo(() => {
@@ -265,114 +269,10 @@ export default function Welcome({
     };
 
     return (
-        <>
+        <StorefrontLayout>
             <Head title={`MV-Store - ${t('store.hero_badge')}`} />
 
-            {/* Shopping Cart Drawer */}
-            <CartDrawer />
-
-            <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-primary selection:text-primary-foreground">
-                {/* 1. Announcement Bar & Language/Theme controls */}
-                <StoreTopBar />
-
-                {/* 2. Main Store Navigation Bar */}
-                <header className="sticky top-0 z-40 border-b border-border/70 bg-card/95 backdrop-blur-md">
-                    <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-                        {/* Far Left: Three Lines Menu + Store Logo */}
-                        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                            <CatalogMenuDropdown />
-                            <Link href="/" className="transition-opacity hover:opacity-90 shrink-0">
-                                <StoreLogo />
-                            </Link>
-                            <Link
-                                href="/stores"
-                                className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
-                            >
-                                <StoreIcon className="size-3.5 text-primary" />
-                                <span>{t('nav.stores', 'Stores')}</span>
-                            </Link>
-                        </div>
-
-                        {/* Search Bar with live search */}
-                        <div className="flex-1 max-w-lg mx-2 hidden md:block">
-                            <StoreSearchBar />
-                        </div>
-
-                        {/* Right Actions: Cart & Auth */}
-                        <div className="flex items-center gap-2.5 sm:gap-3">
-                            {/* Wishlist Button with Reactive Badge */}
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                asChild
-                                className="relative h-9 gap-1.5 px-3 rounded-full border-border/80 bg-card hover:bg-muted/70 shadow-2xs cursor-pointer"
-                                aria-label="Open Wishlist"
-                            >
-                                <Link href="/wishlist">
-                                    <Heart
-                                        className={`size-4 transition-colors ${
-                                            wishlistCount > 0
-                                                ? 'text-red-500 fill-red-500'
-                                                : 'text-muted-foreground'
-                                        }`}
-                                    />
-                                    <span className="hidden sm:inline text-xs font-semibold">
-                                        {t('nav.wishlist')}
-                                    </span>
-                                    {wishlistCount > 0 && (
-                                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white animate-in zoom-in-75">
-                                            {wishlistCount}
-                                        </span>
-                                    )}
-                                </Link>
-                            </Button>
-
-                            {/* Shopping Cart Button with Reactive Badge */}
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => toggleCart(true)}
-                                className="relative h-9 gap-1.5 px-3 rounded-full border-border/80 bg-card hover:bg-muted/70 shadow-2xs"
-                                aria-label="Open Shopping Cart"
-                            >
-                                <ShoppingBag className="size-4 text-primary" />
-                                <span className="hidden sm:inline text-xs font-semibold">
-                                    {t('store.cart')}
-                                </span>
-                                {totalCount > 0 && (
-                                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground animate-in zoom-in-75">
-                                        {totalCount}
-                                    </span>
-                                )}
-                            </Button>
-
-                            {/* User Authentication Actions / Profile Dropdown */}
-                            {auth?.user ? (
-                                <ProfileDropdown />
-                            ) : (
-                                <div className="flex items-center gap-1.5">
-                                    <Button variant="ghost" size="sm" asChild className="font-medium text-xs rounded-full">
-                                        <Link href="/login">{t('nav.signin')}</Link>
-                                    </Button>
-                                    <Button size="sm" asChild className="gap-1.5 font-semibold text-xs rounded-full shadow-xs">
-                                        <Link href="/register">
-                                            <span>{t('nav.signup')}</span>
-                                            <ArrowIcon className="size-3" />
-                                        </Link>
-                                    </Button>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Mobile Search Input */}
-                    <div className="p-3 border-t border-border/60 md:hidden bg-card/60">
-                        <StoreSearchBar size="sm" />
-                    </div>
-                </header>
-
-                <main className="flex-1">
-                    {/* 3. Hero Promotional Section & Super Sales Banner */}
+            {/* 3. Hero Promotional Section & Super Sales Banner */}
                     <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-muted/20 to-background pt-10 pb-12 sm:pt-16 sm:pb-16 border-b border-border/60">
                         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -380,7 +280,7 @@ export default function Welcome({
                                 <div className="lg:col-span-7 text-center lg:text-start space-y-5">
                                     <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3.5 py-1 text-xs font-bold text-primary shadow-xs">
                                         <Flame className="size-3.5 text-amber-500 fill-amber-500" />
-                                        <span>MEGA MULTI-VENDOR SALES • UP TO 60% OFF</span>
+                                        <span>{isRtl ? 'تخفيضات كبرى متعددة التجار • خصم يصل إلى 60%' : 'MEGA MULTI-VENDOR SALES • UP TO 60% OFF'}</span>
                                     </div>
 
                                     <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-foreground leading-tight">
@@ -422,15 +322,15 @@ export default function Welcome({
                                     <div className="pt-4 flex flex-wrap items-center justify-center lg:justify-start gap-4 text-xs text-muted-foreground font-medium">
                                         <span className="flex items-center gap-1.5">
                                             <ShieldCheck className="size-4 text-emerald-500" />
-                                            <span>Buyer Protection Escrow</span>
+                                            <span>{isRtl ? 'حماية المشتري بالضمان' : 'Buyer Protection Escrow'}</span>
                                         </span>
                                         <span className="flex items-center gap-1.5">
                                             <Award className="size-4 text-primary" />
-                                            <span>100% Authentic Brands</span>
+                                            <span>{isRtl ? 'علامات تجارية أصلية 100%' : '100% Authentic Brands'}</span>
                                         </span>
                                         <span className="flex items-center gap-1.5">
                                             <Truck className="size-4 text-amber-500" />
-                                            <span>Express Dispatch</span>
+                                            <span>{isRtl ? 'شحن سريع ومباشر' : 'Express Dispatch'}</span>
                                         </span>
                                     </div>
                                 </div>
@@ -448,15 +348,15 @@ export default function Welcome({
                                                 </div>
                                                 <div>
                                                     <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
-                                                        Limited-Time Offer
+                                                        {isRtl ? 'عرض لفترة محدودة' : 'Limited-Time Offer'}
                                                     </span>
                                                     <h3 className="font-bold text-base text-foreground">
                                                         {t('store.flash_deals')}
                                                     </h3>
                                                 </div>
                                             </div>
-                                            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
-                                                -50% OFF
+                                            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20" dir="ltr">
+                                                -{activeFlashDeal?.discount_percentage ? Math.round(Number(activeFlashDeal.discount_percentage)) : 50}% OFF
                                             </span>
                                         </div>
 
@@ -507,11 +407,11 @@ export default function Welcome({
                                                 </div>
                                                 <div className="text-end shrink-0">
                                                     <div className="font-extrabold text-sm text-foreground">
-                                                        ${Number(flashSaleProducts[0].price).toFixed(2)}
+                                                        {format(flashSaleProducts[0].price)}
                                                     </div>
                                                     {flashSaleProducts[0].compare_at_price && (
                                                         <span className="text-[10px] text-muted-foreground line-through">
-                                                            ${Number(flashSaleProducts[0].compare_at_price).toFixed(2)}
+                                                            {format(flashSaleProducts[0].compare_at_price)}
                                                         </span>
                                                     )}
                                                 </div>
@@ -524,7 +424,7 @@ export default function Welcome({
                                             className="w-full h-10 rounded-xl font-bold gap-2 text-xs"
                                         >
                                             <ShoppingBag className="size-4" />
-                                            <span>Grab This Deal Now</span>
+                                            <span>{isRtl ? 'احصل على العرض الآن' : 'Grab This Deal Now'}</span>
                                         </Button>
                                     </div>
                                 </div>
@@ -539,12 +439,11 @@ export default function Welcome({
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                     {banners.map((b) => {
                                         const bTitle = typeof b.title === 'object' ? resolveBilingual(b.title) : b.title;
-                                        return (
-                                            <a
-                                                key={b.id}
-                                                href={b.link || '#'}
-                                                className="group relative rounded-2xl overflow-hidden aspect-21/9 border border-border/70 shadow-xs block"
-                                            >
+                                        const targetLink = b.link || '#';
+                                        const isExternal = targetLink.startsWith('http://') || targetLink.startsWith('https://');
+
+                                        const BannerContent = (
+                                            <>
                                                 <img
                                                     src={b.image}
                                                     alt={bTitle}
@@ -553,7 +452,27 @@ export default function Welcome({
                                                 <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/20 to-transparent p-4 flex flex-col justify-end text-white">
                                                     <span className="font-bold text-sm leading-tight drop-shadow-xs">{bTitle}</span>
                                                 </div>
+                                            </>
+                                        );
+
+                                        return isExternal ? (
+                                            <a
+                                                key={b.id}
+                                                href={targetLink}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="group relative rounded-2xl overflow-hidden aspect-21/9 border border-border/70 shadow-xs block"
+                                            >
+                                                {BannerContent}
                                             </a>
+                                        ) : (
+                                            <Link
+                                                key={b.id}
+                                                href={targetLink}
+                                                className="group relative rounded-2xl overflow-hidden aspect-21/9 border border-border/70 shadow-xs block"
+                                            >
+                                                {BannerContent}
+                                            </Link>
                                         );
                                     })}
                                 </div>
@@ -610,7 +529,7 @@ export default function Welcome({
                                             >
                                                 {/* Discount percentage badge */}
                                                 {discountPercent > 0 && (
-                                                    <div className="absolute top-3 start-3 z-10 px-2.5 py-0.5 rounded-full bg-red-600 text-white font-extrabold text-[10px] shadow-sm">
+                                                    <div className="absolute top-3 start-3 z-10 px-2.5 py-0.5 rounded-full bg-red-600 text-white font-extrabold text-[10px] shadow-sm" dir="ltr">
                                                         -{discountPercent}%
                                                     </div>
                                                 )}
@@ -624,7 +543,12 @@ export default function Welcome({
                                                         toggleWishlist(p.id);
                                                     }}
                                                     className="absolute top-3 end-3 z-10 size-8 rounded-full bg-background/80 backdrop-blur-md border border-border/70 hover:bg-card transition-all flex items-center justify-center shadow-xs cursor-pointer group/heart"
-                                                    title={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
+                                                    title={isInWishlist(p.id)
+                                                        ? (isRtl ? 'إزالة من المفضلة' : 'Remove from wishlist')
+                                                        : (isRtl ? 'إضافة إلى المفضلة' : 'Add to wishlist')}
+                                                    aria-label={isInWishlist(p.id)
+                                                        ? (isRtl ? 'إزالة من المفضلة' : 'Remove from wishlist')
+                                                        : (isRtl ? 'إضافة إلى المفضلة' : 'Add to wishlist')}
                                                 >
                                                     <Heart
                                                         className={`size-4 transition-transform group-hover/heart:scale-110 ${
@@ -646,6 +570,9 @@ export default function Welcome({
                                                             alt={resolveBilingual(p.name, 'Product')}
                                                             className="w-full h-full object-cover transition-transform duration-300 group-hover/img:scale-105"
                                                             loading="lazy"
+                                                            onError={(e) => {
+                                                                (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop';
+                                                            }}
                                                         />
                                                     </Link>
 
@@ -683,11 +610,11 @@ export default function Welcome({
                                                 <div className="pt-3 border-t border-border/60">
                                                     <div className="flex items-baseline gap-2 mb-3">
                                                         <span className="text-xl font-extrabold text-foreground">
-                                                            ${price.toFixed(2)}
+                                                            {format(price)}
                                                         </span>
                                                         {compare > price && (
                                                             <span className="text-xs text-muted-foreground line-through">
-                                                                ${compare.toFixed(2)}
+                                                                {format(compare)}
                                                             </span>
                                                         )}
                                                     </div>
@@ -731,7 +658,7 @@ export default function Welcome({
                                             className="text-xs gap-1.5"
                                         >
                                             <X className="size-3.5" />
-                                            <span>Clear category filter</span>
+                                            <span>{isRtl ? 'إلغاء تصفية الفئة' : 'Clear category filter'}</span>
                                         </Button>
                                     )}
                                 </div>
@@ -744,9 +671,15 @@ export default function Welcome({
                                             <button
                                                 key={cat.id}
                                                 type="button"
-                                                onClick={() =>
-                                                    setSelectedCategory(isSelected ? null : cat.id)
-                                                }
+                                                onClick={() => {
+                                                    const nextId = isSelected ? null : cat.id;
+                                                    setSelectedCategory(nextId);
+                                                    if (nextId !== null) {
+                                                        document
+                                                            .getElementById('all-products-section')
+                                                            ?.scrollIntoView({ behavior: 'smooth' });
+                                                    }
+                                                }}
                                                 className={`p-4 rounded-2xl border text-center transition-all flex flex-col items-center justify-center gap-2.5 cursor-pointer ${
                                                     isSelected
                                                         ? 'bg-primary text-primary-foreground border-primary shadow-md font-bold'
@@ -773,7 +706,7 @@ export default function Welcome({
                                                                 : 'bg-muted text-muted-foreground'
                                                         }`}
                                                     >
-                                                        {cat.products_count} items
+                                                        {cat.products_count} {isRtl ? 'منتج' : 'items'}
                                                     </span>
                                                 )}
                                             </button>
@@ -832,7 +765,7 @@ export default function Welcome({
                                                         </h3>
                                                         <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
                                                             <CheckCircle className="size-3" />
-                                                            <span>Verified Merchant</span>
+                                                            <span>{isRtl ? 'تاجر موثق ومعتمد' : 'Verified Merchant'}</span>
                                                         </span>
                                                     </div>
                                                 </div>
@@ -844,7 +777,7 @@ export default function Welcome({
 
                                             <div className="pt-3 border-t border-border/60 flex items-center justify-between text-xs">
                                                 <span className="text-muted-foreground font-medium">
-                                                    {st.products_count || 0} products
+                                                    {st.products_count || 0} {isRtl ? 'منتجات' : 'products'}
                                                 </span>
                                                 <Button size="sm" variant="ghost" asChild className="h-7 text-xs font-semibold text-primary">
                                                     <Link href={`/stores/${st.slug}`}>
@@ -868,8 +801,27 @@ export default function Welcome({
                                     <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
                                         {t('store.featured_products')}
                                     </h2>
-                                    <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                                        Showing {filteredProducts.length} items from certified vendor warehouses.
+                                    <p className="text-xs sm:text-sm text-muted-foreground mt-1 flex flex-wrap items-center gap-2">
+                                        <span>
+                                            {isRtl
+                                                ? `عرض ${filteredProducts.length} منتج من مستودعات التجار المعتمدين.`
+                                                : `Showing ${filteredProducts.length} items from certified vendor warehouses.`}
+                                        </span>
+                                        {selectedCategory && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedCategory(null)}
+                                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors cursor-pointer"
+                                            >
+                                                <span>
+                                                    {resolveBilingual(
+                                                        categories.find((c) => c.id === selectedCategory)?.name,
+                                                        isRtl ? 'الفئة المحددة' : 'Category'
+                                                    )}
+                                                </span>
+                                                <X className="size-3" />
+                                            </button>
+                                        )}
                                     </p>
                                 </div>
 
@@ -929,21 +881,22 @@ export default function Welcome({
                                         <Search className="size-6" />
                                     </div>
                                     <h3 className="font-bold text-base text-foreground mb-1">
-                                        No products found
+                                        {isRtl ? 'لم يتم العثور على منتجات' : 'No products found'}
                                     </h3>
                                     <p className="text-xs text-muted-foreground mb-4">
-                                        Try adjusting your search terms or clearing active filters.
+                                        {isRtl ? 'جرب تعديل كلمات البحث أو إزالة الفلاتر النشطة.' : 'Try adjusting your search terms or clearing active filters.'}
                                     </p>
                                     <Button
+                                        type="button"
                                         size="sm"
                                         onClick={() => {
                                             setSearchQuery('');
                                             setSelectedCategory(null);
                                             setActiveTab('all');
                                         }}
-                                        className="text-xs font-semibold"
+                                        className="text-xs font-semibold cursor-pointer"
                                     >
-                                        Reset All Filters
+                                        {isRtl ? 'إعادة تعيين جميع الفلاتر' : 'Reset All Filters'}
                                     </Button>
                                 </div>
                             ) : (
@@ -1002,6 +955,9 @@ export default function Welcome({
                                                             alt={resolveBilingual(p.name, 'Product')}
                                                             className="w-full h-full object-cover transition-transform duration-300 group-hover/img:scale-105"
                                                             loading="lazy"
+                                                            onError={(e) => {
+                                                                (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop';
+                                                            }}
                                                         />
                                                     </Link>
 
@@ -1048,27 +1004,29 @@ export default function Welcome({
                                                     <div className="flex items-baseline justify-between mb-3">
                                                         <div>
                                                             <span className="text-xl font-black text-foreground">
-                                                                ${price.toFixed(2)}
+                                                                {format(price)}
                                                             </span>
                                                             {compare > price && (
                                                                 <span className="text-xs text-muted-foreground line-through ms-2">
-                                                                    ${compare.toFixed(2)}
+                                                                    {format(compare)}
                                                                 </span>
                                                             )}
                                                         </div>
 
-                                                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                                                            {t('store.in_stock')}
+                                                        <span className={`text-[11px] font-semibold ${p.stock_quantity > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
+                                                            {p.stock_quantity > 0 ? t('store.in_stock') : (isRtl ? 'نفد المخزون' : 'Out of Stock')}
                                                         </span>
                                                     </div>
 
                                                     <Button
+                                                        type="button"
                                                         size="sm"
-                                                        onClick={() => addItem({ ...p, slug: p.slug })}
-                                                        className="w-full gap-2 font-bold text-xs h-10 rounded-xl shadow-xs"
+                                                        disabled={p.stock_quantity <= 0}
+                                                        onClick={() => p.stock_quantity > 0 && addItem({ ...p, slug: p.slug })}
+                                                        className="w-full gap-2 font-bold text-xs h-10 rounded-xl shadow-xs cursor-pointer"
                                                     >
                                                         <ShoppingBag className="size-4" />
-                                                        <span>{t('store.add_to_cart')}</span>
+                                                        <span>{p.stock_quantity > 0 ? t('store.add_to_cart') : (isRtl ? 'نفد المخزون' : 'Out of Stock')}</span>
                                                     </Button>
                                                 </div>
                                             </div>
@@ -1084,71 +1042,25 @@ export default function Welcome({
                         <section className="py-12 bg-muted/20 border-y border-border/60">
                             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
                                 <span className="text-xs uppercase tracking-widest font-bold text-muted-foreground block mb-6">
-                                    Official Brand Partners & Authorized Distributors
+                                    {isRtl ? 'الشركاء الرسميون والموزعون المعتمدون' : 'Official Brand Partners & Authorized Distributors'}
                                 </span>
-                                <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-10">
+                                <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
                                     {brands.map((b) => (
-                                        <div
+                                        <Link
                                             key={b.id}
-                                            className="px-5 py-2.5 rounded-xl border border-border/70 bg-card text-foreground font-bold text-sm shadow-2xs hover:border-primary/50 transition-colors"
+                                            href={`/brands/${b.slug}`}
+                                            className="px-5 py-2.5 rounded-xl border border-border/70 bg-card text-foreground font-bold text-sm shadow-2xs hover:border-primary/50 hover:text-primary transition-colors"
                                         >
                                             {resolveBilingual(b.name, 'Brand')}
-                                        </div>
+                                        </Link>
                                     ))}
                                 </div>
                             </div>
                         </section>
                     )}
 
-                    {/* 9. Value Propositions / Marketplace Trust Badges */}
-                    <section className="py-16 sm:py-20 border-b border-border/60">
-                        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                                <div className="rounded-3xl border border-border/70 bg-card p-6 shadow-xs flex flex-col items-center text-center">
-                                    <div className="size-13 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-4">
-                                        <ShieldCheck className="size-7" />
-                                    </div>
-                                    <h3 className="font-bold text-base mb-1.5">{t('store.escrow_protection')}</h3>
-                                    <p className="text-xs text-muted-foreground leading-relaxed">
-                                        {t('store.escrow_protection_sub')}
-                                    </p>
-                                </div>
-
-                                <div className="rounded-3xl border border-border/70 bg-card p-6 shadow-xs flex flex-col items-center text-center">
-                                    <div className="size-13 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-4">
-                                        <Truck className="size-7" />
-                                    </div>
-                                    <h3 className="font-bold text-base mb-1.5">{t('store.fast_delivery')}</h3>
-                                    <p className="text-xs text-muted-foreground leading-relaxed">
-                                        {t('store.fast_delivery_sub')}
-                                    </p>
-                                </div>
-
-                                <div className="rounded-3xl border border-border/70 bg-card p-6 shadow-xs flex flex-col items-center text-center">
-                                    <div className="size-13 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mb-4">
-                                        <Award className="size-7" />
-                                    </div>
-                                    <h3 className="font-bold text-base mb-1.5">{t('store.authentic_guarantee')}</h3>
-                                    <p className="text-xs text-muted-foreground leading-relaxed">
-                                        {t('store.authentic_guarantee_sub')}
-                                    </p>
-                                </div>
-
-                                <div className="rounded-3xl border border-border/70 bg-card p-6 shadow-xs flex flex-col items-center text-center">
-                                    <div className="size-13 rounded-2xl bg-blue-500/10 text-blue-500 flex items-center justify-center mb-4">
-                                        <Lock className="size-7" />
-                                    </div>
-                                    <h3 className="font-bold text-base mb-1.5">{t('store.support_247')}</h3>
-                                    <p className="text-xs text-muted-foreground leading-relaxed">
-                                        {t('store.support_247_sub')}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-
-                    {/* 10. Newsletter Discount Subscription */}
-                    <section className="py-16 bg-gradient-to-r from-primary/10 via-primary/5 to-primary/10 border-b border-border/60">
+                    {/* 9. Newsletter Discount Subscription */}
+                    <section className="py-16 bg-gradient-to-r from-primary/10 via-primary/5 to-primary/10">
                         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center space-y-4">
                             <div className="size-12 rounded-2xl bg-primary/20 text-primary flex items-center justify-center mx-auto">
                                 <Sparkles className="size-6" />
@@ -1184,98 +1096,6 @@ export default function Welcome({
                             )}
                         </div>
                     </section>
-                </main>
-
-                {/* 11. Multi-Vendor Footer */}
-                <footer className="bg-card border-t border-border/70 py-12 text-xs">
-                    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 mb-10">
-                            <div>
-                                <StoreLogo />
-                                <p className="mt-3 text-muted-foreground leading-relaxed">
-                                    Next-generation multi-vendor e-commerce platform offering verified merchant storefronts with full Arabic/English bilingual capability and escrow security.
-                                </p>
-                            </div>
-
-                            <div>
-                                <h4 className="font-bold text-sm text-foreground mb-3">Quick Navigation</h4>
-                                <ul className="space-y-2 text-muted-foreground">
-                                    <li>
-                                        <a href="#sales-section" className="hover:text-primary transition-colors">
-                                            {t('store.flash_deals')}
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <a href="#all-products-section" className="hover:text-primary transition-colors">
-                                            {t('store.all_products')}
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <Link href="/stores" className="hover:text-primary transition-colors">
-                                            {t('nav.stores')}
-                                        </Link>
-                                    </li>
-                                    <li>
-                                        <Link href="/wishlist" className="hover:text-primary transition-colors">
-                                            {t('nav.wishlist')}
-                                        </Link>
-                                    </li>
-                                    <li>
-                                        <Link href="/register" className="hover:text-primary transition-colors">
-                                            {t('nav.become_vendor')}
-                                        </Link>
-                                    </li>
-                                    <li>
-                                        <Link href="/login" className="hover:text-primary transition-colors">
-                                            {t('nav.signin')} / {t('nav.signup')}
-                                        </Link>
-                                    </li>
-                                    <li>
-                                        <Link href="/help" className="hover:text-primary transition-colors flex items-center gap-1.5 font-semibold text-primary">
-                                            <HelpCircle className="size-3.5" />
-                                            <span>{t('nav.help_me')}</span>
-                                        </Link>
-                                    </li>
-                                </ul>
-                            </div>
-
-                            <div>
-                                <h4 className="font-bold text-sm text-foreground mb-3">Customer Protection</h4>
-                                <ul className="space-y-2 text-muted-foreground">
-                                    <li>Verified Merchant Escrow</li>
-                                    <li>7-Day Return & Refund Guarantee</li>
-                                    <li>Track Shipments in Real Time</li>
-                                    <li>
-                                        <Link href="/help" className="hover:text-primary transition-colors flex items-center gap-1">
-                                            <span>{t('help.live_support')}</span>
-                                        </Link>
-                                    </li>
-                                </ul>
-                            </div>
-
-                            <div>
-                                <h4 className="font-bold text-sm text-foreground mb-3">Accepted Payment Methods</h4>
-                                <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-muted-foreground">
-                                    <span className="px-2.5 py-1 rounded-md bg-muted/70 border border-border/60">Visa</span>
-                                    <span className="px-2.5 py-1 rounded-md bg-muted/70 border border-border/60">Mastercard</span>
-                                    <span className="px-2.5 py-1 rounded-md bg-muted/70 border border-border/60">Apple Pay</span>
-                                    <span className="px-2.5 py-1 rounded-md bg-muted/70 border border-border/60">Mada</span>
-                                    <span className="px-2.5 py-1 rounded-md bg-muted/70 border border-border/60">Cash on Delivery</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="pt-8 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-muted-foreground">
-                            <p>© 2026 MV-Store. {t('store.footer_copy')}</p>
-                            <div className="flex items-center gap-3">
-                                <span>Multi-Vendor E-Commerce</span>
-                                <span>•</span>
-                                <span>Arabic & English (RTL/LTR)</span>
-                            </div>
-                        </div>
-                    </div>
-                </footer>
-            </div>
-        </>
+        </StorefrontLayout>
     );
 }

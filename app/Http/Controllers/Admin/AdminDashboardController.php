@@ -21,7 +21,7 @@ class AdminDashboardController extends Controller
             'totalStores' => Store::count(),
             'pendingStores' => Store::where('status', 'pending')->count(),
             'totalProducts' => Product::count(),
-            'pendingProducts' => Product::where('status', 'pending_review')->count(),
+            'pendingProducts' => Product::whereIn('status', ['draft', 'pending', 'pending_review'])->count(),
             'totalCategories' => Category::count(),
             'totalBrands' => Brand::count(),
             'totalOrders' => Order::count(),

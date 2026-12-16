@@ -16,6 +16,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Tag, Globe } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface BrandItem {
     id: number;
@@ -29,9 +30,12 @@ interface BrandItem {
 }
 
 export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
-    const { t } = useLocale();
+    const { t, isRtl } = useLocale();
     const [modalOpen, setModalOpen] = useState(false);
     const [editingBrand, setEditingBrand] = useState<BrandItem | null>(null);
+    const [togglingId, setTogglingId] = useState<number | null>(null);
+    const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     const { sortedItems, sortKey, sortDirection, handleSort } = useTableSort<BrandItem>(brands, {
         defaultKey: 'created_at',
@@ -54,6 +58,7 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
     const openCreate = () => {
         setEditingBrand(null);
         form.reset();
+        form.clearErrors();
         form.setData({
             name_en: '',
             name_ar: '',
@@ -67,6 +72,7 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
 
     const openEdit = (brand: BrandItem) => {
         setEditingBrand(brand);
+        form.clearErrors();
         form.setData({
             name_en: brand.name?.en || '',
             name_ar: brand.name?.ar || '',
@@ -82,31 +88,64 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
         e.preventDefault();
         if (editingBrand) {
             form.put(`/admin/brands/${editingBrand.id}`, {
-                onSuccess: () => setModalOpen(false),
+                preserveScroll: true,
+                onSuccess: (page: any) => {
+                    if (!page?.props?.flash?.error) {
+                        setModalOpen(false);
+                        toast.success(isRtl ? 'تم تحديث العلامة التجارية بنجاح.' : 'Brand updated successfully.');
+                    }
+                },
+                onError: () => toast.error(isRtl ? 'يرجى التحقق من البيانات المدخلة.' : 'Please check the form fields.'),
             });
         } else {
             form.post('/admin/brands', {
-                onSuccess: () => {
-                    setModalOpen(false);
-                    form.reset();
+                preserveScroll: true,
+                onSuccess: (page: any) => {
+                    if (!page?.props?.flash?.error) {
+                        setModalOpen(false);
+                        form.reset();
+                        toast.success(isRtl ? 'تمت إضافة العلامة التجارية بنجاح.' : 'Brand created successfully.');
+                    }
                 },
+                onError: () => toast.error(isRtl ? 'يرجى التحقق من البيانات المدخلة.' : 'Please check the form fields.'),
             });
         }
     };
 
     const toggleStatus = (id: number) => {
-        router.patch(`/admin/brands/${id}/toggle-status`);
+        if (togglingId === id) return;
+        setTogglingId(id);
+        router.patch(`/admin/brands/${id}/toggle-status`, {}, {
+            preserveScroll: true,
+            onSuccess: (page: any) => {
+                if (!page?.props?.flash?.error) {
+                    toast.success(isRtl ? 'تم تحديث حالة العلامة التجارية.' : 'Brand status updated.');
+                }
+            },
+            onError: () => toast.error(isRtl ? 'فشل تحديث الحالة.' : 'Failed to update status.'),
+            onFinish: () => setTogglingId(null),
+        });
     };
 
-    const handleDelete = (id: number) => {
-        if (confirm('Are you sure you want to delete this brand?')) {
-            router.delete(`/admin/brands/${id}`);
-        }
+    const confirmDelete = () => {
+        if (!deleteTargetId || isDeleting) return;
+        setIsDeleting(true);
+        router.delete(`/admin/brands/${deleteTargetId}`, {
+            preserveScroll: true,
+            onSuccess: (page: any) => {
+                if (!page?.props?.flash?.error) {
+                    toast.success(isRtl ? 'تم حذف العلامة التجارية بنجاح.' : 'Brand deleted successfully.');
+                }
+                setDeleteTargetId(null);
+            },
+            onError: () => toast.error(isRtl ? 'فشل حذف العلامة التجارية.' : 'Failed to delete brand.'),
+            onFinish: () => setIsDeleting(false),
+        });
     };
 
     return (
-        <PanelLayout variant="admin" title="Brands Management">
-            <Head title="Brands - Admin Console" />
+        <PanelLayout variant="admin" title={t('panel.brands', isRtl ? 'إدارة العلامات التجارية' : 'Brands Management')}>
+            <Head title={`${isRtl ? 'العلامات التجارية' : 'Brands'} - ${t('role.admin')}`} />
 
             <div className="space-y-6">
                 {/* Header */}
@@ -114,10 +153,12 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
                             <Tag className="size-6 text-primary" />
-                            <span>{t('panel.brands')}</span>
+                            <span>{t('panel.brands', isRtl ? 'العلامات التجارية' : 'Brands')}</span>
                         </h1>
                         <p className="text-sm text-muted-foreground mt-0.5">
-                            Create, edit, delete brands, or toggle between draft and published.
+                            {isRtl
+                                ? 'إنشاء، تعديل، وحذف العلامات التجارية أو التبديل بين مسودة ومنشور.'
+                                : 'Create, edit, delete brands, or toggle between draft and published.'}
                         </p>
                     </div>
 
@@ -130,7 +171,7 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
                 {/* Table */}
                 <div className="rounded-2xl border border-border/70 bg-card overflow-hidden shadow-xs">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-xs text-left">
+                        <table className="w-full text-xs text-start">
                             <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-semibold uppercase tracking-wider">
                                 <tr>
                                     <SortableHeader
@@ -155,7 +196,7 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Website
+                                        {isRtl ? 'الموقع الإلكتروني' : 'Website'}
                                     </SortableHeader>
                                     <SortableHeader
                                         sortKey="products_count"
@@ -163,7 +204,7 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
                                         currentDirection={sortDirection}
                                         onSort={handleSort}
                                     >
-                                        Products
+                                        {isRtl ? 'المنتجات' : 'Products'}
                                     </SortableHeader>
                                     <SortableHeader
                                         sortKey="is_active"
@@ -180,7 +221,7 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
                                 {sortedItems.length === 0 ? (
                                     <tr>
                                         <td colSpan={6} className="py-8 text-center text-muted-foreground">
-                                            No brands found. Click Add Brand to create one.
+                                            {isRtl ? 'لم يتم العثور على أي علامة تجارية. انقر على إضافة علامة تجارية لإنشاء واحدة جديدة.' : 'No brands found. Click Add Brand to create one.'}
                                         </td>
                                     </tr>
                                 ) : (
@@ -211,8 +252,9 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
                                             <td className="py-3 px-4">
                                                 <button
                                                     type="button"
+                                                    disabled={togglingId === b.id}
                                                     onClick={() => toggleStatus(b.id)}
-                                                    className={`cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all ${
+                                                    className={`cursor-pointer disabled:opacity-50 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all ${
                                                         b.is_active
                                                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20'
                                                             : 'bg-muted text-muted-foreground border border-border hover:bg-muted/80'
@@ -234,18 +276,22 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
                                             <td className="py-3 px-4 text-end">
                                                 <div className="flex items-center justify-end gap-1.5">
                                                     <Button
+                                                        type="button"
                                                         variant="ghost"
                                                         size="sm"
                                                         onClick={() => openEdit(b)}
                                                         className="h-8 w-8 p-0"
+                                                        aria-label={t('action.edit')}
                                                     >
                                                         <Edit2 className="size-3.5 text-foreground" />
                                                     </Button>
                                                     <Button
+                                                        type="button"
                                                         variant="ghost"
                                                         size="sm"
-                                                        onClick={() => handleDelete(b.id)}
+                                                        onClick={() => setDeleteTargetId(b.id)}
                                                         className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
+                                                        aria-label={t('action.delete')}
                                                     >
                                                         <Trash2 className="size-3.5" />
                                                     </Button>
@@ -261,14 +307,16 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
             </div>
 
             {/* Bilingual Create / Edit Dialog */}
-            <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-                <DialogContent className="max-w-md">
+            <Dialog open={modalOpen} onOpenChange={(open) => { if (!open && !form.processing) setModalOpen(false); }}>
+                <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>
                             {editingBrand ? t('action.edit') : t('action.add_brand')}
                         </DialogTitle>
                         <DialogDescription>
-                            Each brand requires bilingual titles (English and Arabic).
+                            {isRtl
+                                ? 'يجب إدخال اسم العلامة التجارية باللغتين العربية والإنجليزية لضمان الدعم الكامل للغتين.'
+                                : 'Each brand requires bilingual titles (English and Arabic).'}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -304,25 +352,70 @@ export default function AdminBrands({ brands = [] }: { brands: BrandItem[] }) {
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="b_website">Website URL (Optional)</Label>
+                            <Label htmlFor="b_website">{isRtl ? 'رابط الموقع الإلكتروني (اختياري)' : 'Website URL (Optional)'}</Label>
                             <Input
                                 id="b_website"
                                 type="url"
+                                dir="ltr"
                                 value={form.data.website}
                                 onChange={(e) => form.setData('website', e.target.value)}
                                 placeholder="https://example.com"
                             />
+                            {form.errors.website && (
+                                <p className="text-[11px] text-destructive">{form.errors.website}</p>
+                            )}
                         </div>
 
-                        <DialogFooter className="pt-2">
-                            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+                        <div className="flex flex-wrap items-center gap-4 pt-1">
+                            <label className="flex items-center gap-2 cursor-pointer text-xs">
+                                <input
+                                    type="checkbox"
+                                    checked={form.data.is_active}
+                                    onChange={(e) => form.setData('is_active', e.target.checked)}
+                                    className="rounded border-input text-primary focus:ring-primary size-4"
+                                />
+                                <span className="font-medium text-foreground">{isRtl ? 'علامة نشطة ومنشورة' : 'Active / Published'}</span>
+                            </label>
+                            <label className="flex items-center gap-2 cursor-pointer text-xs">
+                                <input
+                                    type="checkbox"
+                                    checked={form.data.is_featured}
+                                    onChange={(e) => form.setData('is_featured', e.target.checked)}
+                                    className="rounded border-input text-primary focus:ring-primary size-4"
+                                />
+                                <span className="font-medium text-foreground">{isRtl ? 'علامة مميزة' : 'Featured Brand'}</span>
+                            </label>
+                        </div>
+
+                        <DialogFooter className="pt-2 gap-2">
+                            <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={form.processing}>
                                 {t('action.cancel')}
                             </Button>
                             <Button type="submit" disabled={form.processing}>
-                                {t('action.save')}
+                                {form.processing ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : t('action.save')}
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete Brand Confirmation */}
+            <Dialog open={deleteTargetId !== null} onOpenChange={(open) => { if (!open && !isDeleting) setDeleteTargetId(null); }}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{isRtl ? 'حذف العلامة التجارية' : 'Delete Brand'}</DialogTitle>
+                        <DialogDescription>
+                            {isRtl ? 'هل أنت متأكد من حذف هذه العلامة التجارية نهائياً؟' : 'Are you sure you want to delete this brand?'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button type="button" variant="outline" onClick={() => setDeleteTargetId(null)} disabled={isDeleting}>
+                            {t('action.cancel')}
+                        </Button>
+                        <Button type="button" variant="destructive" onClick={confirmDelete} disabled={isDeleting}>
+                            {isDeleting ? (isRtl ? 'جاري الحذف...' : 'Deleting...') : (isRtl ? 'تأكيد الحذف' : 'Delete')}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </PanelLayout>

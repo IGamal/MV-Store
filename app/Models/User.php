@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\CleansUpOldImages;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -37,12 +38,24 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $updated_at
  * @property string $wallet_balance
  */
-#[Fillable(['name', 'email', 'phone', 'avatar', 'password', 'role', 'preferred_locale', 'preferred_theme', 'is_active', 'wallet_balance', 'loyalty_points'])]
+#[Fillable(['name', 'email', 'phone', 'avatar', 'password', 'role', 'cs_status', 'preferred_locale', 'preferred_theme', 'is_active', 'wallet_balance', 'loyalty_points'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use CleansUpOldImages, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    protected array $imageAttributes = ['avatar'];
+
+    protected static function booted(): void
+    {
+        // Delete child entities before SQL cascade so stores, products, returns, and dispute photos are deleted
+        static::deleting(function (User $user) {
+            $user->stores()->withTrashed()->get()->each->forceDelete();
+            $user->returnRequests()->get()->each->delete();
+            OrderDispute::where('user_id', $user->id)->get()->each->delete();
+        });
+    }
 
     public const ROLE_ADMIN = 'admin';
     public const ROLE_VENDOR = 'vendor';
@@ -83,6 +96,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function isCustomerService(): bool
     {
         return $this->role === self::ROLE_CUSTOMER_SERVICE;
+    }
+
+    public function isCsOnline(): bool
+    {
+        return $this->cs_status === 'online';
     }
 
     /**
@@ -187,5 +205,13 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function assignedSupportChats(): HasMany
     {
         return $this->hasMany(SupportChat::class, 'assigned_to');
+    }
+
+    /**
+     * Order disputes opened by this user.
+     */
+    public function disputes(): HasMany
+    {
+        return $this->hasMany(OrderDispute::class);
     }
 }
